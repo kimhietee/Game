@@ -1,27 +1,35 @@
 """
-enemy.py - Dedicated, lightweight Enemy base class for campaign mode.
+enemy.py - Lightweight, standalone Enemy entities for Campaign mode.
 
-DESIGN PRINCIPLES
------------------
-* Does NOT inherit from Player. Completely standalone.
-* Fully compatible with Attack_Display (hitbox_rect, x_pos, y_pos, take_damage, is_dead, etc.)
-* Status effects (frozen, rooted, slowed, stunned, silenced) work with hero CC skills.
-* Mini health bar floats above the sprite (uses Player.draw_health_bar logic verbatim).
-* Floating damage numbers mirrored from Player.
-* load_img_frames / load_img_frames_flipped compatible with existing hero naming convention.
-* Subclass this and override load_animations() to create any campaign enemy.
+DESIGN
+------
+* Does NOT inherit from Player.  Implements only the duck-typed interface that
+  Attack_Display (heroes.py) and the hero skill code expect from a target:
+      x_pos, y_pos, rect, hitbox_rect, facing_right
+      health / max_health / mana / special / temp_hp
+      damage_reduce, damage_increase, damage_return, lifesteal, ...
+      take_damage(), take_heal(), take_mana_burn(), take_special(), is_dead()
+      movement_status() / remove_movement_status() / stun()
+* Logic (update) and rendering (draw) are separated so the campaign loop can
+  draw enemies at the right time and pause cleanly.
+* Every timestamp is shiftable (shift_timers) so pausing does not fast-forward
+  cooldowns or animations.
+* Concrete enemies are declared with class-level data only (stats + an
+  ANIMATIONS table).  Frames are cached once per class/scale and shared.
 """
 
-import pygame
 import os
 import random
+
+import pygame
+
 import global_vars
 from global_vars import (
-    width, height, screen,
-    DEFAULT_GRAVITY, DEFAULT_Y_POS, RUNNING_SPEED,
+    width, screen,
+    DEFAULT_GRAVITY, DEFAULT_JUMP_FORCE, DEFAULT_Y_POS, RUNNING_SPEED,
     LITERAL_HEALTH_DEAD, TEXT_ANTI_ALIASING,
-    white, red, black, green, cyan2, gold,
-    BASIC_FRAME_DURATION, SHOW_HITBOX,
+    white, red, black, green, gold,
+    BASIC_FRAME_DURATION,
 )
 from path_helper import resource_path
 
@@ -29,334 +37,304 @@ from path_helper import resource_path
 # ─────────────────────────────────────────────
 #  AI STATES
 # ─────────────────────────────────────────────
-IDLE  = "idle"
+IDLE = "idle"
 CHASE = "chase"
 ATTACK = "attack"
-HURT  = "hurt"
-DEAD  = "dead"
+HURT = "hurt"
+DEAD = "dead"
+
+# Animation keys every enemy may define
+ANIM_KEYS = ("idle", "run", "attack", "hurt", "death")
 
 # ─────────────────────────────────────────────
-#  GLOBAL ASSET CACHES (Preload once, reuse infinitely)
+#  GLOBAL ASSET CACHES (load once, reuse forever)
 # ─────────────────────────────────────────────
-_FRAME_CACHE = {}
-_SLASH_VFX_CACHE = {}
+_FRAME_CACHE = {}       # (abs_folder, prefix, count, scale, flip) -> [Surface]
+_TINT_CACHE = {}        # (id(surface), rgb) -> Surface
+_SLASH_VFX_CACHE = {}   # 'slash' -> (frames, flipped_frames)
+
+ELITE_TINT = (70, 0, 0)      # added to RGB of elite sprites (red glow)
+HIT_FLASH_TINT = (140, 140, 140)
+HIT_FLASH_MS = 90
+
+
+def _load_frames(folder: str, prefix: str, count: int, scale: float = 1.0, flip: bool = False) -> list:
+    """Load `prefix1.png .. prefixN.png` from folder (cached)."""
+    folder = resource_path(folder)
+    key = (folder, prefix, count, scale, flip)
+    cached = _FRAME_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    frames = []
+    for i in range(1, count + 1):
+        path = os.path.join(folder, f"{prefix}{i}.png")
+        try:
+            img = pygame.image.load(path).convert_alpha()
+        except (FileNotFoundError, pygame.error):
+            print(f"[Enemy] Missing frame: {path}")
+            break
+        if scale != 1.0:
+            img = pygame.transform.scale(img, (int(img.get_width() * scale), int(img.get_height() * scale)))
+        if flip:
+            img = pygame.transform.flip(img, True, False)
+        frames.append(img)
+
+    _FRAME_CACHE[key] = frames
+    return frames
+
+
+def _tinted(img: pygame.Surface, rgb: tuple) -> pygame.Surface:
+    """Return a cached copy of img with rgb added to every pixel (alpha preserved)."""
+    key = (id(img), rgb)
+    out = _TINT_CACHE.get(key)
+    if out is None:
+        out = img.copy()
+        out.fill((*rgb, 0), special_flags=pygame.BLEND_RGBA_ADD)
+        _TINT_CACHE[key] = out
+    return out
+
+
+def _load_slash_frames():
+    """Basic slash VFX used by melee enemies (cached)."""
+    if 'slash' not in _SLASH_VFX_CACHE:
+        folder = resource_path(os.path.join('assets', 'attacks', 'Basic Attack', '1'))
+        normal, flipped = [], []
+        for i in range(5):
+            path = os.path.join(folder, f'tile{i:03d}.png')
+            try:
+                img = pygame.image.load(path).convert_alpha()
+            except (FileNotFoundError, pygame.error):
+                print(f"[Enemy] Slash frame missing: {path}")
+                continue
+            img = pygame.transform.rotozoom(img, 0, 2.0)
+            normal.append(img)
+            flipped.append(pygame.transform.flip(img, True, False))
+        _SLASH_VFX_CACHE['slash'] = (normal, flipped)
+    return _SLASH_VFX_CACHE['slash']
 
 
 class Enemy(pygame.sprite.Sprite):
     """
-    Standalone, lightweight enemy entity.
-
-    Subclass this and implement load_animations() to set:
-        self.idle_frames, self.run_frames, self.attack_frames,
-        self.hurt_frames, self.death_frames
-        (+ their _flipped counterparts)
-
-    Key attributes heroes / Attack_Display expect:
-        hitbox_rect, rect, x_pos, y_pos, facing_right
-        health, max_health, mana, max_mana, special, max_special
-        stunned, frozen, rooted, slowed, silenced
-        damage_reduce, damage_increase, damage_return
-        immortality_activated, temp_hp, mana_burn_per, mana_burn_flat
-        items, enemy (list of targets this enemy wants to hit – populated by campaign)
-        take_damage(), is_dead(), take_heal(), take_mana_burn()
+    Base campaign enemy.  Subclasses only need to override the class constants
+    below (stats, hitbox, asset table).  See CrystalMauler / GroundMonk.
     """
 
-    # ── default hitbox size – override in subclass ──
+    # ── Identity ──
+    NAME = "Enemy"
+
+    # ── Hitbox / rendering ──
     HITBOX_W = 50
     HITBOX_H = 90
-
-    # ── display size multiplier for animation frames ──
+    FEET_OFFSET = 0          # px to push the sprite down so its feet touch the ground
     SPRITE_SCALE = 1.0
 
+    # ── Stats ──
+    MAX_HEALTH = 100.0
+    ATTACK_DAMAGE = 5.0
+    SPEED_MULT = 0.6         # multiplier of RUNNING_SPEED
+    ATTACK_RANGE = 60        # px between centres needed to start an attack
+    ATTACK_COOLDOWN = 1200   # ms between attack starts
+    ATTACK_HIT_FRAME = 3     # attack animation frame on which the hit is spawned
+    ANIMATION_SPEED = 120    # ms per frame
+
+    # ── Hurt / stagger ──
+    STAGGER_MIN_DAMAGE = 2.0   # hits smaller than this never stagger (DoT ticks)
+    STAGGER_COOLDOWN = 900     # ms of "poise" after a stagger
+    HURT_FRAME_MS = 55
+
+    # ── Assets: key -> (sub_folder, file_prefix, frame_count) ──
+    ASSET_ROOT = ""
+    ANIMATIONS = {}
+
     def __init__(self, x: float, y: float, targets: list):
-        """
-        x, y   – spawn position (midbottom)
-        targets – list of Player / hero objects this enemy attacks
-        """
         super().__init__()
 
-        # ── Combat interface (required by Attack_Display) ──
+        # ── Position / physics ──
         self.x_pos = float(x)
         self.y_pos = float(y)
         self.y_velocity = 0.0
-        self.facing_right = True  # face right by default; flipped when chasing
-
-        self.name = "Enemy"
-
-        # ── Stats (set in subclass) ──
-        self.max_health = 100.0
-        self.health     = self.max_health
-        self.max_mana   = 0.0
-        self.mana       = 0.0
-        self.max_special = 0.0
-        self.special    = 0.0
-        self.special_active = False
-
-        self.temp_hp    = 0.0
-        self.max_temp_hp = 0.0
-
-        # ── Damage modifiers (Attack_Display reads these) ──
-        self.damage_reduce   = 0.0
-        self.damage_increase = 0.0
-        self.damage_return   = 0.0
-        self.health_cost     = 0.0
-        self.lifesteal       = 0.0
-        self.spell_lifesteal = 0.0
-        self.spell_damage    = 1.0
-        self.crit_chance     = 0.0
-        self.crit_damage     = 0.0
-
-        # ── Status effects ──
-        self.stunned  = False
-        self.frozen   = False
-        self.rooted   = False
-        self.slowed   = False
-        self.silenced = False
-
-        # Internal sets for multi-source CC (mirrors Player approach)
-        self._freeze_sources = []
-        self._root_sources   = []
-        self._slow_sources   = []
-        self._silence_sources = []
-
-        self.slow_speed = 0.0
-
-        # ── Immortality (stub so Attack_Display.take_damage path works) ──
-        self.immortality_activated = False
-
-        # ── Mana burn stubs ──
-        self.mana_burn_per  = [0, 0]
-        self.mana_burn_flat = [0, 0]
-
-        # ── Items (empty – enemies don't equip items) ──
-        self.items = []
-
-        # ── Targets: who this enemy tries to hit ──
-        self.enemy = targets  # list of heroes
-
-        # ── AI ──
-        self.speed       = RUNNING_SPEED * 0.6
-        self.attack_range = 60
-        self.attack_cooldown = 1200  # ms
-        self._last_attack_time = 0
-        self._ai_state = IDLE
-
-        # ── Physics ──
+        self.facing_right = True
         self.jumping = False
         self.running = False
+        self.on_platform = None
 
-        # ── Hitbox and rendering rect ──
-        self.hitbox_rect = pygame.Rect(0, 0, self.HITBOX_W, self.HITBOX_H)
-        self.rect = pygame.Rect(0, 0, self.HITBOX_W, self.HITBOX_H)
-        self.rect.midbottom  = (int(self.x_pos), int(self.y_pos))
-        self.hitbox_rect.midbottom = self.rect.midbottom
+        self.name = self.NAME
+        self.is_elite = False
 
-        # ── Animation frames (populated by subclass) ──
-        self.idle_frames          = []
-        self.idle_frames_flipped  = []
-        self.run_frames           = []
-        self.run_frames_flipped   = []
-        self.attack_frames        = []
-        self.attack_frames_flipped = []
-        self.hurt_frames          = []
-        self.hurt_frames_flipped  = []
-        self.death_frames         = []
-        self.death_frames_flipped = []
+        # ── Stats ──
+        self.max_health = float(self.MAX_HEALTH)
+        self.health = self.max_health
+        self.basic_attack_damage = float(self.ATTACK_DAMAGE)
+        self.speed = RUNNING_SPEED * self.SPEED_MULT
+        self.attack_range = self.ATTACK_RANGE
+        self.attack_cooldown = self.ATTACK_COOLDOWN
+        self.animation_speed = self.ANIMATION_SPEED
 
-        # Animation indices
-        self._idle_idx   = 0
-        self._run_idx    = 0
-        self._atk_idx    = 0
-        self._hurt_idx   = 0
-        self._death_idx  = 0
+        # Stubs read by Attack_Display / hero code
+        self.max_mana = 0.0
+        self.mana = 0.0
+        self.max_special = 0.0
+        self.special = 0.0
+        self.special_active = False
+        self.temp_hp = 0.0
+        self.max_temp_hp = 0.0
+        self.damage_reduce = 0.0
+        self.damage_increase = 0.0   # NOTE: "damage taken" multiplier (same as Player)
+        self.damage_return = 0.0
+        self.health_cost = 0.0
+        self.lifesteal = 0.0
+        self.spell_lifesteal = 0.0
+        self.crit_chance = 0.0
+        self.crit_damage = 0.0
+        self.immortality_activated = False
+        self.mana_burn_per = [0, 0]
+        self.mana_burn_flat = [0, 0]
+        self.items = []
 
-        # Frame timing
-        self._last_frame_time = pygame.time.get_ticks()
-        self.animation_speed  = 120  # ms per frame
-        self._hurt_timer      = 0    # how long to stay in hurt state
-        self._hurt_duration   = 100  # ms
+        # ── Status effects (multi-source, mirrors Player) ──
+        self.stunned = False
+        self.frozen = False
+        self.rooted = False
+        self.slowed = False
+        self.silenced = False
+        self._freeze_sources = []
+        self._root_sources = []
+        self._slow_sources = []
+        self._silence_sources = []
+        self.slow_speed = 0.0
 
-        # Death
-        self._death_done = False
+        # ── Targets this enemy attacks (list of heroes) ──
+        self.enemy = targets if isinstance(targets, list) else [targets]
 
-        # Floating damage numbers (same structure as Player)
-        self.damage_numbers = []
-        self.damage_font    = global_vars.get_font(28)
-        self._spawn_time    = pygame.time.get_ticks()
-        self._last_health   = self.max_health
+        # ── AI ──
+        now = pygame.time.get_ticks()
+        self._ai_state = IDLE
+        self._last_attack_time = now - random.randint(0, self.attack_cooldown // 2)
+        self._last_jump_time = now - 1600
+        self._attack_hit_pending = False
+        self._last_stagger_time = -10_000
+        self._hurt_until = 0
 
-        # Placeholder image so sprite group never crashes before load_animations()
-        self.image = pygame.Surface((self.HITBOX_W, self.HITBOX_H), pygame.SRCALPHA)
-        self.image.fill((180, 80, 80, 200))
-
-        # Subclass hook: load sprite frames
+        # ── Animation ──
+        self.frames = {}
         self.load_animations()
+        self._anim_key = "idle"
+        self._anim_idx = 0
+        self._last_frame_time = now
+        self._death_finish_time = None
+        self._hit_flash_until = 0
 
-        # Set initial image once frames exist
-        if self.idle_frames:
-            self.image = self.idle_frames[0]
+        self._slash_frames, self._slash_frames_flipped = _load_slash_frames()
 
-        # Feet-padding offset for ground alignment (subclass overrides)
-        self._feet_offset = 0
+        # ── Rects ──
+        self.hitbox_rect = pygame.Rect(0, 0, self.HITBOX_W, self.HITBOX_H)
+        first = self._frames_for("idle")
+        self.image = first[0] if first else self._placeholder()
+        self.rect = self.image.get_rect()
+        self._update_rects()
 
-        # Pre-load slash VFX frames for melee Attack_Display
-        self._slash_frames = []
-        self._slash_frames_flipped = []
-        self._load_slash_frames()
-        self._slash_frames = []
-        self._slash_frames_flipped = []
-        self._load_slash_frames()
+        # ── Floating damage numbers ──
+        self.damage_numbers = []
+        self._spawn_time = now
 
     # ─────────────────────────────────────────────
-    #  SUBCLASS HOOK
+    #  ASSETS
     # ─────────────────────────────────────────────
+    @classmethod
+    def _anim_frames(cls, key: str, flip: bool) -> list:
+        spec = cls.ANIMATIONS.get(key)
+        if not spec:
+            return []
+        sub, prefix, count = spec
+        return _load_frames(os.path.join(cls.ASSET_ROOT, sub), prefix, count, scale=cls.SPRITE_SCALE, flip=flip)
+
     def load_animations(self):
-        """Override in subclass. Populate frame lists using load_frames() helpers."""
-        pass
-
-    # ─────────────────────────────────────────────
-    #  FRAME LOADERS  (cached to eliminate spawn freezing)
-    # ─────────────────────────────────────────────
-    @classmethod
-    def load_cached_frames(cls, folder: str, prefix: str, count: int,
-                           scale: float = 1.0, flip: bool = False) -> list:
-        """Load numbered PNGs from folder once, then serve from RAM cache."""
-        cache_key = (folder, prefix, count, scale, flip)
-        if cache_key in _FRAME_CACHE:
-            return _FRAME_CACHE[cache_key]
-
-        frames = []
-        for i in range(1, count + 1):
-            path = os.path.join(folder, f"{prefix}{i}.png")
-            try:
-                img = pygame.image.load(path).convert_alpha()
-                if scale != 1.0:
-                    w = int(img.get_width()  * scale)
-                    h = int(img.get_height() * scale)
-                    img = pygame.transform.scale(img, (w, h))
-                if flip:
-                    img = pygame.transform.flip(img, True, False)
-                frames.append(img)
-            except FileNotFoundError:
-                print(f"[Enemy] Missing frame: {path}")
-                break
-
-        _FRAME_CACHE[cache_key] = frames
-        return frames
-
-    def load_frames(self, folder: str, prefix: str, count: int,
-                    scale: float = 1.0, flip: bool = False) -> list:
-        return self.load_cached_frames(folder, prefix, count, scale=scale, flip=flip)
+        """Populate self.frames[key] = (frames, flipped_frames) from ANIMATIONS."""
+        for key in ANIM_KEYS:
+            self.frames[key] = (self._anim_frames(key, False), self._anim_frames(key, True))
 
     @classmethod
-    def load_cached_frames_path(cls, path_template: str, count: int,
-                                scale: float = 1.0, flip: bool = False) -> list:
-        """Load frames using a full path template once, then serve from RAM cache."""
-        cache_key = (path_template, count, scale, flip)
-        if cache_key in _FRAME_CACHE:
-            return _FRAME_CACHE[cache_key]
+    def preload(cls):
+        """Warm the frame cache for this enemy type (call before spawning)."""
+        for key in ANIM_KEYS:
+            cls._anim_frames(key, False)
+            cls._anim_frames(key, True)
 
-        frames = []
-        for i in range(1, count + 1):
-            path = path_template.format(i)
-            try:
-                img = pygame.image.load(path).convert_alpha()
-                if scale != 1.0:
-                    w = int(img.get_width()  * scale)
-                    h = int(img.get_height() * scale)
-                    img = pygame.transform.scale(img, (w, h))
-                if flip:
-                    img = pygame.transform.flip(img, True, False)
-                frames.append(img)
-            except FileNotFoundError:
-                print(f"[Enemy] Missing frame: {path}")
-                break
+    @classmethod
+    def preload_frames(cls):
+        """Backwards-compatible alias for preload()."""
+        cls.preload()
 
-        _FRAME_CACHE[cache_key] = frames
-        return frames
+    def _frames_for(self, key: str) -> list:
+        normal, flipped = self.frames.get(key, ([], []))
+        return normal if self.facing_right else flipped
 
-    def load_frames_path(self, path_template: str, count: int,
-                         scale: float = 1.0, flip: bool = False) -> list:
-        return self.load_cached_frames_path(path_template, count, scale=scale, flip=flip)
-
-    def _load_slash_frames(self):
-        """Load basic slash VFX frames once, then reuse cached surfaces."""
-        global _SLASH_VFX_CACHE
-        if 'slash' not in _SLASH_VFX_CACHE:
-            slash_folder = os.path.join('assets', 'attacks', 'Basic Attack', '1')
-            SLASH_COUNT = 5
-            SLASH_SCALE = 2.0
-            normal_frames = []
-            flipped_frames = []
-            for i in range(SLASH_COUNT):
-                path = os.path.join(slash_folder, f'tile{i:03d}.png')
-                try:
-                    img = pygame.image.load(path).convert_alpha()
-                    img = pygame.transform.rotozoom(img, 0, SLASH_SCALE)
-                    normal_frames.append(img)
-                    flipped_frames.append(
-                        pygame.transform.flip(img, True, False)
-                    )
-                except FileNotFoundError:
-                    print(f"[Enemy] Slash frame missing: {path}")
-            _SLASH_VFX_CACHE['slash'] = (normal_frames, flipped_frames)
-
-        self._slash_frames, self._slash_frames_flipped = _SLASH_VFX_CACHE['slash']
+    def _placeholder(self) -> pygame.Surface:
+        surf = pygame.Surface((self.HITBOX_W, self.HITBOX_H), pygame.SRCALPHA)
+        surf.fill((180, 80, 80, 200))
+        return surf
 
     # ─────────────────────────────────────────────
-    #  COMBAT INTERFACE  (Attack_Display calls these)
+    #  COMBAT INTERFACE (Attack_Display / heroes call these)
     # ─────────────────────────────────────────────
     def take_damage(self, damage, add_mana_to_self=False, enemy=None,
                     add_mana_to_enemy=False, mana_multiplier=1):
-        if self.is_dead() or self.immortality_activated:
+        if self.is_dead() or self.immortality_activated or damage is None:
+            return
+        if damage <= 0:
             return
 
-        # Damage modifiers
         if self.damage_reduce > 0:
             damage -= damage * self.damage_reduce
         if self.damage_increase > 0:
             damage += damage * self.damage_increase
 
-        # Damage return (reflect)
+        # Reflect damage back to the attacker
         if self.damage_return > 0 and enemy is not None and hasattr(enemy, 'take_damage'):
             enemy.take_damage(damage * self.damage_return)
 
-        # Temp HP absorb first
+        # Temp HP absorbs first
         if self.temp_hp > 0:
-            absorb = min(damage, self.temp_hp)
-            self.temp_hp -= absorb
-            damage -= absorb
+            absorbed = min(damage, self.temp_hp)
+            self.temp_hp -= absorbed
+            damage -= absorbed
 
-        # Add mana to attacker (e.g. hero gaining mana when striking this enemy)
+        # Hero gains mana for striking this enemy (Player.add_mana(enemy=None) -> self)
         if add_mana_to_self and enemy is not None and hasattr(enemy, 'add_mana'):
             enemy.add_mana(damage, mana_mult=mana_multiplier)
 
         self.health = max(0.0, self.health - damage)
         self._display_damage_number(damage)
+        self._hit_flash_until = pygame.time.get_ticks() + HIT_FLASH_MS
 
-        if self.health <= LITERAL_HEALTH_DEAD:
-            self._ai_state = DEAD
+        if self.is_dead():
+            self._enter_death()
+        else:
+            self._try_stagger(damage)
 
     def take_heal(self, heal):
-        if self.is_dead():
-            return
-        self.health = min(self.max_health, self.health + heal)
+        if not self.is_dead() and heal > 0:
+            self.health = min(self.max_health, self.health + heal)
+
+    def take_temp_hp(self, amount):
+        if not self.is_dead() and amount > 0:
+            self.temp_hp += amount
 
     def take_mana(self, amount, mana_burn=False):
-        """Stub – enemies have no mana."""
-        pass
+        """Enemies have no mana."""
 
     def take_mana_burn(self, enemy, amount, burn_per: int = 0):
-        """Stub – enemies have no mana, so we just absorb the call silently."""
-        pass
+        """Mana burn converts burnt mana into damage; enemies have none to burn."""
 
     def take_special(self, amount):
-        """Stub – enemies don't use specials."""
-        pass
+        """Enemies have no special meter."""
 
     def add_mana(self, mana, enemy=None, mana_mult=1):
-        """Stub."""
-        pass
+        """Enemies have no mana."""
+
+    def display_damage(self, damage, *args, **kwargs):
+        self._display_damage_number(damage)
 
     def is_dead(self) -> bool:
         return self.health <= LITERAL_HEALTH_DEAD
@@ -364,513 +342,544 @@ class Enemy(pygame.sprite.Sprite):
     def can_move(self) -> bool:
         return not (self.is_dead() or self.frozen or self.rooted or self.stunned)
 
+    def can_act(self) -> bool:
+        return not (self.is_dead() or self.frozen or self.stunned)
+
     # ─────────────────────────────────────────────
-    #  STATUS EFFECTS
+    #  STATUS EFFECTS (same semantics as Player)
     # ─────────────────────────────────────────────
-    def add_movement_status(self, status, source=None, **kwargs):
-        """Mirror of Player.add_movement_status – called by Attack_Display CC logic."""
-        if status in (1, 'freeze'):
-            self.frozen = True
-            if source and source not in self._freeze_sources:
-                self._freeze_sources.append(source)
-        elif status in (2, 'root'):
-            self.rooted = True
-            if source and source not in self._root_sources:
-                self._root_sources.append(source)
-        elif status in (3, 'slow'):
-            self.slowed = True
-            rate = kwargs.get('rate', kwargs.get('slow_rate', 0.5))
-            self.slow_speed = self.speed * (1 - rate)
-            if source and source not in self._slow_sources:
-                self._slow_sources.append(source)
-        elif status in (4, 'silence'):
-            self.silenced = True
-            if source and source not in self._silence_sources:
-                self._silence_sources.append(source)
+    _STATUS_TABLE = {
+        1: ('frozen', '_freeze_sources'),
+        2: ('rooted', '_root_sources'),
+        3: ('slowed', '_slow_sources'),
+        4: ('silenced', '_silence_sources'),
+    }
+    _STATUS_ALIASES = {'freeze': 1, 'root': 2, 'slow': 3, 'silence': 4}
 
     def movement_status(self, type, source=None, slow_rate=0.5, **kwargs):
-        """Compatibility alias for Player.movement_status(type, source, slow_rate)."""
-        rate = kwargs.get('rate', slow_rate)
-        self.add_movement_status(type, source=source, rate=rate)
-
-    def remove_movement_status(self, status, source=None, **kwargs):
-        """Mirror of Player.remove_movement_status."""
-        if status in (1, 'freeze'):
-            if source in self._freeze_sources:
-                self._freeze_sources.remove(source)
-            if not self._freeze_sources or source is None:
-                self.frozen = False
-                if source is None:
-                    self._freeze_sources.clear()
-        elif status in (2, 'root'):
-            if source in self._root_sources:
-                self._root_sources.remove(source)
-            if not self._root_sources or source is None:
-                self.rooted = False
-                if source is None:
-                    self._root_sources.clear()
-        elif status in (3, 'slow'):
-            if source in self._slow_sources:
-                self._slow_sources.remove(source)
-            if not self._slow_sources or source is None:
-                self.slowed = False
-                self.slow_speed = 0.0
-                if source is None:
-                    self._slow_sources.clear()
-        elif status in (4, 'silence'):
-            if source in self._silence_sources:
-                self._silence_sources.remove(source)
-            if not self._silence_sources or source is None:
-                self.silenced = False
-                if source is None:
-                    self._silence_sources.clear()
-
-    def stun(self, stunned, *args, **kwargs):
-        """Called when an attack stuns this enemy."""
-        if stunned:
-            self.stunned = True
+        """Apply status. type: 1=freeze 2=root 3=slow 4=silence.
+        slow_rate is the remaining speed multiplier (0.8 == 20% slow), like Player."""
+        if self.is_dead():
+            return
+        status = self._STATUS_ALIASES.get(type, type)
+        entry = self._STATUS_TABLE.get(status)
+        if entry is None:
+            return
+        flag, sources_attr = entry
+        sources = getattr(self, sources_attr)
+        if source not in sources:
+            sources.append(source)
+        if status == 3:
+            rate = kwargs.get('rate', slow_rate)
+            if rate is None or rate >= 1.0:
+                rate = 0.5
+            if not self.slowed:
+                self.slow_speed = self.speed * max(0.0, rate)
+        if status in (1, 2):
             self.running = False
+        setattr(self, flag, True)
+
+    # Backwards-compatible alias used by older campaign code
+    def add_movement_status(self, status, source=None, **kwargs):
+        self.movement_status(status, source=source,
+                             slow_rate=kwargs.get('rate', kwargs.get('slow_rate', 0.5)))
+
+    def remove_movement_status(self, type, source=None, slow_rate=1.0, **kwargs):
+        status = self._STATUS_ALIASES.get(type, type)
+        entry = self._STATUS_TABLE.get(status)
+        if entry is None:
+            return
+        flag, sources_attr = entry
+        sources = getattr(self, sources_attr)
+        if source is None:
+            sources.clear()
+        elif source in sources:
+            sources.remove(source)
+        if not sources:
+            setattr(self, flag, False)
+            if status == 3:
+                self.slow_speed = 0.0
+
+    def clear_statuses(self):
+        for status in self._STATUS_TABLE:
+            self.remove_movement_status(status, source=None)
+        self.stunned = False
+
+    def stun(self, stunned, x_pos=None, y_pos=None, adjust_y_pos=0, *args, **kwargs):
+        """Knock-up stun, mirrors Player.stun: lifted to the attack position and
+        stunned until landing again."""
+        if not stunned or self.is_dead():
+            return
+        self.stunned = True
+        self.jumping = True
+        self.running = False
+        self._cancel_attack()
+        if x_pos is not None:
+            self.x_pos = float(x_pos)
+        if y_pos is not None:
+            try:
+                self.y_pos = min(float(DEFAULT_Y_POS), float(y_pos) - float(adjust_y_pos or 0))
+            except (TypeError, ValueError):
+                pass
+        self.y_velocity = 0.0
 
     # ─────────────────────────────────────────────
-    #  AI LOGIC
+    #  DIFFICULTY
+    # ─────────────────────────────────────────────
+    def apply_difficulty(self, hp_mult=1.0, dmg_mult=1.0, speed_mult=1.0, is_elite=False):
+        """Scale stats before the enemy enters the field."""
+        self.max_health *= hp_mult
+        self.health = self.max_health
+        self.basic_attack_damage *= dmg_mult
+        self.speed *= speed_mult
+        self.is_elite = bool(is_elite)
+        if self.is_elite:
+            self.name = f"Elite {self.NAME}"
+
+    # ─────────────────────────────────────────────
+    #  AI
     # ─────────────────────────────────────────────
     def _get_target(self):
-        """Return nearest living target, or None."""
-        alive = [t for t in self.enemy if t is not None
-                 and hasattr(t, 'is_dead') and not t.is_dead()]
+        alive = [t for t in self.enemy
+                 if t is not None and hasattr(t, 'is_dead') and not t.is_dead()]
         if not alive:
             return None
         return min(alive, key=lambda t: abs(self.x_pos - t.x_pos))
 
-    def _ai_tick(self):
-        """Simple chase-attack AI state machine."""
-        if self._ai_state in (DEAD, HURT, ATTACK):
+    def _ai_tick(self, now: int):
+        if self._ai_state in (DEAD, ATTACK, HURT) or not self.can_act():
+            if not self.can_move():
+                self.running = False
             return
 
         target = self._get_target()
         if target is None:
-            self._ai_state = IDLE
+            self._set_state(IDLE)
             self.running = False
             return
 
         dx = target.x_pos - self.x_pos
-        dist = abs(dx)
-        self.facing_right = dx > 0
+        dy_up = self.y_pos - target.y_pos  # positive when target is above enemy
+        if abs(dx) > 4:
+            self.facing_right = dx > 0
 
-        if dist > self.attack_range:
-            # Chase
-            self._ai_state = CHASE
-            self.running = True
-            speed = self.slow_speed if self.slowed and self.slow_speed > 0 else self.speed
+        # Jump up to pursue a hero standing on a higher platform
+        is_grounded = (self.y_pos >= DEFAULT_Y_POS - 1) or (self.on_platform is not None)
+        if (dy_up > 45 and abs(dx) <= self.attack_range * 2.2
+                and is_grounded and not self.jumping and self.can_move()
+                and now - self._last_jump_time >= 1600):
+            self.y_velocity = DEFAULT_JUMP_FORCE * 0.98
+            self.jumping = True
+            self.on_platform = None
+            self._last_jump_time = now
+
+        if abs(dx) > self.attack_range:
             if self.can_move():
-                self.x_pos += speed if dx > 0 else -speed
-        else:
-            # Attack
-            self.running = False
-            now = pygame.time.get_ticks()
-            if now - self._last_attack_time >= self.attack_cooldown:
-                self._ai_state = ATTACK
-                self._atk_idx = 0
-                self._last_frame_time = now
-                self._last_attack_time = now
-                self._spawn_melee_attack(target)
+                speed = self.slow_speed if self.slowed and self.slow_speed > 0 else self.speed
+                step = min(speed, abs(dx) - self.attack_range + 1)
+                self.x_pos += step if dx > 0 else -step
+                self.running = True
+                self._set_state(CHASE)
             else:
-                self._ai_state = IDLE
+                self.running = False
+                self._set_state(IDLE)
+            return
 
-    def _spawn_melee_attack(self, target):
-        """Spawn a slash Attack_Display for the enemy's melee hit."""
+        # In horizontal range — only strike if vertically close enough to hit
+        self.running = False
+        vert_gap = abs(target.hitbox_rect.centery - self.hitbox_rect.centery)
+        if vert_gap <= 85 and now - self._last_attack_time >= self.attack_cooldown:
+            self._last_attack_time = now
+            self._attack_hit_pending = True
+            self._set_state(ATTACK)
+            if not self._frames_for("attack"):
+                self._spawn_melee_attack()
+        else:
+            self._set_state(IDLE)
+
+    def _cancel_attack(self):
+        self._attack_hit_pending = False
+        if self._ai_state == ATTACK:
+            self._set_state(IDLE)
+
+    def _try_stagger(self, damage):
+        """Brief take_hit reaction; elites have super-armor."""
+        if self.is_elite or damage < self.STAGGER_MIN_DAMAGE:
+            return
+        now = pygame.time.get_ticks()
+        if now - self._last_stagger_time < self.STAGGER_COOLDOWN:
+            return
+        hurt = self._frames_for("hurt")
+        if not hurt:
+            return
+        self._last_stagger_time = now
+        self._attack_hit_pending = False
+        self._hurt_until = now + len(hurt) * self.HURT_FRAME_MS
+        self._set_state(HURT)
+
+    def _spawn_melee_attack(self):
+        """Spawn the slash Attack_Display that actually deals the hit."""
+        self._attack_hit_pending = False
+        target = self._get_target()
+        if target is None:
+            return
         try:
-            from heroes import Attack_Display, attack_display as ad_group
+            from heroes import Attack_Display
         except ImportError:
             return
 
         frames = self._slash_frames if self.facing_right else self._slash_frames_flipped
+        reach = int(self.HITBOX_W * 0.5 + 25)
+        x = self.x_pos + (reach if self.facing_right else -reach)
         if not frames:
-            # Fallback: deal damage directly if slash frames failed to load
-            target.take_damage(self.basic_attack_damage)
+            # No VFX available: resolve the hit directly with a simple range check
+            if abs(target.x_pos - x) <= self.attack_range:
+                target.take_damage(self.basic_attack_damage, enemy=self)
             return
 
-        offset_x = int(self.HITBOX_W * 0.9)
-        ad_group.add(Attack_Display(
-            x=self.rect.centerx + (offset_x if self.facing_right else -offset_x),
+        targets = [t for t in self.enemy if t is not None and hasattr(t, 'is_dead') and not t.is_dead()]
+        if not targets:
+            return
+
+        global_vars.attack_display.add(Attack_Display(
+            x=x,
             y=self.hitbox_rect.centery,
-            frames=frames[:],
+            frames=list(frames),
             frame_duration=BASIC_FRAME_DURATION,
             repeat_animation=1,
             speed=0,
             dmg=self.basic_attack_damage,
             final_dmg=0,
             who_attacks=self,
-            who_attacked=[target],
-            moving=True,
+            who_attacked=targets,
+            moving=True,          # moving + speed 0 → damage each target once
             is_basic_attack=True,
         ))
 
     # ─────────────────────────────────────────────
     #  ANIMATION
     # ─────────────────────────────────────────────
-    def _tick_frame(self, frames, idx, loop=True):
-        """Advance frame index by animation_speed timing. Returns new index."""
-        now = pygame.time.get_ticks()
-        if now - self._last_frame_time >= self.animation_speed:
+    def _set_state(self, state: str):
+        if state == self._ai_state:
+            return
+        self._ai_state = state
+        self._anim_idx = 0
+        self._last_frame_time = pygame.time.get_ticks()
+
+    def _enter_death(self):
+        self._attack_hit_pending = False
+        self.running = False
+        self.clear_statuses()
+        self._set_state(DEAD)
+
+    def _advance(self, frames, now, frame_ms, loop=True) -> bool:
+        """Advance animation index. Returns True when a non-looping anim has finished."""
+        if not frames:
+            return True
+        if now - self._last_frame_time >= frame_ms:
             self._last_frame_time = now
-            idx += 1
-            if idx >= len(frames):
-                idx = 0 if loop else len(frames) - 1
-        return idx
+            self._anim_idx += 1
+            if self._anim_idx >= len(frames):
+                if loop:
+                    self._anim_idx = 0
+                else:
+                    self._anim_idx = len(frames) - 1
+                    return True
+        return False
 
-    def _set_image(self, frames, idx):
-        if frames:
-            img = frames[idx]
-            # Scale if needed
-            if self.SPRITE_SCALE != 1.0:
-                w = int(img.get_width()  * self.SPRITE_SCALE)
-                h = int(img.get_height() * self.SPRITE_SCALE)
-                img = pygame.transform.scale(img, (w, h))
-            self.image = img
-            # Keep rect centered on sprite (midbottom anchor)
-            self.rect = self.image.get_rect(
-                midbottom=(int(self.x_pos), int(self.y_pos) + getattr(self, '_feet_offset', 0))
-            )
+    def _animate(self, now: int):
+        state = self._ai_state
 
-    def _animate(self):
-        """Choose animation based on AI state."""
-        right = self.facing_right
-
-        if self._ai_state == DEAD:
-            frames = self.death_frames if right else self.death_frames_flipped
-            if not frames:
-                self.kill()
-                return
-            self._death_idx = self._tick_frame(frames, self._death_idx, loop=False)
-            self._set_image(frames, self._death_idx)
-            # Once last frame is reached, linger briefly and remove sprite
-            if self._death_idx >= len(frames) - 1:
-                if not hasattr(self, '_death_finish_time'):
-                    self._death_finish_time = pygame.time.get_ticks()
-                elif pygame.time.get_ticks() - self._death_finish_time >= 500:
+        if state == DEAD:
+            frames = self._frames_for("death")
+            finished = self._advance(frames, now, self.animation_speed * 0.7, loop=False)
+            if finished:
+                if self._death_finish_time is None:
+                    self._death_finish_time = now
+                elif now - self._death_finish_time >= 450:
                     self.kill()
+            self._show(frames)
             return
 
-        if self._ai_state == HURT:
-            frames = self.hurt_frames if right else self.hurt_frames_flipped
-            if frames:
-                self._hurt_idx = self._tick_frame(frames, self._hurt_idx, loop=False)
-                self._set_image(frames, self._hurt_idx)
-            # Exit hurt state after duration
-            if pygame.time.get_ticks() - self._hurt_timer >= self._hurt_duration:
-                self._ai_state = IDLE
+        if self.frozen:
+            # Frozen enemies hold their current pose
+            self._show(self._frames_for(self._anim_key_for(state)))
             return
 
-        if self._ai_state == ATTACK:
-            frames = self.attack_frames if right else self.attack_frames_flipped
-            if frames:
-                self._atk_idx = self._tick_frame(frames, self._atk_idx, loop=False)
-                self._set_image(frames, self._atk_idx)
-                if self._atk_idx >= len(frames) - 1:
-                    self._ai_state = IDLE
-            else:
-                self._ai_state = IDLE
+        if state == HURT:
+            frames = self._frames_for("hurt")
+            self._advance(frames, now, self.HURT_FRAME_MS, loop=False)
+            self._show(frames)
+            if now >= self._hurt_until:
+                self._set_state(IDLE)
             return
 
-        if self.running and (self._ai_state == CHASE):
-            frames = self.run_frames if right else self.run_frames_flipped
-            if frames:
-                self._run_idx = self._tick_frame(frames, self._run_idx)
-                self._set_image(frames, self._run_idx)
-                return
+        if state == ATTACK:
+            frames = self._frames_for("attack")
+            finished = self._advance(frames, now, self.animation_speed, loop=False)
+            if self._attack_hit_pending and self._anim_idx >= min(self.ATTACK_HIT_FRAME, max(0, len(frames) - 1)):
+                self._spawn_melee_attack()
+            self._show(frames)
+            if finished:
+                self._attack_hit_pending = False
+                self._set_state(IDLE)
+            return
 
-        # Default: idle
-        frames = self.idle_frames if right else self.idle_frames_flipped
+        key = "run" if (state == CHASE and self.running) else "idle"
+        frames = self._frames_for(key)
+        self._advance(frames, now, self.animation_speed, loop=True)
+        self._show(frames)
+
+    @staticmethod
+    def _anim_key_for(state):
+        return {CHASE: "run", ATTACK: "attack", HURT: "hurt", DEAD: "death"}.get(state, "idle")
+
+    def _show(self, frames):
         if frames:
-            self._idle_idx = self._tick_frame(frames, self._idle_idx)
-            self._set_image(frames, self._idle_idx)
+            self.image = frames[min(self._anim_idx, len(frames) - 1)]
 
     # ─────────────────────────────────────────────
     #  PHYSICS
     # ─────────────────────────────────────────────
     def _physics(self):
+        if self.frozen and not self.jumping:
+            return
+
+        # Carry along a moving platform before applying gravity
+        prev_plat = self.on_platform
+        if prev_plat is not None:
+            if prev_plat.active and not getattr(prev_plat, '_broken', False):
+                self.x_pos += getattr(prev_plat, 'delta_x', 0.0)
+                self.y_pos += getattr(prev_plat, 'delta_y', 0.0)
+            else:
+                self.on_platform = None
+                prev_plat = None
+
         self.y_velocity += DEFAULT_GRAVITY
         self.y_pos += self.y_velocity
-        if self.y_pos >= DEFAULT_Y_POS:
-            self.y_pos = DEFAULT_Y_POS
-            self.y_velocity = 0.0
-            self.jumping = False
 
-    def _update_rects(self):
-        self.rect.midbottom = (int(self.x_pos), int(self.y_pos))
-        self.hitbox_rect.center = (self.rect.centerx,
-                                   self.rect.bottom - self.HITBOX_H // 2)
+        landed_platform = None
+        active_platforms = getattr(global_vars, 'active_platforms', None)
+        if active_platforms and self.y_velocity > 0:
+            for plat in active_platforms:
+                if plat.check_landing(self):
+                    landed_platform = plat
+                    break
+
+        if landed_platform is not None:
+            self.on_platform = landed_platform
+            landed_platform.apply_effects(self, just_landed=(prev_plat is not landed_platform))
+        else:
+            if self.y_pos >= DEFAULT_Y_POS:
+                self.y_pos = float(DEFAULT_Y_POS)
+                self.y_velocity = 0.0
+                self.jumping = False
+                self.stunned = False
+                self.on_platform = None
+            else:
+                self.on_platform = None
 
     def _keep_in_bounds(self):
-        if self.x_pos < 0:
-            self.x_pos = 0.0
-        elif self.x_pos > width:
-            self.x_pos = float(width)
+        half = self.HITBOX_W / 2
+        self.x_pos = max(half, min(float(width) - half, self.x_pos))
+
+    def _update_rects(self):
+        if self._ai_state == DEAD:
+            # Remove hitbox while dying so projectiles pass through corpses
+            self.hitbox_rect.size = (0, 0)
+            self.hitbox_rect.center = (int(self.x_pos), int(self.y_pos))
+        else:
+            self.hitbox_rect.size = (self.HITBOX_W, self.HITBOX_H)
+            self.hitbox_rect.midbottom = (int(self.x_pos), int(self.y_pos))
+        self.rect = self.image.get_rect(midbottom=(int(self.x_pos), int(self.y_pos) + self.FEET_OFFSET))
 
     # ─────────────────────────────────────────────
-    #  HUD ELEMENTS
+    #  PAUSE SUPPORT
     # ─────────────────────────────────────────────
+    def shift_timers(self, dt: int):
+        """Shift every internal timestamp forward by dt ms (call after a pause)."""
+        self._last_attack_time += dt
+        self._last_jump_time += dt
+        self._last_frame_time += dt
+        self._last_stagger_time += dt
+        self._hurt_until += dt
+        self._hit_flash_until += dt
+        self._spawn_time += dt
+        if self._death_finish_time is not None:
+            self._death_finish_time += dt
+
+    # ─────────────────────────────────────────────
+    #  UPDATE (logic only)
+    # ─────────────────────────────────────────────
+    def update(self):
+        now = pygame.time.get_ticks()
+        if self.is_dead() and self._ai_state != DEAD:
+            self._enter_death()
+
+        if self._ai_state != DEAD:
+            self._physics()
+            self._ai_tick(now)
+            self._keep_in_bounds()
+
+        self._animate(now)
+        self._update_rects()
+
+    # ─────────────────────────────────────────────
+    #  RENDERING
+    # ─────────────────────────────────────────────
+    def draw(self, surface):
+        now = pygame.time.get_ticks()
+        img = self.image
+        if self._ai_state != DEAD:
+            if now < self._hit_flash_until:
+                img = _tinted(img, HIT_FLASH_TINT)
+            elif self.is_elite:
+                img = _tinted(img, ELITE_TINT)
+        surface.blit(img, self.rect)
+
+        if self._ai_state != DEAD:
+            self._draw_status_overlay(surface)
+            self.draw_health_bar(surface)
+            self.draw_name(surface)
+        self._draw_damage_numbers(surface)
+
+        if global_vars.SHOW_HITBOX:
+            pygame.draw.rect(surface, (255, 0, 0), self.hitbox_rect, 2)
+            pygame.draw.rect(surface, (0, 200, 255), self.rect, 1)
+
+    def draw_elite_glow(self, surface):
+        """Backwards-compatible no-op: elite tinting is now rendered directly in draw()."""
+        pass
+
+    def _draw_status_overlay(self, surface):
+        if not (self.frozen or self.rooted or self.stunned):
+            return
+        hb = self.hitbox_rect
+        if self.frozen:
+            rect, color = hb, (0, 100, 255, 70)
+        elif self.rooted:
+            h = hb.height // 4
+            rect, color = pygame.Rect(hb.x, hb.bottom - h, hb.width, h), (139, 69, 19, 90)
+        else:
+            rect, color = hb, (255, 255, 120, 40)
+        overlay = pygame.Surface(rect.size, pygame.SRCALPHA)
+        overlay.fill(color)
+        surface.blit(overlay, rect.topleft)
+
     def draw_health_bar(self, surface):
-        """Floating mini health bar – same look as heroes."""
-        bar_w, bar_h = 50, 6
-        ratio = max(0.0, min(1.0, self.health / max(1, self.max_health)))
+        bar_w = 70 if self.is_elite else 50
+        bar_h = 7 if self.is_elite else 6
+        ratio = max(0.0, min(1.0, self.health / max(1.0, self.max_health)))
         bx = self.hitbox_rect.centerx - bar_w // 2
         by = self.hitbox_rect.top - 18
-        pygame.draw.rect(surface, black,  (bx, by, bar_w, bar_h))
-        pygame.draw.rect(surface, green,  (bx, by, int(bar_w * ratio), bar_h))
+        pygame.draw.rect(surface, black, (bx - 1, by - 1, bar_w + 2, bar_h + 2))
+        pygame.draw.rect(surface, (90, 20, 20), (bx, by, bar_w, bar_h))
+        pygame.draw.rect(surface, red if self.is_elite else green, (bx, by, int(bar_w * ratio), bar_h))
         if self.temp_hp > 0:
-            ext = int((self.temp_hp / max(1, self.max_health)) * bar_w)
-            pygame.draw.rect(surface, gold, (bx + int(bar_w * ratio), by, ext, bar_h))
+            ext = int(min(1.0, self.temp_hp / max(1.0, self.max_health)) * bar_w)
+            pygame.draw.rect(surface, gold, (bx, by + bar_h - 2, ext, 2))
 
     def draw_name(self, surface):
         font = global_vars.get_font(14)
-        name_surf = font.render(self.name, TEXT_ANTI_ALIASING, white)
-        bx = self.hitbox_rect.centerx - name_surf.get_width() // 2
-        by = self.hitbox_rect.top - 32
-        surface.blit(name_surf, (bx, by))
+        name_surf = font.render(self.name, TEXT_ANTI_ALIASING, gold if self.is_elite else white)
+        surface.blit(name_surf, (self.hitbox_rect.centerx - name_surf.get_width() // 2,
+                                 self.hitbox_rect.top - 34))
 
     def _display_damage_number(self, damage):
-        if pygame.time.get_ticks() - self._spawn_time < 50:
+        if damage <= 0 or pygame.time.get_ticks() - self._spawn_time < 50:
             return
-        if damage <= 0:
-            return
-        offset_x = random.randint(-20, 20)
-        offset_y = random.randint(40, 80)
         size = max(20, min(50, int(20 + damage * 1.5)))
-        font = global_vars.get_font(size)
         self.damage_numbers.append({
             'text': f"{damage:.1f}".rstrip('0').rstrip('.'),
-            'x': self.hitbox_rect.centerx + offset_x,
-            'y': self.hitbox_rect.top - offset_y,
+            'x': self.hitbox_rect.centerx + random.randint(-20, 20),
+            'y': self.hitbox_rect.top - random.randint(40, 80),
             'alpha': 255,
             'interval': 30,
-            'color': red,
-            'font': font,
+            'font': global_vars.get_font(size),
         })
+        # keep the list bounded under heavy DoT
+        if len(self.damage_numbers) > 25:
+            del self.damage_numbers[0]
 
-    def _update_damage_numbers(self, surface):
+    def _draw_damage_numbers(self, surface):
         for dmg in self.damage_numbers[:]:
             dmg['y'] -= 1
             dmg['alpha'] = max(0, dmg['alpha'] - int(255 / dmg['interval']))
             if dmg['alpha'] <= 0:
                 self.damage_numbers.remove(dmg)
                 continue
-            surf = dmg['font'].render(dmg['text'], TEXT_ANTI_ALIASING, dmg['color'])
+            surf = dmg['font'].render(dmg['text'], TEXT_ANTI_ALIASING, red)
             surf.set_alpha(dmg['alpha'])
             surface.blit(surf, (dmg['x'] - surf.get_width() // 2, dmg['y']))
 
-    def draw_hitbox_debug(self, surface):
-        pygame.draw.rect(surface, (255, 0, 0), self.hitbox_rect, 2)
-        pygame.draw.rect(surface, (0, 200, 255), self.rect, 1)
-
-    # ─────────────────────────────────────────────
-    #  MAIN UPDATE (called by pygame sprite group)
-    # ─────────────────────────────────────────────
-    def update(self):
-        # Dead animation (no further logic)
-        if self.is_dead() and self._ai_state != DEAD:
-            self._ai_state = DEAD
-            self._death_idx = 0
-
-        if self._ai_state == DEAD:
-            self._animate()
-            self._update_rects()
-            self._update_damage_numbers(screen)
-            return
-
-        # Physics
-        self._physics()
-        self._keep_in_bounds()
-
-        # AI
-        self._ai_tick()
-
-        # Rects
-        self._update_rects()
-
-        # Animation
-        self._animate()
-
-        # HUD
-        self.draw_health_bar(screen)
-        self.draw_name(screen)
-        self._update_damage_numbers(screen)
-
-        if global_vars.SHOW_HITBOX:
-            self.draw_hitbox_debug(screen)
-
-    # ─────────────────────────────────────────────
-    #  CONVENIENCE PROPERTY
-    # ─────────────────────────────────────────────
-    @property
-    def basic_attack_damage(self):
-        return getattr(self, '_basic_attack_damage', 5.0)
-
-    @basic_attack_damage.setter
-    def basic_attack_damage(self, v):
-        self._basic_attack_damage = v
-
-    # ─────────────────────────────────────────────
-    #  DIFFICULTY SCALING
-    # ─────────────────────────────────────────────
-    def apply_difficulty(self, hp_mult=1.0, dmg_mult=1.0, speed_mult=1.0, is_elite=False):
-        """
-        Scale this enemy's stats before it enters the field.
-        Call immediately after construction, before adding to a sprite group.
-
-        hp_mult    – multiply max_health (and heal to full)
-        dmg_mult   – multiply basic_attack_damage
-        speed_mult – multiply movement speed
-        is_elite   – if True, draw a coloured tint overlay to distinguish the enemy visually
-        """
-        self.max_health *= hp_mult
-        self.health      = self.max_health
-        self._basic_attack_damage *= dmg_mult
-        self.speed       *= speed_mult
-        self.is_elite    = is_elite
-        # Store tint colour for draw_elite_glow(); plain enemies get None
-        self._elite_color = (255, 80, 80, 90) if is_elite else None  # red-ish glow
-
-    def draw_elite_glow(self, surface):
-        """Draw a coloured overlay on the sprite rect to mark elite enemies."""
-        if not getattr(self, '_elite_color', None):
-            return
-        glow = pygame.Surface(self.rect.size, pygame.SRCALPHA)
-        glow.fill(self._elite_color)
-        surface.blit(glow, self.hitbox_rect)
-        
-
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  CONCRETE ENEMY: CRYSTAL MAULER  (Level 1 – Waterfall Plains)
+#  CONCRETE ENEMY: CRYSTAL MAULER
 # ─────────────────────────────────────────────────────────────────────────────
 class CrystalMauler(Enemy):
-    """
-    Heavy crystalline elemental enemy for Level 1.
-    Moderate HP, medium speed, slow but hard-hitting melee attacks.
+    """Heavy crystalline brute: tanky, slow, hard-hitting."""
 
-    Assets: assets/characters/others/crystal/
-            Elementals_Crystal_Mauler_Free_v1.0/animations/PNG/
-    Frame counts: idle=8, run=8, attack=7 (1_atk), death=15
-    """
-
+    NAME = "Crystal Mauler"
     HITBOX_W = 70
     HITBOX_H = 75
+    FEET_OFFSET = 2
+    SPRITE_SCALE = 2.05
 
-    def __init__(self, x: float, y: float, targets: list):
-        super().__init__(x, y, targets)
-        self._feet_offset = 2    # ~1px raw padding * 2.05 scale
-        self.name = "Crystal Mauler"
-        self.max_health        = 40.0
-        self.health            = self.max_health
-        self.basic_attack_damage = 5.0
-        self.speed             = RUNNING_SPEED * 0.55
-        self.attack_cooldown   = 1400   # ms
-        self.attack_range      = 75
-        self.animation_speed   = 110    # ms per frame
+    MAX_HEALTH = 40.0
+    ATTACK_DAMAGE = 5.0
+    SPEED_MULT = 0.55
+    ATTACK_RANGE = 75
+    ATTACK_COOLDOWN = 1400
+    ATTACK_HIT_FRAME = 4
+    ANIMATION_SPEED = 110
 
-    def load_animations(self):
-        BASE = os.path.join(
-            'assets', 'characters', 'others', 'crystal',
-            'Elementals_Crystal_Mauler_Free_v1.0', 'animations', 'PNG'
-        )
-        SCALE = 2.05  # Correct size to match player scale on screen
-
-        idle_dir   = os.path.join(BASE, 'idle')
-        run_dir    = os.path.join(BASE, 'run')
-        atk_dir    = os.path.join(BASE, '1_atk')
-        death_dir  = os.path.join(BASE, 'death')
-
-        self.idle_frames           = self.load_frames(idle_dir,  'idle_',   8, scale=SCALE)
-        self.idle_frames_flipped   = self.load_frames(idle_dir,  'idle_',   8, scale=SCALE, flip=True)
-        self.run_frames            = self.load_frames(run_dir,   'run_',    8, scale=SCALE)
-        self.run_frames_flipped    = self.load_frames(run_dir,   'run_',    8, scale=SCALE, flip=True)
-        self.attack_frames         = self.load_frames(atk_dir,   '1_atk_', 7, scale=SCALE)
-        self.attack_frames_flipped = self.load_frames(atk_dir,   '1_atk_', 7, scale=SCALE, flip=True)
-        self.death_frames          = self.load_frames(death_dir, 'death_', 15, scale=SCALE)
-        self.death_frames_flipped  = self.load_frames(death_dir, 'death_', 15, scale=SCALE, flip=True)
-
-        # No hurt folder exists for this asset – hurt frames stay empty (base class handles it)
-
-        if self.idle_frames:
-            self.image = self.idle_frames[0]
-
-    @classmethod
-    def preload_frames(cls):
-        """Pre-populate the frame cache for this enemy type."""
-        dummy = cls.__new__(cls)
-        dummy.load_animations()
+    ASSET_ROOT = os.path.join('assets', 'characters', 'others', 'crystal',
+                              'Elementals_Crystal_Mauler_Free_v1.0', 'animations', 'PNG')
+    ANIMATIONS = {
+        'idle':   ('idle', 'idle_', 8),
+        'run':    ('run', 'run_', 8),
+        'attack': ('1_atk', '1_atk_', 7),
+        'hurt':   ('take_hit', 'take_hit_', 6),
+        'death':  ('death', 'death_', 15),
+    }
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  CONCRETE ENEMY: GROUND MONK  (Level 2 – Dark Forest)
+#  CONCRETE ENEMY: GROUND MONK
 # ─────────────────────────────────────────────────────────────────────────────
 class GroundMonk(Enemy):
-    """
-    Agile earth-elemental monk for Level 2.
-    Lower HP than Crystal Mauler, faster, quicker attack cadence.
+    """Agile earth monk: fragile, fast, quick attack cadence."""
 
-    Assets: assets/characters/others/ground/
-            Elementals_ground_monk_FREE_v1.3/png/
-    Frame counts: idle=6, run=8, attack=6 (1_atk), death=18
-    """
-
+    NAME = "Ground Monk"
     HITBOX_W = 55
     HITBOX_H = 78
+    FEET_OFFSET = 16
+    SPRITE_SCALE = 2.35
 
-    def __init__(self, x: float, y: float, targets: list):
-        super().__init__(x, y, targets)
-        self._feet_offset = 16   # ~7px raw padding * 2.35 scale
-        self.name = "Ground Monk"
-        self.max_health        = 30.0
-        self.health            = self.max_health
-        self.basic_attack_damage = 6.0
-        self.speed             = RUNNING_SPEED * 0.70
-        self.attack_cooldown   = 1100   # ms
-        self.attack_range      = 70
-        self.animation_speed   = 100    # ms per frame
+    MAX_HEALTH = 30.0
+    ATTACK_DAMAGE = 6.0
+    SPEED_MULT = 0.70
+    ATTACK_RANGE = 70
+    ATTACK_COOLDOWN = 1100
+    ATTACK_HIT_FRAME = 3
+    ANIMATION_SPEED = 100
 
-    def load_animations(self):
-        BASE = os.path.join(
-            'assets', 'characters', 'others', 'ground',
-            'Elementals_ground_monk_FREE_v1.3', 'png'
-        )
-        SCALE = 2.35  # Correct size to match player scale on screen
+    ASSET_ROOT = os.path.join('assets', 'characters', 'others', 'ground',
+                              'Elementals_ground_monk_FREE_v1.3', 'png')
+    ANIMATIONS = {
+        'idle':   ('idle', 'idle_', 6),
+        'run':    ('run', 'run_', 8),
+        'attack': ('1_atk', '1_atk_', 6),
+        'hurt':   ('take_hit', 'take_hit_', 6),
+        'death':  ('death', 'death_', 18),
+    }
 
-        idle_dir   = os.path.join(BASE, 'idle')
-        run_dir    = os.path.join(BASE, 'run')
-        atk_dir    = os.path.join(BASE, '1_atk')
-        death_dir  = os.path.join(BASE, 'death')
 
-        self.idle_frames           = self.load_frames(idle_dir,  'idle_',   6, scale=SCALE)
-        self.idle_frames_flipped   = self.load_frames(idle_dir,  'idle_',   6, scale=SCALE, flip=True)
-        self.run_frames            = self.load_frames(run_dir,   'run_',    8, scale=SCALE)
-        self.run_frames_flipped    = self.load_frames(run_dir,   'run_',    8, scale=SCALE, flip=True)
-        self.attack_frames         = self.load_frames(atk_dir,   '1_atk_', 6, scale=SCALE)
-        self.attack_frames_flipped = self.load_frames(atk_dir,   '1_atk_', 6, scale=SCALE, flip=True)
-        self.death_frames          = self.load_frames(death_dir, 'death_', 18, scale=SCALE)
-        self.death_frames_flipped  = self.load_frames(death_dir, 'death_', 18, scale=SCALE, flip=True)
-
-        # No hurt folder exists for this asset – hurt frames stay empty
-
-        if self.idle_frames:
-            self.image = self.idle_frames[0]
-
-    @classmethod
-    def preload_frames(cls):
-        """Pre-populate the frame cache for this enemy type."""
-        dummy = cls.__new__(cls)
-        dummy.load_animations()
+ENEMY_TYPES = (CrystalMauler, GroundMonk)
 
 
 def preload_enemy_assets():
-    """
-    Preload all campaign enemy animations and VFX into RAM.
-    Call once at the start of campaign mode to eliminate mid-game spawn freezes.
-    """
-    CrystalMauler.preload_frames()
-    GroundMonk.preload_frames()
-    dummy = Enemy.__new__(Enemy)
-    dummy._load_slash_frames()
-
+    """Load every campaign enemy animation + VFX into RAM once (avoids spawn hitches)."""
+    for cls in ENEMY_TYPES:
+        cls.preload()
+    _load_slash_frames()

@@ -134,13 +134,15 @@ class Platform(pygame.sprite.Sprite):
         self._respawn_timer = 0
 
         # ─── Moving ─────────────────────────────────────────
-        self.move_path = move_path if move_path else []
+        self.move_path = list(move_path) if move_path else []
         self.move_speed = move_speed
         self.move_loop = move_loop
         self._move_index = 0
         self._move_forward = True
         self._origin_x = self.x
         self._origin_y = self.y
+        self.delta_x = 0.0
+        self.delta_y = 0.0
         # If move_path is set, insert starting position as first waypoint
         if self.move_path and (self.x, self.y) != tuple(self.move_path[0]):
             self.move_path.insert(0, (self.x, self.y))
@@ -183,8 +185,16 @@ class Platform(pygame.sprite.Sprite):
         surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
 
         if self._source_image is None:
-            # No image — solid color fill
-            surface.fill(self.color)
+            # No image — styled beveled ledge fill
+            r, g, b = self.color[:3]
+            a = self.color[3] if len(self.color) > 3 else 255
+            surface.fill((r, g, b, a))
+            highlight = (min(255, r + 45), min(255, g + 45), min(255, b + 45), a)
+            shadow = (max(0, r - 40), max(0, g - 40), max(0, b - 40), a)
+            lip_h = max(3, min(6, self.height // 3))
+            pygame.draw.rect(surface, highlight, (0, 0, self.width, lip_h))
+            pygame.draw.rect(surface, shadow, (0, self.height - 3, self.width, 3))
+            pygame.draw.rect(surface, shadow, (0, 0, self.width, self.height), 2)
         else:
             # Fill background color first (visible in "normal" and "fit" modes)
             surface.fill(self.color)
@@ -361,9 +371,9 @@ class Platform(pygame.sprite.Sprite):
 
         # For pass-through / one-way platforms, player must be coming from above
         if self.platform_type in ("pass_through", "one_way"):
-            # Player's feet must have been above the platform top last frame
+            # Player's feet must have been above (or resting on) the platform top last frame
             player_feet_prev = player.y_pos - player.y_velocity
-            if player_feet_prev > self.hitbox_rect.top:
+            if player_feet_prev > self.hitbox_rect.top + 2:
                 return False
 
         # Check if player's downward velocity is within tolerance
@@ -444,17 +454,19 @@ class Platform(pygame.sprite.Sprite):
     #  EFFECTS
     # ═══════════════════════════════════════════════════════
 
-    def apply_effects(self, player):
-        """Apply platform-specific effects to a player standing on it.
+    def apply_effects(self, player, just_landed=False):
+        """Apply platform-specific effects to an entity standing on it.
         
-        Called each frame while the player is on the platform.
+        Called each frame while the entity is on the platform.
         
         Args:
-            player: A Player instance.
+            player: A Player or Enemy instance.
+            just_landed: True only on the frame the entity first touches down.
         """
         # Friction (affects horizontal movement speed)
         if self.friction != 1.0:
-            player.speed = player.default_speed * self.friction
+            base_speed = getattr(player, 'default_speed', player.speed)
+            player.speed = base_speed * self.friction
 
         # Bounce
         if self.bounce_force > 0:
@@ -463,8 +475,8 @@ class Platform(pygame.sprite.Sprite):
             player.on_platform = None
             return  # Don't stay on a bouncy platform
 
-        # Breakable
-        if self.breakable_hp > 0 and not self._breaking:
+        # Breakable (decrement once per landing, not every frame)
+        if just_landed and self.breakable_hp > 0 and not self._breaking:
             self.breakable_hp -= 1
             if self.breakable_hp <= 0:
                 self._breaking = True
@@ -492,8 +504,12 @@ class Platform(pygame.sprite.Sprite):
 
     def _update_movement(self):
         """Update moving platform position along its path."""
+        self.delta_x = 0.0
+        self.delta_y = 0.0
         if not self.move_path or len(self.move_path) < 2:
             return
+
+        old_x, old_y = self.x, self.y
 
         # Current target waypoint
         target = self.move_path[self._move_index]
@@ -527,9 +543,19 @@ class Platform(pygame.sprite.Sprite):
             self.x += move_x
             self.y += move_y
 
+        self.delta_x = self.x - old_x
+        self.delta_y = self.y - old_y
+
         # Update rects
         self.rect.topleft = (int(self.x), int(self.y))
         self.hitbox_rect = self._build_hitbox()
+
+    def shift_timers(self, dt: int):
+        """Shift break/respawn timestamps forward after a pause."""
+        if self._breaking:
+            self._break_timer += dt
+        if self._broken:
+            self._respawn_timer += dt
 
     # ═══════════════════════════════════════════════════════
     #  MAIN UPDATE & DRAW
@@ -617,6 +643,13 @@ def clear_platforms():
     """Remove all platforms. Call when changing levels."""
     import global_vars
     global_vars.active_platforms.clear()
+
+
+def shift_platform_timers(dt: int):
+    """Shift break/respawn timers on all active platforms after a pause."""
+    import global_vars
+    for plat in global_vars.active_platforms:
+        plat.shift_timers(dt)
 
 
 def load_platforms_from_list(platform_defs):

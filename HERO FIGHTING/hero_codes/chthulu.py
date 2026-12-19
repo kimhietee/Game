@@ -643,8 +643,9 @@ class Chthulu(Player):
                 self.running = False
 
             # Jumping
-            if jump_hotkey and self.y_pos == DEFAULT_Y_POS and current_time - self.last_atk_time > JUMP_DELAY:
+            if jump_hotkey and self.is_grounded() and current_time - self.last_atk_time > JUMP_DELAY:
                 self.jumping = True
+                self.on_platform = None
                 self.y_velocity = jump_force * (1 + jump_force_modifier)
                 self.last_atk_time = current_time
                 

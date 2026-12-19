@@ -2193,10 +2193,7 @@ def menu():
         menu_button.draw(main.screen, mouse_pos)
         
 
-        if campaign_button.is_hovered(mouse_pos):
-            coming_soon_button.draw(main.screen, mouse_pos)
-        else:
-            campaign_button.draw(main.screen, mouse_pos)
+        campaign_button.draw(main.screen, mouse_pos)
 
 
         # result = leaderboard_ui.update(
@@ -2218,7 +2215,8 @@ def menu():
         main.clock.tick(main.FPS)
 
 def campaign():
-    pass
+    import campaign as campaign_mode
+    return campaign_mode.start_campaign()
 
 
 load_sword_login_bg = False
@@ -3600,7 +3598,7 @@ def reset_all():
     battle_result_recorded = False  # Reset win tracking for new game
     winner = None  # Reset winner for new game
     # reset hero states
-    heroes_to_reset = [x for x in main.hero1_group] + [x for x in main.hero2_group]
+    heroes_to_reset = [x for x in getattr(main, 'hero1_group', [])] + [x for x in getattr(main, 'hero2_group', [])]
     if hasattr(main, 'hero3') and main.hero3 is not None:
         heroes_to_reset.append(main.hero3)
     for hero in heroes_to_reset:
@@ -3692,6 +3690,8 @@ def reset_all():
 
         hero.x_pos = global_vars.X_POS_SPACING + random.randint(-20, 20) if hero.player_type == 1 else global_vars.DEFAULT_X_POS
         hero.y_pos = global_vars.DEFAULT_Y_POS
+        hero.on_platform = None
+        hero.campaign_damage_mult = 1.0
         
         hero.immortality_activated = False
         # Reset item cooldowns

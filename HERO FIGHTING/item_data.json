@@ -4,8 +4,8 @@
       "name": "Curse of Warlord",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_15.png",
       "bonus_type": ["dmg_return_per", "move_speed_per", "hp_flat"],
-      "bonus_value": [0.2, 0.07, 12],
-      "description": "Returns 20% of damage taken to attacker."
+      "bonus_value": [0.25, 0.07, 12],
+      "description": "Returns 25% of damage taken to attacker."
     },
     {
       "name": "War Helmet",
@@ -24,16 +24,16 @@
       "name": "Undead Marrow",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_40.png",
       "bonus_type": ["lifesteal_per", "dmg_increase_per"],
-      "bonus_value": [0.2, 0.05],
-      "description": "Heals the attacker for 20% of the@attack damage dealt to enemy but@increases damage taken from enemies."
+      "bonus_value": [0.25, 0.05],
+      "description": "Heals the attacker for 25% of the@attack damage dealt to enemy but@increases damage taken from enemies."
 
     },
     {
       "name": "Enchanted Bracelet",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_39.png",
       "bonus_type": ["spell_lifesteal_per", "int_flat"],
-      "bonus_value": [0.2, 4],
-      "description": "Heals the attacker for 20% of the@spell damage dealt to enemy."
+      "bonus_value": [0.25, 4],
+      "description": "Heals the attacker for 25% of the@spell damage dealt to enemy."
 
     },
     {
@@ -57,8 +57,8 @@
       "name": "Cheese",
       "image_path": "assets/item icons/2 Icons with back/Icons_12.png",
       "bonus_type": ["sp_increase_per"],
-      "bonus_value": [0.5],
-      "description": "Special meter fills 50% faster."
+      "bonus_value": [0.6],
+      "description": "Special meter fills 60% faster."
     },
     {
       "name": "Crimson Hearthstone",
@@ -179,21 +179,21 @@
     {
       "name": "Flower Locket",
       "image_path": "assets/item icons/in use/Icons_13.png",
-      "bonus_type": ["hp_regen_per", "mana_regen_per", "move_speed_per", "atk_speed_flat", "int_flat"],
-      "bonus_value": [0.02, 0.02, 0.02, 30.0, 4.0]
+      "bonus_type": ["atk_speed_flat", "int_flat"],
+      "bonus_value": [30.0, 4.0]
     },
     {
       "name": "Mighty Booster",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_12.png",
       "bonus_type": ["all_stats_flat"],
-      "bonus_value": [5]
+      "bonus_value": [6]
     },
     {
       "name": "Machete",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_27.png",
       "bonus_type": ["crit_chance_per", "crit_dmg_per"],
-      "bonus_value": [0.2, 0.7],
-      "description": "Grants each attack a 20%@chance to deal 70% more damage."
+      "bonus_value": [0.2, 0.9],
+      "description": "Grants each attack a 20%@chance to deal 90% more damage."
     },
 
 

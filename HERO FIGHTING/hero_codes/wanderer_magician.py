@@ -694,8 +694,8 @@ class Wanderer_Magician(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING 
                         #     self.jump_attack_pending = False
                         self.single_target()
                         attack = Attack_Display(
-                            x=self.target.x_pos,
-                            y=self.target.y_pos - 30,
+                            x=self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                            y=(self.target.y_pos - 30) if self.target is not None else self.rect.centery,
                             frames=self.atk3,
                             frame_duration=100,
                             repeat_animation=1,
@@ -971,8 +971,8 @@ class Wanderer_Magician(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING 
                         # print("Z key pressed")
                         self.single_target()
                         attack = Attack_Display(
-                            x=self.target.x_pos,
-                            y=self.target.y_pos - 30,
+                            x=self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                            y=(self.target.y_pos - 30) if self.target is not None else self.rect.centery,
                             frames=self.special_atk3,
                             frame_duration=100,
                             repeat_animation=1,
@@ -1012,8 +1012,8 @@ class Wanderer_Magician(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING 
 
                         self.single_target()
                         attack = Attack_Display(
-                            x=self.target.x_pos,
-                            y=self.target.y_pos + 40,
+                            x=self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                            y=(self.target.y_pos + 40) if self.target is not None else self.rect.centery,
                             frames=self.sp_special,
                             frame_duration=(self.curse_of_affliction_duration / len(self.sp_special)) / self.curse_of_affliction_repeat,
                             repeat_animation=self.curse_of_affliction_repeat,
@@ -1214,8 +1214,8 @@ class Wanderer_Magician(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING 
     #             return
     #         if not _special:
     #             attack_display.add(Attack_Display(
-    #                 x=self.target.x_pos,
-    #                 y=self.target.y_pos - 30,
+    #                 x=self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+    #                 y=(self.target.y_pos - 30) if self.target is not None else self.rect.centery,
     #                 frames=self.atk3,
     #                 frame_duration=100, repeat_animation=1,
     #                 sound=(True, self.atk3_sound, None, None),
@@ -1223,8 +1223,8 @@ class Wanderer_Magician(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING 
     #                 **_vis))
     #         else:
     #             attack_display.add(Attack_Display(
-    #                 x=self.target.x_pos,
-    #                 y=self.target.y_pos + 40,
+    #                 x=self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+    #                 y=(self.target.y_pos + 40) if self.target is not None else self.rect.centery,
     #                 frames=self.sp_special,
     #                 frame_duration=(self.curse_of_affliction_duration / len(self.sp_special)) / self.curse_of_affliction_repeat,
     #                 repeat_animation=self.curse_of_affliction_repeat,

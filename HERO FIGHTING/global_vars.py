@@ -105,7 +105,7 @@ LOW_HP = 20
 LITERAL_HEALTH_DEAD = 0
 SPECIAL_MULTIPLIER = 1 # +dmg
 # SPECIAL_MULTIPLIER = 2
-MAX_SPECIAL = 200
+MAX_SPECIAL = 100
 SPECIAL_DURATION = 0.166667 # Lasts for 30 seconds (0.166666667 = 20s)
 # 0.111111 = 30s
 # 0.166667 = 20s
@@ -184,6 +184,9 @@ PLAYER_2_ICON = None
 
 # Attack Display
 attack_display = pygame.sprite.Group()
+
+# Active platforms for the current level (empty in standard PvP arenas)
+active_platforms = []
 
 # Basic Attack
 BASIC_SLASH_ANIMATION = 5

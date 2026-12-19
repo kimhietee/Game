@@ -411,51 +411,37 @@ class Attacks:
         is_disabled_basic = is_frozen  # Basic attacks only blocked by freeze
         is_disabled_skill = is_frozen or is_silenced  # Skills blocked by both freeze and silence
         
+        # Resolve the owning hero (prefer explicit `player` argument over module globals)
+        owner = player if player is not None else (hero1 if player_type == 1 else hero2 if player_type == 2 else None)
+
         # Check if this is a basic attack by comparing with basic_icon_rect
-        self.is_basic_attack = False
-        if player_type == 1:
-            self.is_basic_attack = self.skill_rect == hero1.basic_icon_rect
-        elif player_type == 2:
-            self.is_basic_attack = self.skill_rect == hero2.basic_icon_rect
-        
+        self.is_basic_attack = bool(owner is not None and self.skill_rect == owner.basic_icon_rect)
+
         # Determine the key to display based on the player type
-        keybinds=key.read_settings()
+        keybinds = key.read_settings()
         key_text = ""
-        is_lan = global_vars.active_net_client is not None
-        if is_lan:
-            my_type = global_vars.active_net_client.my_player_type
-            # In LAN mode, enemy keybind does not show at all
-            if player_type == my_type:
-                # Local player always uses Player 1 keybinds
+        if owner is not None:
+            is_lan = global_vars.active_net_client is not None
+            suffix = None
+            if is_lan:
+                # In LAN mode, local player always uses P1 keybinds; opponent keybinds stay hidden
+                if player_type == global_vars.active_net_client.my_player_type:
+                    suffix = 'p1'
+            else:
                 if player_type == 1:
-                    key_text = display_inputs(keybinds['skill_1_p1'][1]) if self.skill_rect == hero1.skill_1_rect else \
-                            display_inputs(keybinds['skill_2_p1'][1]) if self.skill_rect == hero1.skill_2_rect else \
-                            display_inputs(keybinds['skill_3_p1'][1]) if self.skill_rect == hero1.skill_3_rect else \
-                            display_inputs(keybinds['skill_4_p1'][1]) if self.skill_rect == hero1.skill_4_rect else \
-                            display_inputs(keybinds['basic_atk_p1'][1]) if self.skill_rect == hero1.basic_icon_rect else \
-                            display_inputs(keybinds['sp_skill_p1'][1]) if self.skill_rect == hero1.special_rect else ""
+                    suffix = 'p1'
                 elif player_type == 2:
-                    key_text = display_inputs(keybinds['skill_1_p1'][1]) if self.skill_rect == hero2.skill_1_rect else \
-                            display_inputs(keybinds['skill_2_p1'][1]) if self.skill_rect == hero2.skill_2_rect else \
-                            display_inputs(keybinds['skill_3_p1'][1]) if self.skill_rect == hero2.skill_3_rect else \
-                            display_inputs(keybinds['skill_4_p1'][1]) if self.skill_rect == hero2.skill_4_rect else \
-                            display_inputs(keybinds['basic_atk_p1'][1]) if self.skill_rect == hero2.basic_icon_rect else \
-                            display_inputs(keybinds['sp_skill_p1'][1]) if self.skill_rect == hero2.special_rect else ""
-        else:
-            if player_type == 1:
-                key_text = display_inputs(keybinds['skill_1_p1'][1]) if self.skill_rect == hero1.skill_1_rect else \
-                        display_inputs(keybinds['skill_2_p1'][1]) if self.skill_rect == hero1.skill_2_rect else \
-                        display_inputs(keybinds['skill_3_p1'][1]) if self.skill_rect == hero1.skill_3_rect else \
-                        display_inputs(keybinds['skill_4_p1'][1]) if self.skill_rect == hero1.skill_4_rect else \
-                        display_inputs(keybinds['basic_atk_p1'][1]) if self.skill_rect == hero1.basic_icon_rect else \
-                        display_inputs(keybinds['sp_skill_p1'][1]) if self.skill_rect == hero1.special_rect else ""
-            elif player_type == 2:
-                key_text = display_inputs(keybinds['skill_1_p2'][1]) if self.skill_rect == hero2.skill_1_rect else \
-                        display_inputs(keybinds['skill_2_p2'][1]) if self.skill_rect == hero2.skill_2_rect else \
-                        display_inputs(keybinds['skill_3_p2'][1]) if self.skill_rect == hero2.skill_3_rect else \
-                        display_inputs(keybinds['skill_4_p2'][1]) if self.skill_rect == hero2.skill_4_rect else \
-                        display_inputs(keybinds['basic_atk_p2'][1]) if self.skill_rect == hero2.basic_icon_rect else \
-                        display_inputs(keybinds['sp_skill_p2'][1]) if self.skill_rect == hero2.special_rect else ""
+                    suffix = 'p2'
+
+            if suffix is not None:
+                key_text = (
+                    display_inputs(keybinds[f'skill_1_{suffix}'][1]) if self.skill_rect == owner.skill_1_rect else
+                    display_inputs(keybinds[f'skill_2_{suffix}'][1]) if self.skill_rect == owner.skill_2_rect else
+                    display_inputs(keybinds[f'skill_3_{suffix}'][1]) if self.skill_rect == owner.skill_3_rect else
+                    display_inputs(keybinds[f'skill_4_{suffix}'][1]) if self.skill_rect == owner.skill_4_rect else
+                    display_inputs(keybinds[f'basic_atk_{suffix}'][1]) if self.skill_rect == owner.basic_icon_rect else
+                    display_inputs(keybinds[f'sp_skill_{suffix}'][1]) if self.skill_rect == owner.special_rect else ""
+                )
 
         # Existing logic for drawing the skill icon
         if not self.special_skill:
@@ -905,6 +891,12 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         # print("Hitbox drawn")
         # print(self.rect.width)
 
+    def shift_timers(self, dt: int):
+        """Shift internal timestamps forward after a pause so delays/animations stay frozen."""
+        self.last_update_time += dt
+        self.delay_start_time += dt
+        self._last_periodic_spawn += dt
+
     def kill_self(self): # Remove attack and cleanup status effects
         # remove only this attack's status from all affected enemies
         if self.stop_movement[0]:
@@ -934,6 +926,11 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
             return
         if enemy is None:
             return
+
+        # Campaign wave reward outgoing damage multiplier (1.0 in standard modes)
+        outgoing_mult = getattr(self.who_attacks, 'campaign_damage_mult', 1.0)
+        if outgoing_mult != 1.0:
+            damage_amount *= outgoing_mult
         
         # Apply crit for basic attacks only
         if self.is_basic_attack:
@@ -2773,6 +2770,15 @@ slot = ImageButton(
 )
 # print('opening player selection')
 # print(global_vars.SMOOTH_BG)
+
+p1_items = []
+p2_items = []
+p1_select = []
+p2_select = []
+hero1 = None
+hero2 = None
+hero1_group = pygame.sprite.Group()
+hero2_group = pygame.sprite.Group()
 
 def auto_align(instant=True):
     for i in p1_items:

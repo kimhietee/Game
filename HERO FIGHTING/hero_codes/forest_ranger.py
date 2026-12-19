@@ -905,8 +905,8 @@ class Forest_Ranger(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING SINC
                                 'spawn_attack':  {
 
                                     'attack_kwargs': {
-                                        'x': self.target.x_pos,
-                                        'y': self.target.y_pos + (random.randint(-40, 3)),
+                                        'x': self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                                        'y': (self.target.y_pos + (random.randint(-40, 3))) if self.target is not None else self.rect.centery,
                                         'frames': self.base_arrow if self.facing_right else self.base_arrow_flipped,
                                         'frame_duration': self.arrow_stuck_duration, # slow for 1s (second / frames)
                                         'repeat_animation': 1,
@@ -1082,8 +1082,8 @@ class Forest_Ranger(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING SINC
                             spawn_attack= {
 
                                 'attack_kwargs': {
-                                    'x': self.target.x_pos,
-                                    'y': self.target.y_pos + (random.randint(-40, 3)),
+                                    'x': self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                                    'y': (self.target.y_pos + (random.randint(-40, 3))) if self.target is not None else self.rect.centery,
                                     'frames': self.base_arrow if self.facing_right else self.base_arrow_flipped,
                                     'frame_duration': self.arrow_stuck_duration, # slow for 1s (second / frames)
                                     'repeat_animation': 1,
@@ -1357,8 +1357,8 @@ class Forest_Ranger(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING SINC
                             spawn_attack= {
 
                                 'attack_kwargs': {
-                                    'x': self.target.x_pos,
-                                    'y': self.target.y_pos + (random.randint(-40, 3)),
+                                    'x': self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                                    'y': (self.target.y_pos + (random.randint(-40, 3))) if self.target is not None else self.rect.centery,
                                     'frames': self.base_arrow if self.facing_right else self.base_arrow_flipped,
                                     'frame_duration': self.arrow_stuck_duration, # slow for 1s (second / frames)
                                     'repeat_animation': 1,
@@ -1484,8 +1484,8 @@ class Forest_Ranger(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING SINC
                             spawn_attack= {
 
                                 'attack_kwargs': {
-                                    'x': self.target.x_pos,
-                                    'y': self.target.y_pos + (random.randint(-40, 3)),
+                                    'x': self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                                    'y': (self.target.y_pos + (random.randint(-40, 3))) if self.target is not None else self.rect.centery,
                                     'frames': self.base_arrow if self.facing_right else self.base_arrow_flipped,
                                     'frame_duration': self.arrow_stuck_duration, # slow for 1s (second / frames)
                                     'repeat_animation': 1,
@@ -1685,8 +1685,8 @@ class Forest_Ranger(Player): #NEXT WORK ON THE SPRITES THEN COPY EVERYTHING SINC
                     # leave arrow bullets
                             spawn_attack= {
                                 'attack_kwargs': {
-                                    'x': self.target.x_pos,
-                                    'y': self.target.y_pos + (random.randint(-40, 3)),
+                                    'x': self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                                    'y': (self.target.y_pos + (random.randint(-40, 3))) if self.target is not None else self.rect.centery,
                                     'frames': self.base_arrow if self.facing_right else self.base_arrow_flipped,
                                     'frame_duration': self.arrow_stuck_duration, # slow for 1s (second / frames)
                                     'repeat_animation': 1,

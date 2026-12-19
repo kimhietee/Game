@@ -769,8 +769,8 @@ class Yurei(Player):
                         self.single_target()
 
                         attack = Attack_Display(
-                            x=self.target.rect.centerx,
-                            y=self.target.rect.centery + 40,
+                            x=self.target.rect.centerx if self.target is not None else (self.rect.centerx + (250 if self.facing_right else -250)),
+                            y=(self.target.rect.centery + 40) if self.target is not None else (self.rect.centery + 40),
                             frames=self.atk3,
                             frame_duration=100, # 30 frames, 3 seconds
                             repeat_animation=1,
@@ -956,8 +956,8 @@ class Yurei(Player):
                         
                         self.single_target()
                         attack = Attack_Display(
-                            x=self.target.rect.centerx,
-                            y=self.target.rect.centery + 40,
+                            x=self.target.rect.centerx if self.target is not None else (self.rect.centerx + (250 if self.facing_right else -250)),
+                            y=(self.target.rect.centery + 40) if self.target is not None else (self.rect.centery + 40),
                             frames=self.atk3,
                             frame_duration=133.33, # 30 frames, 4 seconds
                             repeat_animation=1,

@@ -1,51 +1,238 @@
 """
-wave_manager.py — Campaign wave spawning, reward delivery, and win detection.
+wave_manager.py — Campaign level definitions, wave spawning, rewards, and HUD.
 
-USAGE (inside campaign_game):
-    wm = WaveManager(level=level, hero=hero1, screen_width=width, ground_y=DEFAULT_Y_POS)
-
-    # In game loop (not-paused block):
-    wm.update()
-    wm.draw(screen)
-    wm.draw_hud(screen)
-
-    # Win check:
-    if wm.is_complete():
-        ... show level complete screen ...
-
-    # Wave label for banner:
-    wm.wave_label()   → e.g. "Wave 1 / 3"
+Single source of truth for campaign level metadata, platform layouts, and enemy
+wave compositions so campaign.py and WaveManager always stay in sync.
 """
 
 import pygame
+
 import global_vars
 from global_vars import (
-    width, height, screen,
+    width, height,
     DEFAULT_Y_POS, TEXT_ANTI_ALIASING,
-    white, gold, green, red,
+    white, gold, green,
 )
+from enemy import CrystalMauler, GroundMonk, preload_enemy_assets
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-#  REWARD DEFINITIONS
-#  Each reward is (id, display_name, description)
-#  Applied in order: wave1→reward0, wave2→reward1, etc. (cycles if needed)
+#  REWARD DEFINITIONS  (id, display_name, description)
 # ──────────────────────────────────────────────────────────────────────────────
 _REWARDS = [
-    ('hp',     'HP Restored',   '+25% Max HP recovered'),
-    ('mana',   'Mana Surge',    'Mana filled to 75%'),
-    ('shield', 'Crystal Shield', '+15% Max HP as Temp HP'),
-    ('damage', 'Power Shard',   '+10% damage for next wave'),
-    ('special','Special Charge','Special bar fully charged'),
+    ('hp',      'HP Restored',    '+25% Max HP recovered'),
+    ('mana',    'Mana Surge',     '+50% Max Mana restored'),
+    ('shield',  'Crystal Shield', '+15% Max HP as Temp HP'),
+    ('damage',  'Power Shard',    '+15% damage dealt for next wave'),
+    ('special', 'Special Charge', 'Special meter fully charged'),
 ]
 
-# How long (ms) the reward notification stays on screen
 _REWARD_DISPLAY_MS = 2200
-
-# How long (ms) between last enemy death and wave-complete trigger (let death anim breathe)
 _WAVE_CLEAR_DELAY_MS = 900
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+#  LEVEL DEFINITIONS (Single Source of Truth)
+# ──────────────────────────────────────────────────────────────────────────────
+def _build_level_waves(level: int, screen_w: float) -> list:
+    """Return list of waves; each wave is a list of enemy spawn dicts."""
+    W = screen_w
+
+    if level == 1:
+        # Level 1: Waterfall Plains (5 -> 8 -> 12 = 25 enemies, 1 Elite Boss)
+        return [
+            # Wave 1 — Scout Swarm (5 enemies)
+            [
+                {'cls': CrystalMauler, 'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 0},
+                {'cls': GroundMonk,    'x': W * 0.85, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 400},
+                {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 900},
+                {'cls': GroundMonk,    'x': W * 0.90, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 1400},
+                {'cls': CrystalMauler, 'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2000},
+            ],
+            # Wave 2 — Pincer Ambush (8 enemies, both flanks)
+            [
+                {'cls': CrystalMauler, 'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 0},
+                {'cls': GroundMonk,    'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 300},
+                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 700},
+                {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1100},
+                {'cls': GroundMonk,    'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1500},
+                {'cls': CrystalMauler, 'x': W * 0.12, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1900},
+                {'cls': CrystalMauler, 'x': W * 0.92, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2300},
+                {'cls': GroundMonk,    'x': W * 0.82, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 2700},
+            ],
+            # Wave 3 — Overwhelming Horde (12 enemies + Elite Crystal Mauler)
+            [
+                {'cls': CrystalMauler, 'x': W * 0.65, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 0},
+                {'cls': GroundMonk,    'x': W * 0.78, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 300},
+                {'cls': GroundMonk,    'x': W * 0.06, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 600},
+                {'cls': CrystalMauler, 'x': W * 0.85, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 900},
+                {'cls': CrystalMauler, 'x': W * 0.15, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1300},
+                {'cls': GroundMonk,    'x': W * 0.90, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 1600},
+                {'cls': CrystalMauler, 'x': W * 0.72, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2000},
+                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 2400},
+                {'cls': CrystalMauler, 'x': W * 0.82, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2800},
+                {'cls': GroundMonk,    'x': W * 0.95, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 3200},
+                {'cls': CrystalMauler, 'x': W * 0.76, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 3600},
+                {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.75, 'dmg': 1.25, 'speed': 1.15, 'elite': True,  'delay': 4200},
+            ],
+        ]
+
+    if level == 2:
+        # Level 2: Dark Forest (7 -> 11 -> 15 = 33 enemies, Dual Elite Bosses)
+        return [
+            # Wave 1 — Forest Ambush (7 enemies)
+            [
+                {'cls': GroundMonk,    'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 0},
+                {'cls': CrystalMauler, 'x': W * 0.82, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 350},
+                {'cls': GroundMonk,    'x': W * 0.10, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 700},
+                {'cls': GroundMonk,    'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1100},
+                {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1500},
+                {'cls': GroundMonk,    'x': W * 0.05, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1900},
+                {'cls': CrystalMauler, 'x': W * 0.92, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2300},
+            ],
+            # Wave 2 — Relentless Swarm (11 enemies)
+            [
+                {'cls': GroundMonk,    'x': W * 0.68, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 0},
+                {'cls': CrystalMauler, 'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 300},
+                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 600},
+                {'cls': CrystalMauler, 'x': W * 0.90, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 950},
+                {'cls': GroundMonk,    'x': W * 0.74, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1300},
+                {'cls': CrystalMauler, 'x': W * 0.14, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1650},
+                {'cls': GroundMonk,    'x': W * 0.85, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 2000},
+                {'cls': CrystalMauler, 'x': W * 0.94, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2350},
+                {'cls': GroundMonk,    'x': W * 0.06, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 2700},
+                {'cls': CrystalMauler, 'x': W * 0.78, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 3050},
+                {'cls': GroundMonk,    'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 3400},
+            ],
+            # Wave 3 — Nightmare Assault (15 enemies + Dual Elite Bosses)
+            [
+                {'cls': GroundMonk,    'x': W * 0.65, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 0},
+                {'cls': CrystalMauler, 'x': W * 0.78, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 250},
+                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 500},
+                {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 750},
+                {'cls': GroundMonk,    'x': W * 0.16, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 1000},
+                {'cls': CrystalMauler, 'x': W * 0.72, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1250},
+                {'cls': GroundMonk,    'x': W * 0.92, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 1500},
+                {'cls': CrystalMauler, 'x': W * 0.05, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1800},
+                {'cls': GroundMonk,    'x': W * 0.82, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 2100},
+                {'cls': CrystalMauler, 'x': W * 0.95, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2400},
+                {'cls': GroundMonk,    'x': W * 0.12, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.20, 'elite': False, 'delay': 2700},
+                {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 3000},
+                {'cls': GroundMonk,    'x': W * 0.86, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.20, 'elite': False, 'delay': 3300},
+                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.80, 'dmg': 1.30, 'speed': 1.25, 'elite': True,  'delay': 3800},
+                {'cls': CrystalMauler, 'x': W * 0.90, 'hp': 2.00, 'dmg': 1.40, 'speed': 1.15, 'elite': True,  'delay': 4200},
+            ],
+        ]
+
+    return []
+
+
+def build_level_platforms(level: int, screen_w: float = width, ground_y: float = DEFAULT_Y_POS) -> list:
+    """Return Platform constructor kwarg dicts for a campaign level."""
+    W = screen_w
+    gy = int(ground_y)
+
+    if level == 1:
+        return [
+            {
+                'x': int(W * 0.23), 'y': gy - 95,
+                'width': 210, 'height': 18, 'anchor': 'midtop',
+                'platform_type': 'pass_through',
+                'color': (72, 108, 96),
+            },
+            {
+                'x': int(W * 0.77), 'y': gy - 95,
+                'width': 210, 'height': 18, 'anchor': 'midtop',
+                'platform_type': 'pass_through',
+                'color': (72, 108, 96),
+            },
+            {
+                'x': int(W * 0.50), 'y': gy - 185,
+                'width': 230, 'height': 18, 'anchor': 'midtop',
+                'platform_type': 'pass_through',
+                'color': (88, 128, 114),
+            },
+        ]
+
+    if level == 2:
+        plat_w = 200
+        left_x = int(W * 0.32)
+        right_x = int(W * 0.68) - plat_w
+        mid_y = gy - 185
+        return [
+            {
+                'x': int(W * 0.18), 'y': gy - 95,
+                'width': 190, 'height': 18, 'anchor': 'midtop',
+                'platform_type': 'pass_through',
+                'color': (78, 56, 98),
+            },
+            {
+                'x': int(W * 0.82), 'y': gy - 95,
+                'width': 190, 'height': 18, 'anchor': 'midtop',
+                'platform_type': 'pass_through',
+                'color': (78, 56, 98),
+            },
+            {
+                'x': left_x, 'y': mid_y,
+                'width': plat_w, 'height': 18, 'anchor': 'topleft',
+                'platform_type': 'pass_through',
+                'color': (108, 70, 134),
+                'move_path': [(left_x, mid_y), (right_x, mid_y)],
+                'move_speed': 1.25,
+                'move_loop': False,
+            },
+        ]
+
+    return []
+
+
+CAMPAIGN_LEVELS = {
+    1: {
+        'id': 1,
+        'title': 'LEVEL 1: WATERFALL PLAINS',
+        'short_name': 'WATERFALL PLAINS',
+        'environment': 'Waterfall & Plains (Day)',
+        'bg_attr': 'waterfall_bg',
+        'difficulty': 'NORMAL',
+        'accent': (100, 220, 255),
+        'bg_idle': (18, 26, 38, 205),
+        'bg_hover': (30, 45, 62, 225),
+        'border_idle': (60, 110, 150),
+        'highlights': [
+            '3 Waves (5 -> 8 -> 12 enemies)',
+            'Crystal Maulers, Ground Monks & Elite Boss',
+            '3 tiered stone ledges for aerial mobility',
+        ],
+    },
+    2: {
+        'id': 2,
+        'title': 'LEVEL 2: DARK FOREST',
+        'short_name': 'DARK FOREST',
+        'environment': 'Dark Forest (Night)',
+        'bg_attr': 'dark_forest_bg',
+        'difficulty': 'HARD',
+        'accent': (255, 130, 220),
+        'bg_idle': (30, 18, 38, 205),
+        'bg_hover': (52, 30, 64, 225),
+        'border_idle': (130, 60, 110),
+        'highlights': [
+            '3 Waves (7 -> 11 -> 15 enemies)',
+            'Fast flank swarms + Dual Elite Bosses',
+            'Outer ledges + moving center platform',
+        ],
+    },
+}
+
+MAX_CAMPAIGN_LEVEL = max(CAMPAIGN_LEVELS)
+
+
+def get_level_info(level: int) -> dict:
+    return CAMPAIGN_LEVELS.get(level, CAMPAIGN_LEVELS[1])
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+#  WAVE MANAGER
+# ──────────────────────────────────────────────────────────────────────────────
 class WaveManager:
     """
     Manages enemy waves for a single campaign level run.
@@ -53,258 +240,195 @@ class WaveManager:
     States:
         'spawning'  – queuing enemies onto the field (staggered)
         'fighting'  – enemies alive, waiting for all to die
-        'reward'    – brief pause, showing reward notification
-        'complete'  – all waves done
+        'reward'    – brief pause, showing between-wave reward banner
+        'complete'  – all waves cleared
     """
 
-    # Stagger delay between each enemy entry in a wave (ms)
     SPAWN_STAGGER_MS = 500
 
     def __init__(self, level: int, hero, screen_width: float, ground_y: float):
-        self.level      = level
-        self.hero       = hero
-        self.screen_w   = screen_width
-        self.ground_y   = ground_y
+        self.level = level
+        self.hero = hero
+        self.screen_w = screen_width
+        self.ground_y = ground_y
 
-        self.waves       = self._build_waves()
+        self.waves = _build_level_waves(level, screen_width)
         self.total_waves = len(self.waves)
-        self.wave_index  = 0          # which wave we're on (0-based)
+        self.total_level_enemies = sum(len(w) for w in self.waves)
+        self.wave_index = 0
 
         self.enemy_group = pygame.sprite.Group()
-        self._state      = 'spawning'
-
-        # Staggered spawn queue: list of [trigger_time_ms, Enemy instance]
-        self._spawn_queue     = []
-        self._wave_clear_time = 0      # when the last enemy died
+        self._state = 'spawning'
+        self._spawn_queue = []        # list of [trigger_time_ms, Enemy]
+        self._wave_clear_time = 0
+        self._enemies_spawned_total = 0
 
         # Reward state
-        self._reward_id       = None   # e.g. 'hp'
-        self._reward_label    = ''
-        self._reward_desc     = ''
+        self._reward_id = None
+        self._reward_label = ''
+        self._reward_desc = ''
         self._reward_end_time = 0
-        self._damage_boost_active = False  # track temporary +dmg buff
+        self._damage_boost_active = False
 
         # Fonts (cached once)
-        self._wave_font   = global_vars.get_font(22)
+        self._wave_font = global_vars.get_font(22)
+        self._sub_font = global_vars.get_font(16)
         self._reward_font = global_vars.get_font(34)
-        self._desc_font   = global_vars.get_font(18)
+        self._desc_font = global_vars.get_font(18)
 
         # Pre-cache all enemy animations and VFX into RAM before waves start
-        from enemy import preload_enemy_assets
         preload_enemy_assets()
 
-        # Kick off wave 0
+        # Kick off Wave 1
         self._begin_wave()
-
-    # ──────────────────────────────────────────────────────────────────────────
-    #  WAVE DEFINITIONS
-    # ──────────────────────────────────────────────────────────────────────────
-    def _build_waves(self) -> list:
-        """
-        Returns a list of waves. Each wave is a list of enemy dicts:
-            { 'cls': EnemyClass, 'x': float, 'hp': float, 'dmg': float,
-              'speed': float, 'elite': bool, 'delay': int (optional ms) }
-        """
-        from enemy import CrystalMauler, GroundMonk
-        W = self.screen_w
-
-        if self.level == 1:
-            # ── Level 1: Waterfall Plains (5 → 8 → 12 enemies) ────────────────
-            return [
-                # Wave 1 — Scout Swarm (5 enemies: 3 Maulers, 2 Monks)
-                [
-                    {'cls': CrystalMauler, 'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 0},
-                    {'cls': GroundMonk,    'x': W * 0.85, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 400},
-                    {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 900},
-                    {'cls': GroundMonk,    'x': W * 0.90, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 1400},
-                    {'cls': CrystalMauler, 'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2000},
-                ],
-                # Wave 2 — Pincer Ambush (8 enemies: 4 Maulers, 4 Monks; both flanks)
-                [
-                    {'cls': CrystalMauler, 'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 0},
-                    {'cls': GroundMonk,    'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 300},
-                    {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 700},   # Left flank
-                    {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1100},
-                    {'cls': GroundMonk,    'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1500},
-                    {'cls': CrystalMauler, 'x': W * 0.12, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1900},  # Left flank
-                    {'cls': CrystalMauler, 'x': W * 0.92, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2300},
-                    {'cls': GroundMonk,    'x': W * 0.82, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 2700},
-                ],
-                # Wave 3 — Overwhelming Horde (12 enemies: 6 Maulers, 5 Monks + 1 Elite Mauler)
-                [
-                    {'cls': CrystalMauler, 'x': W * 0.65, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 0},
-                    {'cls': GroundMonk,    'x': W * 0.78, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 300},
-                    {'cls': GroundMonk,    'x': W * 0.06, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 600},
-                    {'cls': CrystalMauler, 'x': W * 0.85, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 900},
-                    {'cls': CrystalMauler, 'x': W * 0.15, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1300},
-                    {'cls': GroundMonk,    'x': W * 0.90, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 1600},
-                    {'cls': CrystalMauler, 'x': W * 0.72, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2000},
-                    {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 2400},
-                    {'cls': CrystalMauler, 'x': W * 0.82, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2800},
-                    {'cls': GroundMonk,    'x': W * 0.95, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 3200},
-                    {'cls': CrystalMauler, 'x': W * 0.76, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 3600},
-                    # Elite Crystal Mauler mini-boss (70 HP, glowing red)
-                    {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.75, 'dmg': 1.25, 'speed': 1.15, 'elite': True,  'delay': 4200},
-                ],
-            ]
-
-        elif self.level == 2:
-            # ── Level 2: Dark Forest (7 → 11 → 15 enemies) ────────────────────
-            return [
-                # Wave 1 — Forest Ambush (7 enemies: 4 Monks, 3 Maulers)
-                [
-                    {'cls': GroundMonk,    'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 0},
-                    {'cls': CrystalMauler, 'x': W * 0.82, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 350},
-                    {'cls': GroundMonk,    'x': W * 0.10, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 700},
-                    {'cls': GroundMonk,    'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1100},
-                    {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1500},
-                    {'cls': GroundMonk,    'x': W * 0.05, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1900},
-                    {'cls': CrystalMauler, 'x': W * 0.92, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2300},
-                ],
-                # Wave 2 — Relentless Swarm (11 enemies: 6 Monks, 5 Maulers)
-                [
-                    {'cls': GroundMonk,    'x': W * 0.68, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 0},
-                    {'cls': CrystalMauler, 'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 300},
-                    {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 600},
-                    {'cls': CrystalMauler, 'x': W * 0.90, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 950},
-                    {'cls': GroundMonk,    'x': W * 0.74, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1300},
-                    {'cls': CrystalMauler, 'x': W * 0.14, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1650},
-                    {'cls': GroundMonk,    'x': W * 0.85, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 2000},
-                    {'cls': CrystalMauler, 'x': W * 0.94, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2350},
-                    {'cls': GroundMonk,    'x': W * 0.06, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 2700},
-                    {'cls': CrystalMauler, 'x': W * 0.78, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 3050},
-                    {'cls': GroundMonk,    'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 3400},
-                ],
-                # Wave 3 — Nightmare Assault (15 enemies: 7 Monks, 6 Maulers + 2 Elites!)
-                [
-                    {'cls': GroundMonk,    'x': W * 0.65, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 0},
-                    {'cls': CrystalMauler, 'x': W * 0.78, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 250},
-                    {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 500},
-                    {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 750},
-                    {'cls': GroundMonk,    'x': W * 0.16, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 1000},
-                    {'cls': CrystalMauler, 'x': W * 0.72, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1250},
-                    {'cls': GroundMonk,    'x': W * 0.92, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 1500},
-                    {'cls': CrystalMauler, 'x': W * 0.05, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1800},
-                    {'cls': GroundMonk,    'x': W * 0.82, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 2100},
-                    {'cls': CrystalMauler, 'x': W * 0.95, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2400},
-                    {'cls': GroundMonk,    'x': W * 0.12, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.20, 'elite': False, 'delay': 2700},
-                    {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 3000},
-                    {'cls': GroundMonk,    'x': W * 0.86, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.20, 'elite': False, 'delay': 3300},
-                    # Dual Bosses (Elite Monk + Elite Mauler)
-                    {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.80, 'dmg': 1.30, 'speed': 1.25, 'elite': True,  'delay': 3800},
-                    {'cls': CrystalMauler, 'x': W * 0.90, 'hp': 2.00, 'dmg': 1.40, 'speed': 1.15, 'elite': True,  'delay': 4200},
-                ],
-            ]
-
-        return []  # fallback – empty (no waves)
 
     # ──────────────────────────────────────────────────────────────────────────
     #  WAVE LIFECYCLE
     # ──────────────────────────────────────────────────────────────────────────
     def _begin_wave(self):
-        """Set up the spawn queue for the current wave."""
+        # Remove any lingering corpses from the previous wave before starting a new wave
+        for e in list(self.enemy_group):
+            if e.is_dead():
+                e.kill()
+
         if self.wave_index >= self.total_waves:
             self._state = 'complete'
+            self._clear_temporary_buffs()
             return
 
-        wave_def  = self.waves[self.wave_index]
-        now       = pygame.time.get_ticks()
+        wave_def = self.waves[self.wave_index]
+        now = pygame.time.get_ticks()
         self._spawn_queue = []
 
         for i, edef in enumerate(wave_def):
             e = edef['cls'](x=edef['x'], y=self.ground_y, targets=[self.hero])
             e.apply_difficulty(
-                hp_mult    = edef.get('hp', 1.0),
-                dmg_mult   = edef.get('dmg', 1.0),
-                speed_mult = edef.get('speed', 1.0),
-                is_elite   = edef.get('elite', False),
+                hp_mult=edef.get('hp', 1.0),
+                dmg_mult=edef.get('dmg', 1.0),
+                speed_mult=edef.get('speed', 1.0),
+                is_elite=edef.get('elite', False),
             )
             trigger = now + edef.get('delay', i * self.SPAWN_STAGGER_MS)
             self._spawn_queue.append([trigger, e])
 
         self._state = 'spawning'
 
+    def _clear_temporary_buffs(self):
+        if self._damage_boost_active and self.hero is not None:
+            self.hero.campaign_damage_mult = 1.0
+            self._damage_boost_active = False
+
     def _all_enemies_dead(self) -> bool:
-        """True when every enemy in the wave is dead or removed (and spawn queue is empty)."""
         if self._spawn_queue:
             return False
-        alive = [e for e in self.enemy_group if not e.is_dead()]
-        return len(alive) == 0
+        return not any(not e.is_dead() for e in self.enemy_group)
 
     def _apply_reward(self, reward_id: str):
-        """Apply the mechanical effect of the chosen reward to the hero."""
+        """Apply the between-wave reward cleanly to the hero."""
         h = self.hero
-        # Clear any previous temporary damage boost
-        if self._damage_boost_active:
-            h.damage_increase = max(0.0, getattr(h, 'damage_increase', 0.0) - 0.10)
-            self._damage_boost_active = False
+        if h is None or h.is_dead():
+            return
+
+        # Expire any prior single-wave damage buff before applying the new reward
+        self._clear_temporary_buffs()
 
         if reward_id == 'hp':
             h.health = min(h.max_health, h.health + h.max_health * 0.25)
         elif reward_id == 'mana':
-            h.mana = min(h.max_mana, h.max_mana * 0.75)
+            h.mana = min(h.max_mana, h.mana + h.max_mana * 0.50)
         elif reward_id == 'shield':
-            h.temp_hp = getattr(h, 'temp_hp', 0.0) + h.max_health * 0.15
+            shield_amt = h.max_health * 0.15
+            if hasattr(h, 'take_temp_hp'):
+                h.take_temp_hp(shield_amt)
+            else:
+                h.temp_hp = getattr(h, 'temp_hp', 0.0) + shield_amt
         elif reward_id == 'damage':
-            h.damage_increase = getattr(h, 'damage_increase', 0.0) + 0.10
+            h.campaign_damage_mult = 1.15
             self._damage_boost_active = True
         elif reward_id == 'special':
             if hasattr(h, 'special') and hasattr(h, 'max_special'):
                 h.special = h.max_special
 
     def _trigger_reward(self):
-        """Pick the reward for the just-cleared wave and display it."""
         idx = self.wave_index % len(_REWARDS)
-        rid, label, desc  = _REWARDS[idx]
-        self._reward_id    = rid
+        rid, label, desc = _REWARDS[idx]
+        self._reward_id = rid
         self._reward_label = label
-        self._reward_desc  = desc
+        self._reward_desc = desc
         self._apply_reward(rid)
         self._reward_end_time = pygame.time.get_ticks() + _REWARD_DISPLAY_MS
         self._state = 'reward'
 
     # ──────────────────────────────────────────────────────────────────────────
-    #  UPDATE  (call once per frame)
+    #  PAUSE & CLEANUP
+    # ──────────────────────────────────────────────────────────────────────────
+    def shift_timers(self, dt: int):
+        """Shift all wave and enemy timers forward after a pause."""
+        for entry in self._spawn_queue:
+            entry[0] += dt
+            entry[1].shift_timers(dt)
+        for e in self.enemy_group:
+            e.shift_timers(dt)
+        if self._wave_clear_time > 0:
+            self._wave_clear_time += dt
+        if self._reward_end_time > 0:
+            self._reward_end_time += dt
+
+    def cleanup(self):
+        """Reset temporary buffs and clear all enemies."""
+        self._clear_temporary_buffs()
+        self._spawn_queue.clear()
+        self.enemy_group.empty()
+
+    # ──────────────────────────────────────────────────────────────────────────
+    #  UPDATE  (call once per frame when not paused)
     # ──────────────────────────────────────────────────────────────────────────
     def update(self):
         now = pygame.time.get_ticks()
+        hero_dead = self.hero is not None and self.hero.is_dead()
 
-        # ── Drip-feed spawn queue ──────────────────────────────────────────
-        if self._spawn_queue:
-            ready = [entry for entry in self._spawn_queue if now >= entry[0]]
-            for entry in ready:
-                _, e = entry
-                self.enemy_group.add(e)
-                self._spawn_queue.remove(entry)
-            # Update hero's enemy list whenever a new enemy enters
-            self.hero.enemy = [e for e in self.enemy_group if not e.is_dead()]
+        # Drip-feed spawn queue (pause spawning if the hero already died)
+        if self._spawn_queue and not hero_dead:
+            remaining = []
+            for entry in self._spawn_queue:
+                if now >= entry[0]:
+                    self.enemy_group.add(entry[1])
+                    self._enemies_spawned_total += 1
+                else:
+                    remaining.append(entry)
+            self._spawn_queue = remaining
 
-        # ── Update living enemies ──────────────────────────────────────────
+        # Update active enemy AI, physics, and animations
         self.enemy_group.update()
 
-        # Also keep hero's target list fresh each frame
-        self.hero.enemy = [e for e in self.enemy_group if not e.is_dead()]
+        # Keep hero's living enemy target list synchronized
+        if self.hero is not None:
+            living = [e for e in self.enemy_group if not e.is_dead()]
+            self.hero.enemy = living
+            if getattr(self.hero, 'target', None) is not None:
+                if hasattr(self.hero.target, 'is_dead') and self.hero.target.is_dead():
+                    self.hero.target = None
 
-        # ── State machine ──────────────────────────────────────────────────
+        if hero_dead:
+            return
+
+        # State machine
         if self._state in ('spawning', 'fighting'):
-            # Transition from spawning → fighting once first enemy is on field
-            if self._state == 'spawning' and len(self.enemy_group) > 0:
+            if self._state == 'spawning' and any(not e.is_dead() for e in self.enemy_group):
                 self._state = 'fighting'
 
-            # Check wave clear (with short delay to let death animations breathe)
             if self._state == 'fighting' and self._all_enemies_dead():
                 if self._wave_clear_time == 0:
-                    self._wave_clear_time = now   # record time of last death
+                    self._wave_clear_time = now
                 elif now - self._wave_clear_time >= _WAVE_CLEAR_DELAY_MS:
                     self._wave_clear_time = 0
-                    # Last wave? → complete; otherwise → reward
                     if self.wave_index >= self.total_waves - 1:
+                        self._clear_temporary_buffs()
                         self._state = 'complete'
                     else:
                         self._trigger_reward()
 
         elif self._state == 'reward':
-            # After reward display time, advance to next wave
             if now >= self._reward_end_time:
                 self.wave_index += 1
                 self._begin_wave()
@@ -313,96 +437,75 @@ class WaveManager:
     #  DRAW
     # ──────────────────────────────────────────────────────────────────────────
     def draw(self, surface):
-        """Draw all enemy sprites and their elite glow (if applicable)."""
-        self.enemy_group.draw(surface)
+        """Render all active enemies, their status overlays, health bars, and damage numbers."""
         for e in self.enemy_group:
-            e.draw_elite_glow(surface)
+            e.draw(surface)
 
     def draw_hud(self, surface):
-        """Draw wave label and any active reward notification."""
+        """Render wave counter, remaining enemy tally, and active reward notification."""
         self._draw_wave_label(surface)
         if self._state == 'reward':
             self._draw_reward_popup(surface)
-        if self._state == 'complete':
-            self._draw_level_complete(surface)
 
     def _draw_wave_label(self, surface):
-        """Top-center wave counter below the level name."""
         if self._state == 'complete':
             label = "ALL WAVES CLEARED!"
             color = (100, 255, 100)
         elif self._state == 'reward':
-            label = f"Wave {self.wave_index + 1} / {self.total_waves}  —  CLEARED!"
+            label = f"Wave {self.wave_index + 1} / {self.total_waves}  -  CLEARED!"
             color = gold
         else:
-            label = f"Wave {self.wave_index + 1} / {self.total_waves}"
+            rem = self.remaining_enemies()
+            label = f"Wave {self.wave_index + 1} / {self.total_waves}   |   Enemies: {rem}"
             color = white
 
         surf = self._wave_font.render(label, TEXT_ANTI_ALIASING, color)
         surface.blit(surf, (width // 2 - surf.get_width() // 2, 82))
 
-    def _draw_reward_popup(self, surface):
-        """
-        Centred reward notification that fades out naturally by timeout.
-        Shows a semi-transparent dark panel + reward name + description.
-        """
-        now       = pygame.time.get_ticks()
-        remaining = self._reward_end_time - now
-        progress  = remaining / _REWARD_DISPLAY_MS          # 1.0 → 0.0
-        alpha     = int(min(255, progress * 255 * 1.8))     # fade out near end
+        if self._damage_boost_active and self._state in ('spawning', 'fighting'):
+            buff_surf = self._sub_font.render("Power Shard Active (+15% DMG)", TEXT_ANTI_ALIASING, gold)
+            surface.blit(buff_surf, (width // 2 - buff_surf.get_width() // 2, 108))
 
-        # Panel
-        panel_w, panel_h = 420, 100
+    def _draw_reward_popup(self, surface):
+        now = pygame.time.get_ticks()
+        remaining = max(0, self._reward_end_time - now)
+        progress = max(0.0, min(1.0, remaining / _REWARD_DISPLAY_MS))
+        alpha = max(0, min(255, int(progress * 255 * 1.8)))
+
+        panel_w, panel_h = 440, 106
         panel = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
-        panel.fill((20, 20, 20, int(200 * progress)))
-        px = width  // 2 - panel_w // 2
+        panel.fill((18, 22, 30, int(205 * progress)))
+        px = width // 2 - panel_w // 2
         py = height // 2 - panel_h // 2 - 40
         surface.blit(panel, (px, py))
+        pygame.draw.rect(surface, (255, 215, 90), (px, py, panel_w, panel_h), 2, border_radius=8)
 
-        # "WAVE CLEARED!" header
         cleared_surf = self._wave_font.render("WAVE CLEARED!", TEXT_ANTI_ALIASING, (100, 255, 120))
         cleared_surf.set_alpha(alpha)
-        surface.blit(cleared_surf, (width // 2 - cleared_surf.get_width() // 2, py + 6))
+        surface.blit(cleared_surf, (width // 2 - cleared_surf.get_width() // 2, py + 8))
 
-        # Reward name
-        r_surf = self._reward_font.render(
-            f"+ {self._reward_label}", TEXT_ANTI_ALIASING, gold
-        )
+        r_surf = self._reward_font.render(f"+ {self._reward_label}", TEXT_ANTI_ALIASING, gold)
         r_surf.set_alpha(alpha)
-        surface.blit(r_surf, (width // 2 - r_surf.get_width() // 2, py + 34))
+        surface.blit(r_surf, (width // 2 - r_surf.get_width() // 2, py + 36))
 
-        # Reward description
-        d_surf = self._desc_font.render(self._reward_desc, TEXT_ANTI_ALIASING, (200, 200, 200))
+        d_surf = self._desc_font.render(self._reward_desc, TEXT_ANTI_ALIASING, (215, 215, 215))
         d_surf.set_alpha(alpha)
-        surface.blit(d_surf, (width // 2 - d_surf.get_width() // 2, py + 76))
-
-    def _draw_level_complete(self, surface):
-        """Large centred LEVEL COMPLETE banner."""
-        win_font = global_vars.get_font(58)
-        sub_font = global_vars.get_font(22)
-
-        win_surf = win_font.render("LEVEL COMPLETE!", TEXT_ANTI_ALIASING, (100, 255, 100))
-        sub_surf = sub_font.render("Press ESC to exit", TEXT_ANTI_ALIASING, (200, 200, 200))
-
-        cx = width  // 2
-        cy = height // 2
-
-        # Drop-shadow
-        shadow = win_font.render("LEVEL COMPLETE!", TEXT_ANTI_ALIASING, (0, 0, 0))
-        surface.blit(shadow, (cx - shadow.get_width() // 2 + 3, cy - shadow.get_height() // 2 + 3))
-
-        surface.blit(win_surf, (cx - win_surf.get_width() // 2, cy - win_surf.get_height() // 2))
-        surface.blit(sub_surf, (cx - sub_surf.get_width() // 2, cy + 50))
+        surface.blit(d_surf, (width // 2 - d_surf.get_width() // 2, py + 78))
 
     # ──────────────────────────────────────────────────────────────────────────
     #  PUBLIC HELPERS
     # ──────────────────────────────────────────────────────────────────────────
     def is_complete(self) -> bool:
-        """True when all waves have been cleared."""
         return self._state == 'complete'
 
+    def remaining_enemies(self) -> int:
+        alive_on_field = sum(1 for e in self.enemy_group if not e.is_dead())
+        return alive_on_field + len(self._spawn_queue)
+
+    def current_wave_number(self) -> int:
+        return min(self.wave_index + 1, max(1, self.total_waves))
+
     def wave_label(self) -> str:
-        """Short label suitable for a HUD banner."""
         if self._state == 'complete':
             return "ALL WAVES CLEARED!"
-        return f"Wave {self.wave_index + 1} / {self.total_waves}"
+        return f"Wave {self.current_wave_number()} / {self.total_waves}"

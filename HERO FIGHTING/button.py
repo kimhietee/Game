@@ -15,13 +15,15 @@ def draw_black_screen(opacity, color=(0,0,0), size=(0, 0, width, height)):
     # Blit it on the target surface
     screen.blit(overlay, rect.topleft)
 
-def create_title(text, font=None, scale=1, y_offset=100, color=white, angle=0, x_offset=width, x_real_offset=0):
+def create_title(text, font=None, scale=1, y_offset=100, color=white, angle=0, x_offset=width, x_real_offset=0, modify_xpos=False):
     title = pygame.transform.rotozoom(font.render(f'{text}', TEXT_ANTI_ALIASING, color), angle, scale)
     title_rect = title.get_rect(center = (x_offset / 2 + x_real_offset, y_offset))
+    if modify_xpos is not False and modify_xpos is not None:
+        title_rect.x = modify_xpos
 
     screen.blit(title, title_rect)
 
-def create_bordered_title(text, font=None, scale=1, y_offset=100, color=white, angle=0, x_offset=width, x_real_offset=0, border_color=(20, 20, 30), border_thickness=2):
+def create_bordered_title(text, font=None, scale=1, y_offset=100, color=white, angle=0, x_offset=width, x_real_offset=0, border_color=(20, 20, 30), border_thickness=2, modify_xpos=False):
     main_surf = font.render(str(text), TEXT_ANTI_ALIASING, color)
     border_surf = font.render(str(text), TEXT_ANTI_ALIASING, border_color)
     
@@ -29,6 +31,8 @@ def create_bordered_title(text, font=None, scale=1, y_offset=100, color=white, a
     border_title = pygame.transform.rotozoom(border_surf, angle, scale)
     
     title_rect = main_title.get_rect(center=(x_offset / 2 + x_real_offset, y_offset))
+    if modify_xpos is not False and modify_xpos is not None:
+        title_rect.x = modify_xpos
     
     offsets = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)]
     for dx, dy in offsets:

@@ -751,8 +751,8 @@ class Wind_Hashashin(Player):
     #         if _special and getattr(self, 'target', None) is not None:
     #             for i in self.mark_of_death_count:
     #                 attack_display.add(Attack_Display(
-    #                     x=self.target.x_pos,
-    #                     y=self.target.y_pos - 150,
+    #                     x=self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+    #                     y=(self.target.y_pos - 150) if self.target is not None else self.rect.centery,
     #                     frames=self.real_sp,
     #                     frame_duration=120,
     #                     repeat_animation=1,
@@ -1165,8 +1165,8 @@ class Wind_Hashashin(Player):
 
                         for i in self.mark_of_death_count:
                             attack1 = Attack_Display(
-                                    x=self.target.x_pos,
-                                    y=self.target.y_pos - 150,
+                                    x=self.target.x_pos if self.target is not None else (self.rect.centerx + (300 if self.facing_right else -300)),
+                                    y=(self.target.y_pos - 150) if self.target is not None else self.rect.centery,
                                     frames=self.real_sp, #frames=self.real_sp,
                                     frame_duration=120,
                                     repeat_animation=1,

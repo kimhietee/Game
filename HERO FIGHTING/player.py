@@ -100,7 +100,9 @@ class Player(pygame.sprite.Sprite):
                             # self.items = [Item("War Helmet", r"assets\item icons\in use\Icons_40.png", ["str", "str flat", "hp regen"], [0.05, 1, 0.04])]
         self.damage_reduce = 0
         self.damage_increase = 0
-        self.special_increase = 0
+        self.campaign_damage_mult = 1.0  # Campaign outgoing damage buff (does not affect damage taken)
+        self.on_platform = None
+        self.special_increase = 0 # how fast the special increases
         self.lifesteal = 0
         self.mana_refund = 0
         self.crit_chance = 0
@@ -137,12 +139,12 @@ class Player(pygame.sprite.Sprite):
 
 
 
-        self.str_mult = 5
+        self.str_mult = 3.5
         self.int_mult = 5
         
-        self.hp_regen_per_str = 0.01
-        self.mana_regen_per_int = 0.01
-        self.agi_mult = 0.1
+        self.hp_regen_per_str = 0.05
+        self.mana_regen_per_int = 0.05
+        self.agi_mult = 0.2
         # fire knight bas = 20
 
         # attack speed stuff
@@ -3015,28 +3017,37 @@ class Player(pygame.sprite.Sprite):
 
     # ------------------------ Targeting HELPERS ------------------------
     def single_target(self): # for single target spells, updates self.target when called.
-        """Chooses a single enemy target (nearest enemy)"""
-        if len(self.enemy) == 1:
-            self.target = self.enemy[0]
-        elif len(self.enemy) > 1:
-            # Find closest enemy
+        """Chooses a single enemy target (nearest living enemy)"""
+        valid_enemies = [e for e in self.enemy if e is not None] if self.enemy else []
+        if not valid_enemies:
+            self.target = None
+            return
+
+        if len(valid_enemies) == 1:
+            self.target = valid_enemies[0]
+        else:
+            # Find closest living enemy
             closest_enemy = None
             closest_distance = float('inf')
-            alive_enemies = [e for e in self.enemy if not e.is_dead()]
+            alive_enemies = [e for e in valid_enemies if hasattr(e, 'is_dead') and not e.is_dead()]
             for enemy in alive_enemies:
                 distance = abs(self.rect.centerx - enemy.rect.centerx)
                 if distance < closest_distance:
                     closest_distance = distance
                     closest_enemy = enemy
-            self.target = closest_enemy if closest_enemy else random.choice(alive_enemies)
-        else:
-            # No enemies available, use random as fallback
-            self.target = random.choice(self.enemy)
+            if closest_enemy:
+                self.target = closest_enemy
+            elif alive_enemies:
+                self.target = random.choice(alive_enemies)
+            else:
+                self.target = random.choice(valid_enemies)
     def face_selective_target(self):
         '''Pls call self.single_target() to update the self.target.
         
         Returns the targett and the detected target, store it to variable.'''
         # one liner is getting hard, took codes from bot_ai
+        if self.target is None:
+            return (self.rect.centerx + (300 if self.facing_right else -300)), False
         self.enemy_on_right = self.x_pos < (self.target.x_pos)
         self.enemy_on_left = self.x_pos > (self.target.x_pos)
         enemy_pos = (self.target.x_pos)
@@ -3149,6 +3160,10 @@ class Player(pygame.sprite.Sprite):
             (self.keys[keybinds['sp_skill_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['sp_skill_p2'][0]])
             )
 #sp=-0.1, default=-0.2 jump=-0.05
+    def is_grounded(self):
+        """Return True when standing on the ground or an active platform."""
+        return self.y_pos >= DEFAULT_Y_POS or getattr(self, 'on_platform', None) is not None
+
     def player_movement(self, right_hotkey, left_hotkey, jump_hotkey, current_time, jump_force, speed_modifier=0, special_active_speed=0.1, jump_force_modifier=0):
         '''Handles the player movement using user input (jump, move left/right).
         \nModify jump_force to increase/decrease the jump force of the player when jumping.
@@ -3174,8 +3189,9 @@ class Player(pygame.sprite.Sprite):
             else:
                 self.running = False
 
-            if jump_hotkey and self.y_pos == DEFAULT_Y_POS and current_time - self.last_atk_time > JUMP_DELAY:
+            if jump_hotkey and self.is_grounded() and current_time - self.last_atk_time > JUMP_DELAY:
                 self.jumping = True
+                self.on_platform = None
                 self.y_velocity = jump_force * (1 + jump_force_modifier)
                 self.last_atk_time = current_time  # Update the last jump time
     
@@ -3418,13 +3434,45 @@ class Player(pygame.sprite.Sprite):
 
         
         # -----------------------------
+        # Platform collision (only active when platforms are loaded in the level)
+        landed_platform = None
+        active_platforms = getattr(global_vars, 'active_platforms', None)
+        if active_platforms:
+            prev_plat = getattr(self, 'on_platform', None)
+            if prev_plat is not None:
+                if prev_plat.active and not getattr(prev_plat, '_broken', False):
+                    self.x_pos += getattr(prev_plat, 'delta_x', 0.0)
+                    self.y_pos += getattr(prev_plat, 'delta_y', 0.0)
+                else:
+                    self.on_platform = None
+                    prev_plat = None
+
+            if self.y_velocity > 0:
+                for plat in active_platforms:
+                    if plat.check_landing(self):
+                        landed_platform = plat
+                        break
+
+            if landed_platform is not None:
+                self.on_platform = landed_platform
+                self.player_jump_index = 0
+                self.player_jump_index_flipped = 0
+                landed_platform.apply_effects(self, just_landed=(prev_plat is not landed_platform))
+                self.rect.midbottom = (self.x_pos, self.y_pos)
+                self.update_hitbox()
+            else:
+                self.on_platform = None
+
         # Stop at the ground level
         if self.y_pos > DEFAULT_Y_POS:
             self.y_pos = DEFAULT_Y_POS
             self.y_velocity = 0
             self.jumping = False 
+            self.on_platform = None
             if self.stunned:
                 self.stunned = False
+            self.rect.midbottom = (self.x_pos, self.y_pos)
+            self.update_hitbox()
         if self.y_pos > DEFAULT_Y_POS - JUMP_LOGIC_EXECUTE_ANIMATION:
             self.player_jump_index = 0
             self.player_jump_index_flipped = 0  

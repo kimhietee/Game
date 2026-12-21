@@ -16,7 +16,8 @@ player_inputs = {
         'skill1': False, 'skill2': False, 'skill3': False,
         'skill4': False, 'basic': False, 'special': False},
 }
-clients = {}   # player_type (1 or 2) -> socket
+clients = {}             # player_type (1 or 2) -> socket
+client_send_locks = {}   # player_type (1 or 2) -> threading.Lock (serializes TCP frames per socket)
 lock = threading.Lock()
 
 # ── Phase 2: lobby state ──
@@ -32,6 +33,7 @@ lobby = {
     'p2_opponent_hero_ready': False,
     'p1_rematch': False,
     'p2_rematch': False,
+    'winner_declared': False,
 }
 
 # ── Phase 2: cube position authority ──
@@ -41,139 +43,197 @@ cube_states = [
     {'fall': -700, 'x': 640},   # special cube
 ]
 
+
+def _safe_send_sock(sock, send_lock, msg):
+    """Send a framed message under the socket's dedicated lock without holding global lock."""
+    if sock is None:
+        return False
+    if send_lock is not None:
+        with send_lock:
+            try:
+                send_msg(sock, msg)
+                return True
+            except Exception:
+                return False
+    try:
+        send_msg(sock, msg)
+        return True
+    except Exception:
+        return False
+
+
+def _safe_send(pt, msg):
+    with lock:
+        sock = clients.get(pt)
+        send_lock = client_send_locks.get(pt)
+    return _safe_send_sock(sock, send_lock, msg)
+
+
+def _relay_to_others(sender_pt, msg):
+    """Forward msg to all connected clients except sender_pt using per-socket locks."""
+    with lock:
+        targets = [
+            (clients[pt], client_send_locks.get(pt))
+            for pt in list(clients.keys())
+            if pt != sender_pt
+        ]
+    for sock, send_lock in targets:
+        _safe_send_sock(sock, send_lock, msg)
+
+
 def broadcast(msg):
-    # print(f"[SERVER] Broadcasting: {msg['type']} to {list(clients.keys())} players")
-    for sock in list(clients.values()):
-        try: send_msg(sock, msg)
-        except: pass
+    with lock:
+        targets = [
+            (clients[pt], client_send_locks.get(pt))
+            for pt in list(clients.keys())
+        ]
+    for sock, send_lock in targets:
+        _safe_send_sock(sock, send_lock, msg)
+
 
 def handle_client(conn, player_type):
     print(f"[SERVER] Player {player_type} connected.")
-    # print(f"[SERVER] clients now: {list(clients.keys())}")
     try:
         while True:
             msg = recv_msg(conn)
             if msg is None:
                 break
 
-
             message_type = msg.get('type')
-            # print(f"[SERVER] Received '{message_type}' from Player {player_type}")
             if message_type == 'input':
                 with lock:
                     player_inputs[player_type] = msg['keys']
-                # Broadcast both players' latest inputs to everyone
-                with lock:
                     state = {
                         'type': 'inputs',
                         'p1': dict(player_inputs[1]),
                         'p2': dict(player_inputs[2]),
                     }
-                broadcast(state)
+                # Only relay to opponent — clients read their own local keyboard/mouse directly.
+                _relay_to_others(player_type, state)
 
             elif message_type == 'state':
-                # Host (P1) broadcasts authoritative hero state — forward to the
-                # other player(s). Not echoed back to the sender.
-                for pt, sock in list(clients.items()):
-                    if pt != player_type:
-                        try: send_msg(sock, msg)
-                        except: pass
+                _relay_to_others(player_type, msg)
 
             elif message_type == 'skill_event':
-                # Host (P1) announces a skill cast — forward to the other
-                # player(s) so P2 can spawn the matching Attack_Display visual.
-                # Same relay pattern as 'state'; not echoed back to the sender.
-                for pt, sock in list(clients.items()):
-                    if pt != player_type:
-                        try: send_msg(sock, msg)
-                        except: pass
+                _relay_to_others(player_type, msg)
 
             # ── Phase 2: lobby messages ──
             elif message_type == 'set_map':
-                lobby['map'] = msg['map']
+                with lock:
+                    lobby['map'] = msg['map']
                 broadcast({'type': 'map_set', 'map': msg['map']})
+
             elif message_type == 'hero_ready':
-                lobby[f'p{player_type}_hero'] = msg['hero']
-                lobby[f'p{player_type}_items'] = msg.get('items', [])  # store item selections
-                lobby[f'p{player_type}_ready'] = True
-                broadcast({'type': 'hero_confirmed', 'player': player_type, 'hero': msg['hero']})                
-                if lobby['p1_ready'] and lobby['p2_ready']:
-                    broadcast({'type': 'both_ready',
-                               'p1_hero': lobby['p1_hero'],
-                               'p2_hero': lobby['p2_hero'],
-                               'p1_items': lobby['p1_items'],  # broadcast items
-                               'p2_items': lobby['p2_items'],  # broadcast items
-                               'map': lobby['map']})
-                    lobby['p1_ready'] = False
-                    lobby['p2_ready'] = False
-            
-            # elif message_type == 'hero_not_ready':
-            #     lobby[f'p{player_type}_ready'] = False
-            #     broadcast({'type': 'not_ready'})
+                with lock:
+                    lobby[f'p{player_type}_hero'] = msg['hero']
+                    lobby[f'p{player_type}_items'] = msg.get('items', [])
+                    lobby[f'p{player_type}_ready'] = True
+                    confirmed_msg = {'type': 'hero_confirmed', 'player': player_type, 'hero': msg['hero']}
+                    both_msg = None
+                    if lobby['p1_ready'] and lobby['p2_ready']:
+                        both_msg = {
+                            'type': 'both_ready',
+                            'p1_hero': lobby['p1_hero'],
+                            'p2_hero': lobby['p2_hero'],
+                            'p1_items': lobby['p1_items'],
+                            'p2_items': lobby['p2_items'],
+                            'map': lobby['map'],
+                        }
+                        lobby['p1_ready'] = False
+                        lobby['p2_ready'] = False
+                broadcast(confirmed_msg)
+                if both_msg is not None:
+                    broadcast(both_msg)
 
             elif message_type == 'load_opponent_hero':
-                lobby[f'p{player_type}_opponent_hero_ready'] = True
-                if lobby['p1_opponent_hero_ready'] and lobby['p2_opponent_hero_ready']:
-                    # Generate a shared seed so both clients produce identical initial cube X positions
-                    shared_seed = random.randint(0, 2**31 - 1)
+                with lock:
+                    lobby[f'p{player_type}_opponent_hero_ready'] = True
+                    shared_seed = None
+                    if lobby['p1_opponent_hero_ready'] and lobby['p2_opponent_hero_ready']:
+                        shared_seed = random.randint(0, 2**31 - 1)
+                        lobby['p1_opponent_hero_ready'] = False
+                        lobby['p2_opponent_hero_ready'] = False
+                        lobby['winner_declared'] = False
+                if shared_seed is not None:
                     broadcast({'type': 'ready_to_battle', 'cube_seed': shared_seed})
-                    lobby['p1_opponent_hero_ready'] = False
-                    lobby['p2_opponent_hero_ready'] = False
-                
+
             elif message_type == 'cube_reset':
-                idx = msg['index']
-                cube_states[idx]['fall'] = msg['fall']
-                cube_states[idx]['x'] = msg['x']
+                idx = msg.get('index', 0)
+                with lock:
+                    if 0 <= idx < len(cube_states):
+                        cube_states[idx]['fall'] = msg['fall']
+                        cube_states[idx]['x'] = msg['x']
                 broadcast({
-                    'type': 'cube_update', 
-                    'index': idx, 
-                    'fall': msg['fall'], 
+                    'type': 'cube_update',
+                    'index': idx,
+                    'fall': msg['fall'],
                     'x': msg['x'],
-                    'hero_hit': msg.get('hero_hit'), 
-                    'bonus_type': msg.get('bonus_type'), 
-                    'bonus_amount': msg.get('bonus_amount')
+                    'hero_hit': msg.get('hero_hit'),
+                    'bonus_type': msg.get('bonus_type'),
+                    'bonus_amount': msg.get('bonus_amount'),
                 })
 
             elif message_type == 'report_hp':
-                # P1 is the authority — only accept HP reports from player 1
+                # P1 is the authority — accept HP reports from player 1 and broadcast winner ONCE per match
                 if player_type == 1:
                     p1_hp = msg['p1_hp']
                     p2_hp = msg['p2_hp']
                     declared_winner = None
                     if p1_hp <= 0 and p2_hp <= 0:
-                        declared_winner = 'hero1'  # draw goes to hero1 (matches existing logic)
+                        declared_winner = 'hero1'
                     elif p1_hp <= 0:
                         declared_winner = 'hero2'
                     elif p2_hp <= 0:
                         declared_winner = 'hero1'
+                    winner_msg = None
                     if declared_winner is not None:
-                        broadcast({'type': 'winner_declared', 'winner': declared_winner})
+                        with lock:
+                            if not lobby['winner_declared']:
+                                lobby['winner_declared'] = True
+                                winner_msg = {'type': 'winner_declared', 'winner': declared_winner}
+                    if winner_msg is not None:
+                        broadcast(winner_msg)
 
             elif message_type == 'rematch_request':
-                lobby[f'p{player_type}_rematch'] = True
+                with lock:
+                    lobby[f'p{player_type}_rematch'] = True
+                    both_rematch = lobby['p1_rematch'] and lobby['p2_rematch']
+                    if both_rematch:
+                        lobby['p1_rematch'] = False
+                        lobby['p2_rematch'] = False
+                        lobby['p1_ready'] = False
+                        lobby['p2_ready'] = False
+                        lobby['p1_opponent_hero_ready'] = False
+                        lobby['p2_opponent_hero_ready'] = False
+                        lobby['winner_declared'] = False
                 broadcast({'type': 'rematch_request_received', 'player': player_type})
-                if lobby['p1_rematch'] and lobby['p2_rematch']:
-                    lobby['p1_rematch'] = False
-                    lobby['p2_rematch'] = False
-                    lobby['p1_ready'] = False
-                    lobby['p2_ready'] = False
-                    lobby['p1_opponent_hero_ready'] = False
-                    lobby['p2_opponent_hero_ready'] = False
+                if both_rematch:
                     broadcast({'type': 'rematch_confirmed'})
 
-    except (ConnectionResetError, ConnectionAbortedError):
+    except (ConnectionResetError, ConnectionAbortedError, OSError):
         print('[SERVER] Connection error!')
     finally:
         with lock:
             clients.pop(player_type, None)
+            client_send_locks.pop(player_type, None)
+            player_inputs[player_type] = {
+                'left': False, 'right': False, 'up': False,
+                'skill1': False, 'skill2': False, 'skill3': False,
+                'skill4': False, 'basic': False, 'special': False,
+            }
+            lobby[f'p{player_type}_ready'] = False
+            lobby[f'p{player_type}_opponent_hero_ready'] = False
+            lobby[f'p{player_type}_rematch'] = False
+            lobby['winner_declared'] = False
+            remaining_pts = list(clients.keys())
             print(f"[SERVER] Player {player_type} disconnected.")
-            # print(f"[SERVER] clients now: {list(clients.keys())}")
-        conn.close()
-        for pt, sock in clients.items():
-            try:
-                send_msg(sock, {'type': 'opponent_left'})
-            except:
-                pass
+        try:
+            conn.close()
+        except Exception:
+            pass
+        for pt in remaining_pts:
+            _safe_send(pt, {'type': 'opponent_left'})
+
 
 def accept_loop():
     while True:
@@ -181,16 +241,35 @@ def accept_loop():
             conn, addr = server.accept()
         except OSError:
             break  # server socket closed (shutdown)
+        try:
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
         with lock:
             # Assign the lowest free slot so a player who left can be replaced
             # without waiting for the other player to disconnect too.
             pt = next((s for s in (1, 2) if s not in clients), None)
             if pt is None:
-                conn.close()
+                try:
+                    conn.close()
+                except Exception:
+                    pass
                 continue
+            send_lock = threading.Lock()
             clients[pt] = conn
+            client_send_locks[pt] = send_lock
             both_connected = len(clients) == 2
-        send_msg(conn, {'type': 'welcome', 'your_player_type': pt})
+
+        if not _safe_send_sock(conn, send_lock, {'type': 'welcome', 'your_player_type': pt}):
+            with lock:
+                clients.pop(pt, None)
+                client_send_locks.pop(pt, None)
+            try:
+                conn.close()
+            except Exception:
+                pass
+            continue
+
         thread = threading.Thread(target=handle_client, args=(conn, pt), daemon=True)
         thread.start()
         if both_connected:
@@ -202,15 +281,23 @@ server = None  # set by serve(); module-level so accept_loop()/broadcast() can u
 
 def _reset_state():
     """Clear lobby/input/cube state so an in-process host can start a fresh match."""
-    for pt in (1, 2):
-        player_inputs[pt] = {'left': False, 'right': False, 'up': False,
-                             'skill1': False, 'skill2': False, 'skill3': False,
-                             'skill4': False, 'basic': False, 'special': False}
-    clients.clear()
-    lobby.update({'map': None, 'p1_hero': None, 'p2_hero': None,
-                  'p1_ready': False, 'p2_ready': False,
-                  'p1_opponent_hero_ready': False, 'p2_opponent_hero_ready': False,
-                  'p1_rematch': False, 'p2_rematch': False})
+    with lock:
+        for pt in (1, 2):
+            player_inputs[pt] = {
+                'left': False, 'right': False, 'up': False,
+                'skill1': False, 'skill2': False, 'skill3': False,
+                'skill4': False, 'basic': False, 'special': False,
+            }
+        clients.clear()
+        client_send_locks.clear()
+        lobby.update({
+            'map': None, 'p1_hero': None, 'p2_hero': None,
+            'p1_items': [], 'p2_items': [],
+            'p1_ready': False, 'p2_ready': False,
+            'p1_opponent_hero_ready': False, 'p2_opponent_hero_ready': False,
+            'p1_rematch': False, 'p2_rematch': False,
+            'winner_declared': False,
+        })
 
 
 def serve(host=HOST, port=PORT):
@@ -362,7 +449,23 @@ def _udp_broadcast_loop():
     print(f"[SERVER UDP] Broadcasting on interfaces: {', '.join(summary_parts)}")
 
     # --- Broadcast loop ---
+    last_name = _room_name
     while _udp_broadcaster_running:
+        current_name = _room_name
+        if current_name != last_name:
+            last_name = current_name
+            encoded_name = _encode_room_name(current_name)
+            rebuilt = []
+            for s, old_beacon, directed_bcast in iface_sockets:
+                parts = old_beacon.decode('utf-8').split(':')
+                ip_part = parts[1] if len(parts) >= 2 else _get_local_ip()
+                rebuilt.append((
+                    s,
+                    f"HERO_FIGHTING_LOBBY:{ip_part}:{_bound_port}:{encoded_name}".encode('utf-8'),
+                    directed_bcast,
+                ))
+            iface_sockets = rebuilt
+
         for s, beacon, directed_bcast in iface_sockets:
             for dest in (directed_bcast, '255.255.255.255'):
                 try:
@@ -393,7 +496,6 @@ def stop_udp_broadcast():
 def stop_server():
     """Stop the in-process server, closing sockets and stopping UDP broadcasting."""
     global server, _server_thread
-    # print("[SERVER] Stopping server...")
     stop_udp_broadcast()
     if server is not None:
         try:
@@ -405,11 +507,11 @@ def stop_server():
         for pt, sock in list(clients.items()):
             try:
                 sock.close()
-            except:
+            except Exception:
                 pass
         clients.clear()
+        client_send_locks.clear()
     _server_thread = None
-    # print("[SERVER] Server stopped.")
 
 
 def start_background_server(host=HOST, port=PORT, max_port=PORT + 20, room_name=''):

@@ -766,11 +766,6 @@ class Chthulu(Player):
         self.y_velocity += DEFAULT_GRAVITY
         self.y_pos += self.y_velocity
 
-        # Update the player's position
-        self.rect.midbottom = (self.x_pos, self.y_pos)
-        self.rect.y += self.y_visual_offset * 0.8
-        self.hitbox_rect.y -= self.y_visual_offset
-
         # Update the health and mana bars
         if self.health != 0:
             if not DISABLE_MANA_REGEN:
@@ -795,3 +790,9 @@ class Chthulu(Player):
                 self.using_sp = False
 
         super().update()
+
+    def _sync_rect_to_pos(self):
+        self.rect.midbottom = (self.x_pos, self.y_pos)
+        self.rect.y += int(self.y_visual_offset * 0.8)
+        self.update_hitbox()
+        self.hitbox_rect.y -= self.y_visual_offset

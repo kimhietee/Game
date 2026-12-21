@@ -369,39 +369,31 @@ class Platform(pygame.sprite.Sprite):
         if player.y_velocity <= 0:
             return False
 
-        # For pass-through / one-way platforms, player must be coming from above
-        if self.platform_type in ("pass_through", "one_way"):
-            # Player's feet must have been above (or resting on) the platform top last frame
-            player_feet_prev = player.y_pos - player.y_velocity
-            if player_feet_prev > self.hitbox_rect.top + 2:
-                return False
+        hitbox = self.hitbox_rect
+        platform_top = hitbox.top
+        player_prev_feet = getattr(player, '_prev_y_pos', player.y_pos - player.y_velocity)
 
-        # Check if player's downward velocity is within tolerance
-        # (prevents magnet-snapping at extreme speeds)
-        if player.y_velocity > self.landing_tolerance * 3:
-            # At very high speeds, still allow landing but with stricter checks
-            pass
+        # Prevent snapping upward from underneath (both pass-through and solid platforms)
+        if self.platform_type in ("pass_through", "one_way"):
+            if player_prev_feet > platform_top + 2:
+                return False
+        else:
+            if player_prev_feet > platform_top + 4:
+                return False
 
         # Get player's horizontal center (feet position)
         player_center_x = player.x_pos
         player_feet_y = player.y_pos
 
         # Horizontal overlap check with edge forgiveness
-        hitbox = self.hitbox_rect
         left_bound = hitbox.left - self.edge_forgiveness
         right_bound = hitbox.right + self.edge_forgiveness
 
         if player_center_x < left_bound or player_center_x > right_bound:
             return False
 
-        # Vertical check: player's feet must be crossing the platform top
-        # (within one frame of movement)
-        platform_top = hitbox.top
-        player_prev_feet = player_feet_y - player.y_velocity
-
-        # Player was above (or at) platform top last frame, and is now at or below
-        if player_prev_feet <= platform_top and player_feet_y >= platform_top:
-            # Land the player
+        # Vertical check: player's feet crossed the platform top since last frame
+        if player_prev_feet <= platform_top + 2 and player_feet_y >= platform_top:
             player.y_pos = platform_top
             player.y_velocity = 0
             player.jumping = False
@@ -409,8 +401,7 @@ class Platform(pygame.sprite.Sprite):
                 player.stunned = False
             return True
 
-        # Also check if player is within the hitbox height zone
-        # (handles cases where player is exactly on the platform)
+        # Also check if player is within the hitbox height zone from above
         if (platform_top <= player_feet_y <= platform_top + hitbox.height and
                 player_prev_feet <= platform_top + hitbox.height):
             player.y_pos = platform_top
@@ -463,9 +454,12 @@ class Platform(pygame.sprite.Sprite):
             player: A Player or Enemy instance.
             just_landed: True only on the frame the entity first touches down.
         """
-        # Friction (affects horizontal movement speed)
+        # Friction (affects horizontal movement speed while preserving active slows & Enemy compatibility)
         if self.friction != 1.0:
-            base_speed = getattr(player, 'default_speed', player.speed)
+            if getattr(player, 'slowed', False) and getattr(player, 'slow_speed', 0) > 0:
+                base_speed = player.slow_speed
+            else:
+                base_speed = getattr(player, 'default_speed', player.speed)
             player.speed = base_speed * self.friction
 
         # Bounce

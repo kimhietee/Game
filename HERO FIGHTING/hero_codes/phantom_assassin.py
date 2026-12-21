@@ -1344,11 +1344,6 @@ class Phantom_Assassin(Player):
         self.y_pos += self.y_velocity
 
 
-        # Update the player's position
-        self.rect.midbottom = (self.x_pos, self.y_pos)
-        self.rect.y += self.y_visual_offset
-
-
         # Update the health and mana bars
         if self.health != 0:
             if not DISABLE_MANA_REGEN:
@@ -1363,12 +1358,13 @@ class Phantom_Assassin(Player):
                 self.special -= SPECIAL_DURATION
                 if self.special <= 0:
                     self.special_active = False
-        # if self.running:
-        #     print('is running')
 
-        
         super().update()
-        # hitbox visual bug fix
-        self.hitbox_rect.y -= self.y_visual_offset
         if global_vars.SHOW_HITBOX:
             self.draw_hitbox(screen)
+
+    def _sync_rect_to_pos(self):
+        self.rect.midbottom = (self.x_pos, self.y_pos)
+        self.rect.y += self.y_visual_offset
+        self.update_hitbox()
+        self.hitbox_rect.y -= self.y_visual_offset

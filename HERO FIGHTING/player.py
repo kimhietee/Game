@@ -521,6 +521,9 @@ class Player(pygame.sprite.Sprite):
         # show logs
         self.DEBUG_IFRAMES = False
 
+        # Platform tracking: previous feet Y for accurate swept landing with custom gravity
+        self._prev_y_pos = self.y_pos
+
         # Mouse skill casting state (rising-edge for skills 1-4/special, hold for basic)
         self._prev_mouse_left = False
         self._mouse_input_frame = -1
@@ -3326,7 +3329,7 @@ class Player(pygame.sprite.Sprite):
                         from heroes import Attack_Display
                         for x in [-150, -50, 50, 150]:
                             attack_display.add(Attack_Display(
-                                x=self.rect.centerx + x, y=DEFAULT_Y_POS - 28,
+                                x=self.rect.centerx + x, y=self.y_pos - 28,
                                 frames=item.attack_frames,
                                 frame_duration=item.attack_frame_duration,
                                 repeat_animation=item.attack_repeat,
@@ -3406,6 +3409,11 @@ class Player(pygame.sprite.Sprite):
         else:
             self.restore_hitbox()
 
+    def _sync_rect_to_pos(self):
+        """Sync sprite rect and hitbox_rect to (self.x_pos, self.y_pos)."""
+        self.rect.midbottom = (self.x_pos, self.y_pos)
+        self.update_hitbox()
+
     # Phased out code (since I don't use super.init)
     def update(self):
         self.i_frames()
@@ -3472,7 +3480,7 @@ class Player(pygame.sprite.Sprite):
             # Update the player status (health and mana bars)
             self.player_status(self.health, self.mana, self.special)
 
-        self.update_hitbox()
+        self._sync_rect_to_pos()
 
         # update neccesities
         if global_vars.DRAW_DISTANCE:
@@ -3491,12 +3499,23 @@ class Player(pygame.sprite.Sprite):
             if prev_plat is not None:
                 if prev_plat.active and not getattr(prev_plat, '_broken', False):
                     self.x_pos += getattr(prev_plat, 'delta_x', 0.0)
-                    self.y_pos += getattr(prev_plat, 'delta_y', 0.0)
+                    hitbox = prev_plat.hitbox_rect
+                    in_bounds = (hitbox.left - prev_plat.edge_forgiveness) <= self.x_pos <= (hitbox.right + prev_plat.edge_forgiveness)
+                    # Stay cleanly latched onto moving platforms unless jumping upward or walking off edge
+                    if self.y_velocity >= 0 and in_bounds:
+                        self.y_pos = hitbox.top
+                        self.y_velocity = 0
+                        self.jumping = False
+                        if self.stunned:
+                            self.stunned = False
+                        landed_platform = prev_plat
+                    else:
+                        self.on_platform = None
                 else:
                     self.on_platform = None
                     prev_plat = None
 
-            if self.y_velocity > 0:
+            if landed_platform is None and self.y_velocity > 0:
                 for plat in active_platforms:
                     if plat.check_landing(self):
                         landed_platform = plat
@@ -3507,8 +3526,7 @@ class Player(pygame.sprite.Sprite):
                 self.player_jump_index = 0
                 self.player_jump_index_flipped = 0
                 landed_platform.apply_effects(self, just_landed=(prev_plat is not landed_platform))
-                self.rect.midbottom = (self.x_pos, self.y_pos)
-                self.update_hitbox()
+                self._sync_rect_to_pos()
             else:
                 self.on_platform = None
 
@@ -3520,13 +3538,17 @@ class Player(pygame.sprite.Sprite):
             self.on_platform = None
             if self.stunned:
                 self.stunned = False
-            self.rect.midbottom = (self.x_pos, self.y_pos)
-            self.update_hitbox()
+            self._sync_rect_to_pos()
+        elif landed_platform is None and self.y_pos < DEFAULT_Y_POS and self.y_velocity > 0:
+            # Walking off a platform edge triggers falling state
+            self.jumping = True
+
         if self.y_pos > DEFAULT_Y_POS - JUMP_LOGIC_EXECUTE_ANIMATION:
             self.player_jump_index = 0
             self.player_jump_index_flipped = 0  
         self.inputs()
-        self.move_to_screen()  
+        self.move_to_screen()
+        self._prev_y_pos = self.y_pos  
 
 
 

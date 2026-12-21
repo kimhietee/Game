@@ -6,7 +6,7 @@ Uses shared Summon physics, AI modes, platform awareness, and resource_path().
 import pygame
 from global_vars import DEFAULT_CHAR_SIZE_2, BASIC_FRAME_DURATION, RUNNING_SPEED
 from path_helper import resource_path
-from summon import Summon, SummonConfig
+from summon import Summon, SummonConfig, register_summon_class
 
 
 SKELETON_IDLE_COUNT = 8
@@ -67,3 +67,6 @@ class Skeleton(Summon):
         else:
             self.image = self.idle_frames_flipped[0] if self.idle_frames_flipped else pygame.Surface((40, 80))
         self._sync_rect_to_pos()
+
+
+register_summon_class("skeleton", Skeleton)

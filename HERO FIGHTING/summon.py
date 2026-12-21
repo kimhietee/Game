@@ -29,6 +29,24 @@ from player import Player
 
 
 _CONFIG_FIELD_NAMES = None  # populated right after SummonConfig definition
+SUMMON_REGISTRY: Dict[str, type] = {}
+
+
+def register_summon_class(summon_type: str, cls: type) -> None:
+    """Register a concrete Summon subclass by summon_type key for LAN/factory lookup."""
+    if summon_type:
+        SUMMON_REGISTRY[str(summon_type)] = cls
+
+
+def get_summon_class(summon_type: str) -> type:
+    """Resolve a registered Summon subclass by type, lazy-loading built-ins if needed."""
+    key = str(summon_type)
+    if key not in SUMMON_REGISTRY and key == "skeleton":
+        try:
+            import summons.skeleton  # noqa: F401
+        except Exception:
+            pass
+    return SUMMON_REGISTRY.get(key, Summon)
 
 
 @dataclass
@@ -155,6 +173,9 @@ class Summon(Player):
         self.summon_type = self.config.summon_type
         self.name = self.config.name if self.config.name != "Summon" else f"Summoned {self.summon_type.capitalize()}"
         self.winner = None
+        self.net_id: int = 0
+        self._net_attack_seq: int = 0
+        self._last_synced_attack_seq: int = 0
 
         # Lifecycle timers
         now = pygame.time.get_ticks()
@@ -513,8 +534,35 @@ class Summon(Player):
             )
             self._ability_last_used[idx] = current_time
             self.attacking = True
+            self._net_attack_seq += 1
             return True
         return False
+
+    def trigger_mirror_attack_visual(self) -> None:
+        """Spawn a visual-only Attack_Display on P2 when the host summon attacks."""
+        frames = self.attack_frames if self.facing_right else self.attack_frames_flipped
+        if frames:
+            off_x, off_y = self.config.attack_offset
+            spd = self.config.projectile_speed
+            self._spawn_attack_display(
+                x=self.rect.centerx + (off_x if self.facing_right else -off_x),
+                y=self.rect.centery + off_y,
+                frames=frames[:],
+                frame_duration=self.config.attack_frame_duration,
+                repeat_animation=1,
+                speed=spd if self.facing_right else -spd,
+                dmg=self.basic_attack_damage,
+                final_dmg=0,
+                who_attacks=self,
+                who_attacked=self.enemy,
+                moving=self.config.attack_moving or (spd != 0),
+                hitbox_scale_x=self.config.attack_hitbox_scale[0],
+                hitbox_scale_y=self.config.attack_hitbox_scale[1],
+                is_basic_attack=self.config.is_basic_attack,
+            )
+        self.attacking = True
+        self.attack_index = 0
+        self.attack_index_flipped = 0
 
     def attack_if_ready(self):
         if self.is_frozen() or self.stunned or self.attacking:
@@ -558,6 +606,7 @@ class Summon(Player):
             self.attacking = True
             self.attack_index = 0
             self.attack_index_flipped = 0
+            self._net_attack_seq += 1
             hook = self.config.hooks.get("on_attack")
             if callable(hook):
                 hook(self, target)
@@ -629,6 +678,20 @@ class Summon(Player):
         self.update_damage_numbers(screen)
 
     def update(self):
+        nc = global_vars.active_net_client
+        if nc is not None and nc.phase == "playing" and nc.my_player_type == 2:
+            if self._despawned:
+                return
+            self._sync_rect_to_pos()
+            self.detect_and_display_damage()
+            if self.attacking:
+                self.attack_animation()
+            elif self.running:
+                self.run_animation()
+            else:
+                self.idle_animation()
+            return
+
         if self.is_dead() or self._despawned:
             return
 
@@ -669,8 +732,13 @@ class Summon(Player):
 class SummonManager:
     """Central lifecycle coordinator for all active summons in PvP, Campaign, and tests."""
 
+    _next_net_id: int = 0
+
     @staticmethod
     def _prune_dead_from_lists() -> None:
+        nc = global_vars.active_net_client
+        if nc is not None and nc.phase == "playing" and nc.my_player_type == 2:
+            return
         for s in list(global_vars.summon_display):
             if s.is_dead() or getattr(s, "_despawned", False):
                 SummonManager._unregister_summon(s)
@@ -727,6 +795,7 @@ class SummonManager:
         config: Optional[SummonConfig] = None,
         x: Optional[float] = None,
         y: Optional[float] = None,
+        net_id: Optional[int] = None,
         **overrides: Any,
     ) -> Summon:
         """Spawn a summon, enforce caps, register in summon_display, and wire targeting."""
@@ -735,7 +804,8 @@ class SummonManager:
 
         base_cfg = config if config is not None else getattr(summon_cls, "DEFAULT_CONFIG", SummonConfig())
         merged_cfg = base_cfg.merge(**overrides) if overrides else base_cfg.merge()
-        SummonManager._enforce_caps(owner, merged_cfg.summon_type, merged_cfg)
+        if net_id is None:
+            SummonManager._enforce_caps(owner, merged_cfg.summon_type, merged_cfg)
 
         summon = summon_cls(
             player_type=player_type,
@@ -743,6 +813,13 @@ class SummonManager:
             owner=owner,
             config=merged_cfg,
         )
+
+        if net_id is not None:
+            summon.net_id = int(net_id)
+            SummonManager._next_net_id = max(SummonManager._next_net_id, summon.net_id)
+        else:
+            SummonManager._next_net_id += 1
+            summon.net_id = SummonManager._next_net_id
 
         if x is not None:
             summon.x_pos = float(x)
@@ -812,6 +889,7 @@ class SummonManager:
             SummonManager._unregister_summon(s)
             s.kill()
         global_vars.summon_display.empty()
+        SummonManager._next_net_id = 0
 
 
 def create_summon_bot(summon_class, player_type, enemy, **kwargs):

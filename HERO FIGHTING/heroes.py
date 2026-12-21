@@ -2286,9 +2286,9 @@ def build_hero_display_cache():
         mana_regen = data["mana_regen"]
         move_speed = data["move_speed"]
 
-        str_mult = data.get("str_mult", 5)
+        str_mult = data.get("str_mult", 3.5)
         int_mult = data.get("int_mult", 5)
-        agi_mult = data.get("agi_mult", 0.1)
+        agi_mult = data.get("agi_mult", 0.2)
         bonus_hp = data.get("bonus_hp", 0)
         bonus_mana = data.get("bonus_mana", 0)
 
@@ -2309,8 +2309,8 @@ def build_hero_display_cache():
             'Move Speed': (round(move_speed, 2), 'white'),
             'Health': (int(max_health), 'red'),
             'Mana': (int(max_mana), 'cyan'),
-            'Health Regen': (round(hp_regen + str_val / 100, 2), 'green'),
-            'Mana Regen': (round(mana_regen + int_val / 100, 2), 'cyan'),
+            'Health Regen': (round(hp_regen + str_val * 0.05, 2), 'green'),
+            'Mana Regen': (round(mana_regen + int_val * 0.05, 2), 'cyan'),
             'Attack Speed': (atk_spd, 'white'),
             'Base Attack Time': (f"{atk_time // 100 / 10}s", 'white'),
             'Attack Speed Modifier': (atk_spd_mod, 'white'),

@@ -1,0 +1,570 @@
+"""
+Automated headless verification suite for HERO FIGHTING v1.0-baseline.
+
+Run from D:\\Game\\HERO FIGHTING:
+    $env:SDL_VIDEODRIVER='dummy'; $env:SDL_AUDIODRIVER='dummy'; python "D:\\Game\\HERO FIGHTING\\tests\\test_v1_baseline.py"
+"""
+
+import os
+import py_compile
+import re
+import sys
+import unittest
+import warnings
+
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+elif sys.path[0] != PROJECT_ROOT:
+    sys.path.remove(PROJECT_ROOT)
+    sys.path.insert(0, PROJECT_ROOT)
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+
+import global_vars  # noqa: E402
+import arena_platform  # noqa: E402
+import heroes  # noqa: E402
+import bot_ai  # noqa: E402
+import key  # noqa: E402
+from enemy import CrystalMauler  # noqa: E402
+from summon import SummonConfig, SummonManager  # noqa: E402
+from summons.skeleton import Skeleton  # noqa: E402
+from wave_manager import WaveManager, build_level_platforms  # noqa: E402
+
+
+ALL_HERO_CLASSES = [
+    heroes.Fire_Wizard,
+    heroes.Wanderer_Magician,
+    heroes.Fire_Knight,
+    heroes.Wind_Hashashin,
+    heroes.Water_Princess,
+    heroes.Forest_Ranger,
+    heroes.Yurei,
+    heroes.Chthulu,
+    heroes.Phantom_Assassin,
+]
+
+CORE_MODULES = [
+    "global_vars.py",
+    "key.py",
+    "button.py",
+    "arena_platform.py",
+    "player.py",
+    "heroes.py",
+    "gameloop.py",
+    "campaign.py",
+    "wave_manager.py",
+    "summon.py",
+    os.path.join("summons", "skeleton.py"),
+    "enemy.py",
+    "bot_ai.py",
+]
+
+HERO_FILES = [
+    os.path.join("hero_codes", "fire_wizard.py"),
+    os.path.join("hero_codes", "wanderer_magician.py"),
+    os.path.join("hero_codes", "fire_knight.py"),
+    os.path.join("hero_codes", "wind_hashashin.py"),
+    os.path.join("hero_codes", "water_princess.py"),
+    os.path.join("hero_codes", "forest_ranger.py"),
+    os.path.join("hero_codes", "yurei.py"),
+    os.path.join("hero_codes", "chthulu.py"),
+    os.path.join("hero_codes", "phantom_assassin.py"),
+]
+
+
+def reset_test_globals():
+    """Reset mutable globals so every test starts isolated."""
+    SummonManager.clear()
+    arena_platform.clear_platforms()
+    global_vars.attack_display.empty()
+    global_vars.PAUSED = False
+    global_vars.SINGLE_MODE_ACTIVE = False
+    global_vars.HERO1_BOT = False
+    global_vars.active_net_client = None
+    global_vars.FRAME_COUNTER = 0
+    global_vars.PAUSED_TOTAL_DURATION = 0
+
+
+class BaselineVerificationTests(unittest.TestCase):
+    def setUp(self):
+        reset_test_globals()
+
+    def tearDown(self):
+        reset_test_globals()
+
+    def test_01_stdlib_platform_and_zero_syntax_warnings(self):
+        import platform as stdlib_platform
+
+        self.assertTrue(hasattr(stdlib_platform, "system"))
+        self.assertTrue(callable(stdlib_platform.system))
+        for sym in ("Platform", "update_platforms", "clear_platforms", "load_platforms_from_list"):
+            self.assertTrue(hasattr(arena_platform, sym), f"Missing arena_platform.{sym}")
+
+        for rel in CORE_MODULES + HERO_FILES:
+            abs_path = os.path.join(PROJECT_ROOT, rel)
+            self.assertTrue(os.path.isfile(abs_path), f"Missing source file: {abs_path}")
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("error", SyntaxWarning)
+                py_compile.compile(abs_path, doraise=True)
+            syntax_warns = [w for w in caught if issubclass(w.category, SyntaxWarning)]
+            self.assertEqual(syntax_warns, [], f"SyntaxWarning in {rel}: {syntax_warns}")
+
+    def test_02_all_9_heroes_ui_items_and_bots(self):
+        raw_load_pattern = re.compile(r"pygame\.image\.load\((?!\s*resource_path\()")
+        for rel in HERO_FILES:
+            abs_path = os.path.join(PROJECT_ROOT, rel)
+            with open(abs_path, encoding="utf-8") as fh:
+                for lineno, line in enumerate(fh, 1):
+                    stripped = line.lstrip()
+                    if stripped.startswith("#"):
+                        continue
+                    self.assertIsNone(
+                        raw_load_pattern.search(line),
+                        f"Raw pygame.image.load without resource_path in {rel}:{lineno}: {line.strip()}",
+                    )
+
+        self.assertGreaterEqual(len(heroes.items), 2, "Expected at least 2 catalog items")
+        sample_item_names = [it.name for it in heroes.items[:2]]
+
+        total_tooltips_checked = 0
+        for cls in ALL_HERO_CLASSES:
+            hero_name = cls.__name__
+            display_name = hero_name.replace("_", " ")
+            self.assertTrue(hasattr(cls, "HERO_DISPLAY_DATA"), f"{hero_name} missing HERO_DISPLAY_DATA")
+            self.assertIn(display_name, heroes.HERO_DISPLAY_CACHE, f"{display_name} missing in HERO_DISPLAY_CACHE")
+
+            p1 = cls(1, None)
+            p2 = cls(2, None)
+            p1.enemy = [p2]
+            p2.enemy = [p1]
+
+            cached_stats, cached_trait, cached_icon = heroes.HERO_DISPLAY_CACHE[display_name]
+            self.assertEqual(cached_stats["Health"][0], int(p1.max_health), f"{hero_name} HP drift")
+            self.assertEqual(cached_stats["Mana"][0], int(p1.max_mana), f"{hero_name} Mana drift")
+            self.assertAlmostEqual(cached_stats["Attack Damage"][0], round(p1.basic_attack_damage, 2), places=2, msg=f"{hero_name} ATK drift")
+            self.assertIsNotNone(cached_trait)
+            self.assertIsNotNone(cached_icon)
+
+            self.assertEqual(len(p1.attacks), 6, f"{hero_name} should have 6 base Attacks")
+            self.assertEqual(len(p1.attacks_special), 5, f"{hero_name} should have 5 special Attacks")
+
+            for atk in list(p1.attacks) + list(p1.attacks_special):
+                atk.info_bubble = None
+                atk._tooltip_cache_key = None
+                atk.display_info(global_vars.screen, atk.skill_rect.center)
+                bubble_1 = atk.info_bubble
+                self.assertIsNotNone(bubble_1, f"{hero_name} tooltip failed for {atk.skill_name}")
+                atk.display_info(global_vars.screen, atk.skill_rect.center)
+                self.assertIs(atk.info_bubble, bubble_1, f"{hero_name} tooltip cache miss for {atk.skill_name}")
+                total_tooltips_checked += 1
+
+            equipped = heroes.get_items_by_names(sample_item_names)
+            self.assertEqual(len(equipped), 2)
+            p1.items = equipped
+            p1.apply_item_bonuses()
+            for idx, item in enumerate(p1.items):
+                item.draw_icon((100 + idx * 50, 500), small="smallest")
+                self.assertIsNotNone(item.ingame_rect, f"{hero_name} item ingame_rect not set")
+                item.update((100 + idx * 50, 500))
+                self.assertIsNotNone(item._tooltip_bubble, f"{hero_name} item tooltip not rendered")
+
+            for _ in range(10):
+                p1.update()
+                p2.update()
+
+            bot_cls = bot_ai.create_bot(cls, 2, p1)
+            bot = bot_cls(2, p1)
+            bot.bot_logic()
+            bot.update()
+
+        self.assertEqual(total_tooltips_checked, 99)
+
+    def test_03_mouse_skill_casting_and_hud_feedback(self):
+        hero = heroes.Fire_Wizard(1, None)
+        p2 = heroes.Fire_Knight(2, None)
+        hero.enemy = [p2]
+        p2.enemy = [hero]
+
+        self.assertTrue(hero.can_accept_mouse_skills())
+
+        # Rising edge checks on Skills 1-4 and Special
+        slot_expectations = [
+            (0, "skill1"),
+            (1, "skill2"),
+            (2, "skill3"),
+            (3, "skill4"),
+            (5, "special"),
+        ]
+        for idx, key_name in slot_expectations:
+            pos = hero.attacks[idx].skill_rect.center
+            hero._prev_mouse_left = False
+            r_click = hero.get_mouse_skill_inputs(mouse_pos=pos, mouse_pressed=(True, False, False))
+            self.assertTrue(r_click[key_name], f"{key_name} should trigger on click rising edge")
+
+            r_hold = hero.get_mouse_skill_inputs(mouse_pos=pos, mouse_pressed=(True, False, False))
+            self.assertFalse(r_hold[key_name], f"{key_name} must not re-trigger while held")
+
+            r_release = hero.get_mouse_skill_inputs(mouse_pos=pos, mouse_pressed=(False, False, False))
+            self.assertFalse(r_release[key_name])
+
+            r_reclick = hero.get_mouse_skill_inputs(mouse_pos=pos, mouse_pressed=(True, False, False))
+            self.assertTrue(r_reclick[key_name], f"{key_name} should re-trigger after release")
+
+        # Holdable Basic Attack
+        basic_pos = hero.attacks[4].skill_rect.center
+        hero._prev_mouse_left = False
+        b1 = hero.get_mouse_skill_inputs(mouse_pos=basic_pos, mouse_pressed=(True, False, False))
+        b2 = hero.get_mouse_skill_inputs(mouse_pos=basic_pos, mouse_pressed=(True, False, False))
+        b3 = hero.get_mouse_skill_inputs(mouse_pos=basic_pos, mouse_pressed=(False, False, False))
+        self.assertTrue(b1["basic"] and b2["basic"] and not b3["basic"])
+
+        # Per-frame LAN cache preserves rising edge for a second call with frame_id
+        hero._prev_mouse_left = False
+        hero._mouse_input_frame = -1
+        pos1 = hero.attacks[0].skill_rect.center
+        cached_1 = hero.get_mouse_skill_inputs(mouse_pos=pos1, mouse_pressed=(True, False, False), frame_id=999)
+        cached_2 = hero.get_mouse_skill_inputs(frame_id=999)
+        self.assertIs(cached_1, cached_2)
+        self.assertTrue(cached_2["skill1"])
+
+        # Blocking conditions
+        global_vars.PAUSED = True
+        self.assertFalse(hero.can_accept_mouse_skills())
+        global_vars.PAUSED = False
+
+        hero.health = 0
+        self.assertFalse(hero.can_accept_mouse_skills())
+        hero.health = hero.max_health
+
+        global_vars.SINGLE_MODE_ACTIVE = True
+        self.assertFalse(p2.can_accept_mouse_skills())
+        global_vars.HERO1_BOT = True
+        self.assertFalse(hero.can_accept_mouse_skills())
+        global_vars.HERO1_BOT = False
+        global_vars.SINGLE_MODE_ACTIVE = False
+
+        skel = SummonManager.spawn(Skeleton, hero, enemy_list=[p2])
+        self.assertFalse(skel.can_accept_mouse_skills())
+
+        # Hover & press HUD drawing executes cleanly
+        orig_get_pos = global_vars.pygame.mouse.get_pos
+        orig_get_pressed = global_vars.pygame.mouse.get_pressed
+        try:
+            center_0 = hero.attacks[0].skill_rect.center
+            global_vars.pygame.mouse.get_pos = lambda: center_0
+            global_vars.pygame.mouse.get_pressed = lambda: (False, False, False)
+            hero.attacks[0].draw_skill_icon(
+                global_vars.screen, hero.mana, special=hero.special, player_type=hero.player_type, player=hero
+            )
+            global_vars.pygame.mouse.get_pressed = lambda: (True, False, False)
+            hero.attacks[0].draw_skill_icon(
+                global_vars.screen, hero.mana, special=hero.special, player_type=hero.player_type, player=hero
+            )
+        finally:
+            global_vars.pygame.mouse.get_pos = orig_get_pos
+            global_vars.pygame.mouse.get_pressed = orig_get_pressed
+
+    def test_04_platform_physics_all_9_heroes_and_types(self):
+        # All 9 heroes on pass-through & moving platforms + edge walk-off
+        for cls in ALL_HERO_CLASSES:
+            hero_name = cls.__name__
+            reset_test_globals()
+
+            plat = arena_platform.Platform(x=300, y=420, width=240, height=18, platform_type="pass_through")
+            global_vars.active_platforms.append(plat)
+
+            hero = cls(1, None)
+            opp = heroes.Fire_Wizard(2, None)
+            hero.enemy = [opp]
+
+            # 1) Upward jump through pass-through does not snap
+            hero.x_pos = float(plat.hitbox_rect.centerx)
+            hero.y_pos = float(plat.hitbox_rect.top + 4)
+            hero._prev_y_pos = float(plat.hitbox_rect.top + 16)
+            hero.y_velocity = -12.0
+            hero.jumping = True
+            hero.update()
+            self.assertIsNone(hero.on_platform, f"{hero_name} snapped upward onto pass_through")
+
+            # 2) Downward landing lands cleanly
+            hero.x_pos = float(plat.hitbox_rect.centerx)
+            hero.y_pos = float(plat.hitbox_rect.top - 6)
+            hero._prev_y_pos = float(plat.hitbox_rect.top - 14)
+            hero.y_velocity = 8.0
+            hero.jumping = True
+            for _ in range(3):
+                hero.update()
+                if hero.on_platform is plat:
+                    break
+            self.assertIs(hero.on_platform, plat, f"{hero_name} failed to land on pass_through")
+            self.assertEqual(hero.y_pos, plat.hitbox_rect.top, f"{hero_name} y_pos mismatch on landing")
+            self.assertTrue(hero.is_grounded(), f"{hero_name} not grounded after landing")
+
+            # 3) Upward + horizontal moving platform carry with zero flicker
+            global_vars.active_platforms.clear()
+            mplat = arena_platform.Platform(
+                x=300,
+                y=440,
+                width=240,
+                height=18,
+                platform_type="pass_through",
+                move_path=[(300, 440), (340, 420)],
+                move_speed=2.0,
+                move_loop=False,
+            )
+            global_vars.active_platforms.append(mplat)
+            hero.on_platform = mplat
+            hero.x_pos = float(mplat.hitbox_rect.centerx)
+            hero.y_pos = float(mplat.hitbox_rect.top)
+            hero._prev_y_pos = hero.y_pos
+            hero.y_velocity = 0.0
+            hero.jumping = False
+
+            expected_x = hero.x_pos
+            for frame in range(10):
+                arena_platform.update_platforms()
+                expected_x += mplat.delta_x
+                hero.update()
+                self.assertIs(hero.on_platform, mplat, f"{hero_name} detached from moving platform at frame {frame}")
+                self.assertTrue(hero.is_grounded(), f"{hero_name} lost grounded state on moving platform")
+                self.assertAlmostEqual(hero.x_pos, expected_x, places=2, msg=f"{hero_name} delta_x drift")
+
+            # 4) Walk off platform edge triggers fall
+            hero.x_pos = float(mplat.hitbox_rect.right + mplat.edge_forgiveness + 25)
+            hero.update()
+            self.assertIsNone(hero.on_platform, f"{hero_name} stayed attached after walking off edge")
+            self.assertTrue(hero.jumping, f"{hero_name} jumping flag not set after walking off edge")
+
+        # Visual & hitbox alignment for Phantom_Assassin (108) and Chthulu (28)
+        reset_test_globals()
+        plat = arena_platform.Platform(x=300, y=420, width=260, height=20, platform_type="solid")
+        global_vars.active_platforms.append(plat)
+        for cls, expected_pad in ((heroes.Phantom_Assassin, 108), (heroes.Chthulu, 28)):
+            h = cls(1, None)
+            h.update()
+            self.assertEqual(h.rect.bottom - round(h.y_pos), expected_pad, f"{cls.__name__} ground visual offset")
+            ground_hb_offset = h.hitbox_rect.bottom - round(h.y_pos)
+
+            h.on_platform = plat
+            h.x_pos = float(plat.hitbox_rect.centerx)
+            h.y_pos = float(plat.hitbox_rect.top)
+            h._prev_y_pos = h.y_pos
+            h.y_velocity = 0.0
+            h.jumping = False
+            h.update()
+            self.assertEqual(h.rect.bottom - round(h.y_pos), expected_pad, f"{cls.__name__} platform visual offset")
+            self.assertEqual(
+                h.hitbox_rect.bottom - round(h.y_pos),
+                ground_hb_offset,
+                f"{cls.__name__} platform hitbox alignment drifted from ground",
+            )
+
+        # Special platform types: solid, slippery, bouncy, breakable
+        reset_test_globals()
+        solid = arena_platform.Platform(x=200, y=430, width=200, height=20, platform_type="solid")
+        hero = heroes.Fire_Wizard(1, None)
+        hero.x_pos = float(solid.hitbox_rect.centerx)
+        hero.y_pos = float(solid.hitbox_rect.top + 4)
+        hero._prev_y_pos = float(solid.hitbox_rect.top + 14)
+        hero.y_velocity = -10.0
+        self.assertFalse(solid.check_landing(hero), "Solid platform snapped during upward jump")
+        hero.y_pos = float(solid.hitbox_rect.top + 2)
+        hero._prev_y_pos = float(solid.hitbox_rect.top - 8)
+        hero.y_velocity = 10.0
+        self.assertTrue(solid.check_landing(hero), "Solid platform missed falling landing")
+
+        slippery = arena_platform.Platform(x=200, y=430, width=200, height=20, platform_type="slippery", friction=1.3)
+        hero.slowed = True
+        hero.slow_speed = 2.0
+        slippery.apply_effects(hero)
+        self.assertAlmostEqual(hero.speed, 2.0 * 1.3, places=5)
+
+        mauler = CrystalMauler(x=300, y=430, targets=[hero])
+        base_spd = mauler.default_speed
+        for _ in range(5):
+            slippery.apply_effects(mauler)
+        self.assertAlmostEqual(mauler.speed, base_spd * 1.3, places=5)
+
+        bouncy = arena_platform.Platform(x=200, y=430, width=200, height=20, platform_type="bouncy", bounce_force=18)
+        hero.on_platform = bouncy
+        hero.jumping = False
+        hero.y_velocity = 0.0
+        bouncy.apply_effects(hero, just_landed=True)
+        self.assertEqual(hero.y_velocity, -18)
+        self.assertTrue(hero.jumping)
+        self.assertIsNone(hero.on_platform)
+
+        breakable = arena_platform.Platform(
+            x=200, y=430, width=200, height=20,
+            platform_type="breakable", breakable_hp=1, break_delay=0, respawn_time=500,
+        )
+        breakable.apply_effects(hero, just_landed=True)
+        self.assertTrue(breakable._broken)
+        self.assertFalse(breakable.active)
+        breakable._respawn_timer -= 600
+        breakable.update()
+        self.assertFalse(breakable._broken)
+        self.assertTrue(breakable.active)
+        self.assertEqual(breakable.breakable_hp, 1)
+
+    def test_05_summon_system(self):
+        owner = heroes.Fire_Wizard(1, None)
+        target = heroes.Fire_Knight(2, None)
+        owner.enemy = [target]
+        target.enemy = [owner]
+
+        base_hp = Skeleton.DEFAULT_CONFIG.max_health
+        base_dmg = Skeleton.DEFAULT_CONFIG.basic_attack_damage
+        cfg = Skeleton.DEFAULT_CONFIG.merge(
+            inherit_owner_stats={
+                "max_health": ("max_health", 0.3),
+                "basic_attack_damage": ("basic_attack_damage", 0.5),
+            },
+            status_immunities=("freeze", "stun"),
+            extra_attrs={"custom_shield_aura": 42, "burn_resist": 0.5},
+        )
+        s = SummonManager.spawn(Skeleton, owner, enemy_list=[target], config=cfg)
+
+        self.assertTrue(s.is_summon)
+        self.assertFalse(s.counts_for_victory)
+        self.assertEqual(s.custom_shield_aura, 42)
+        self.assertEqual(s.burn_resist, 0.5)
+        self.assertAlmostEqual(s.max_health, base_hp + owner.max_health * 0.3, places=4)
+        self.assertAlmostEqual(s.basic_attack_damage, base_dmg + owner.basic_attack_damage * 0.5, places=4)
+        self.assertIn(s, target.enemy)
+
+        # AI mode: chase_melee moves & attacks when in range
+        s.x_pos = 200.0
+        target.x_pos = 400.0
+        target._sync_rect_to_pos()
+        s._sync_rect_to_pos()
+        s.move_towards_enemy()
+        self.assertGreater(s.x_pos, 200.0)
+
+        target.x_pos = float(s.rect.centerx + 20)
+        target._sync_rect_to_pos()
+        s.running = False
+        s.attacking = False
+        s.last_attack_time = -s.attack_cooldown - 100
+        atk_before = len(global_vars.attack_display)
+        s.attack_if_ready()
+        self.assertGreater(len(global_vars.attack_display), atk_before)
+
+        # Status immunities: freeze(1) & stun ignored; slow(3) applies
+        s.movement_status(1)
+        s.stun(True, s.x_pos, s.y_pos, 0)
+        self.assertFalse(s.frozen)
+        self.assertFalse(s.stunned)
+        s.movement_status(3, slow_rate=0.5)
+        self.assertTrue(s.slowed)
+
+        # Platform landing
+        plat = arena_platform.Platform(x=200, y=420, width=220, height=18, platform_type="solid")
+        global_vars.active_platforms.append(plat)
+        s.x_pos = float(plat.hitbox_rect.centerx)
+        s.y_pos = float(plat.hitbox_rect.top - 4)
+        s._prev_y_pos = float(plat.hitbox_rect.top - 14)
+        s.y_velocity = 8.0
+        s.on_platform = None
+        s._update_physics_and_platforms()
+        self.assertIs(s.on_platform, plat)
+
+        # AI mode: kiting_ranged backs away inside half preferred_range
+        kite_cfg = Skeleton.DEFAULT_CONFIG.merge(ai_mode="kiting_ranged", preferred_range=200.0, max_active_per_owner=10)
+        s_kite = SummonManager.spawn(Skeleton, owner, enemy_list=[target], config=kite_cfg, x=300.0)
+        target.x_pos = 340.0
+        target._sync_rect_to_pos()
+        s_kite._sync_rect_to_pos()
+        s_kite.attacking = False
+        s_kite.move_towards_enemy()
+        self.assertLess(s_kite.x_pos, 300.0)
+
+        # AI mode: stationary_turret never walks, faces enemy
+        turret_cfg = Skeleton.DEFAULT_CONFIG.merge(ai_mode="stationary_turret", attack_range=50.0, max_active_per_owner=10)
+        s_turret = SummonManager.spawn(Skeleton, owner, enemy_list=[target], config=turret_cfg, x=250.0)
+        target.x_pos = 600.0
+        target._sync_rect_to_pos()
+        s_turret._sync_rect_to_pos()
+        s_turret.facing_right = False
+        s_turret.move_towards_enemy()
+        self.assertEqual(s_turret.x_pos, 250.0)
+        self.assertTrue(s_turret.facing_right)
+
+        # AI mode: guard_owner returns toward owner beyond leash
+        guard_cfg = Skeleton.DEFAULT_CONFIG.merge(ai_mode="guard_owner", leash_distance=100.0, max_active_per_owner=10)
+        owner.x_pos = 150.0
+        s_guard = SummonManager.spawn(Skeleton, owner, enemy_list=[target], config=guard_cfg, x=450.0)
+        s_guard._sync_rect_to_pos()
+        s_guard.move_towards_enemy()
+        self.assertLess(s_guard.x_pos, 450.0)
+
+        # Caps: max_active_per_owner=3 evicts oldest when spawning 4th
+        SummonManager.clear()
+        cap_cfg = Skeleton.DEFAULT_CONFIG.merge(max_active_per_owner=3)
+        spawned = [SummonManager.spawn(Skeleton, owner, enemy_list=[target], config=cap_cfg) for _ in range(4)]
+        self.assertTrue(spawned[0]._despawned)
+        alive = [x for x in global_vars.summon_display if x.owner is owner and not x.is_dead()]
+        self.assertEqual(len(alive), 3)
+
+        # Lifetime, shift_timers, expiry prune
+        oldest = alive[0]
+        prev_spawn = oldest.spawn_time
+        SummonManager.shift_timers(5000)
+        self.assertEqual(oldest.spawn_time, prev_spawn + 5000)
+        oldest.spawn_time -= oldest.duration_ms + 10000
+        self.assertTrue(oldest.is_expired())
+        SummonManager.update(global_vars.screen)
+        self.assertNotIn(oldest, target.enemy)
+
+        # Victory safety & clear()
+        survivor = [x for x in global_vars.summon_display][0]
+        survivor.take_damage(99999)
+        self.assertTrue(survivor.is_dead())
+        self.assertIsNone(survivor.winner)
+        self.assertIsNone(getattr(owner, "winner", None))
+        SummonManager.update(global_vars.screen)
+        self.assertNotIn(survivor, target.enemy)
+
+        SummonManager.clear()
+        self.assertEqual(len(global_vars.summon_display), 0)
+
+    def test_06_keybind_caching(self):
+        key.invalidate_cache()
+        fname = key.get_keybinds_filename()
+        self.assertNotIn(fname, key._KEYBINDS_CACHE)
+
+        d1 = key.read_settings()
+        self.assertIn(fname, key._KEYBINDS_CACHE)
+        cached_ref = key._KEYBINDS_CACHE[fname]
+
+        d2 = key.read_settings()
+        self.assertEqual(d1, d2)
+        self.assertIsNot(d1, cached_ref)
+
+        d1["_test_mutation_probe"] = True
+        self.assertNotIn("_test_mutation_probe", key._KEYBINDS_CACHE[fname])
+
+        key.invalidate_cache()
+        self.assertEqual(key._KEYBINDS_CACHE, {})
+
+    def test_07_campaign_wave_and_platform_builders(self):
+        hero = heroes.Fire_Wizard(1, None)
+        for lvl in (1, 2):
+            plat_defs = build_level_platforms(lvl, global_vars.width, global_vars.DEFAULT_Y_POS)
+            self.assertGreater(len(plat_defs), 0, f"Level {lvl} returned empty platform defs")
+            arena_platform.clear_platforms()
+            arena_platform.load_platforms_from_list(plat_defs)
+            self.assertEqual(len(global_vars.active_platforms), len(plat_defs))
+
+            wm = WaveManager(lvl, hero, global_vars.width, global_vars.DEFAULT_Y_POS)
+            self.assertEqual(wm.total_waves, 3)
+            self.assertGreater(len(wm._spawn_queue), 0)
+
+
+if __name__ == "__main__":
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(BaselineVerificationTests)
+    runner = unittest.TextTestRunner(verbosity=2)
+    result = runner.run(suite)
+    sys.exit(0 if result.wasSuccessful() else 1)

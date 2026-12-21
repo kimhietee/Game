@@ -1679,6 +1679,13 @@ def game(bg=None, net_client=None):
             attack_display.update()
             attack_display.draw(main.screen)
 
+            # In-game equipped item hover tooltips (drawn on top of entities/attacks)
+            for _hero_ref, _anchor in ((main.hero1, 'topleft'), (main.hero2, 'topright')):
+                if _hero_ref is not None and getattr(_hero_ref, 'items', None):
+                    for _it in _hero_ref.items:
+                        if getattr(_it, 'ingame_rect', None) and _it.ingame_rect.collidepoint(mouse_pos):
+                            _it.update(mouse_pos, anchor=_anchor, include_live_cd=True)
+
             
             
 

@@ -560,6 +560,9 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 screen.blit(main.hp_icon, main.hp_icon_p1_rect)
                 screen.blit(main.mana_icon, main.mana_icon_p1_rect)
                 hero1.show_skill_info(screen, mouse_pos)
+                for it in hero1.items:
+                    if getattr(it, 'ingame_rect', None) and it.ingame_rect.collidepoint(mouse_pos):
+                        it.update(mouse_pos, anchor='topleft', include_live_cd=True)
 
                 # 7. Pause button, Timer, Level Banner, and Wave HUD
                 campaign_ingame_button.draw(screen, mouse_pos)

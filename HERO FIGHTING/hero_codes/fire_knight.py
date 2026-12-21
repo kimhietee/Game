@@ -86,6 +86,7 @@ class Fire_Knight(Player):
         "str": 42,
         "int": 36,
         "agi": 33,
+        "bonus_hp": 20,
         "base_atk": 3.4,
         "atk_time": 1800,
         "atk_spd_mod": 0.5,

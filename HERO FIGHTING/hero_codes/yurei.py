@@ -439,10 +439,13 @@ class Yurei(Player):
         self.last_atk_time -= animation_speed
 
         if not anim_active:
-            self.attacking1 = False
-            self.basic_attacking = False  # Only matters if this was a basic attack
-            self.player_atk1_index = 0
-            self.player_atk1_index_flipped = 0
+            keep_atk1 = self._reconcile_p2_attack_flag(False, '_host_attacking1')
+            keep_basic = self._reconcile_p2_attack_flag(False, '_host_basic_attacking')
+            self.attacking1 = keep_atk1
+            self.basic_attacking = keep_basic  # Only matters if this was a basic attack
+            if not (keep_atk1 or keep_basic):
+                self.player_atk1_index = 0
+                self.player_atk1_index_flipped = 0
 
     def animate_invi(self, frames, index, loop=True, invisible=False):
         current_time = pygame.time.get_ticks()

@@ -1211,6 +1211,7 @@ class Water_Princess(Player):
             else:
                 self.player_atk1_2nd_index_flipped, self.attacking1 = self.animate(self.player_atk1_2nd_flipped, self.player_atk1_2nd_index_flipped, loop=False)
 
+        self.attacking1 = self._reconcile_p2_attack_flag(self.attacking1, '_host_attacking1')
         self.last_atk_time -= animation_speed
 
     def update(self):

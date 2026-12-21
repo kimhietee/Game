@@ -1341,6 +1341,10 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
 
                 # heal logic
                 else:
+                    _is_lan_p2 = (
+                        global_vars.active_net_client is not None
+                        and global_vars.active_net_client.my_player_type == 2
+                    )
                     if self.self_moving:
                         if self.hitbox_rect.colliderect(self.who_attacks.hitbox_rect):
                             if self.heal_enemy:
@@ -1350,8 +1354,9 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                         if enemy is None or enemy not in self.enemy_states:
                                             continue
                                         self._check_and_set_follow(enemy)
-                                        enemy.take_heal(self.dmg)
-                                        self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
+                                        if not _is_lan_p2:
+                                            enemy.take_heal(self.dmg)
+                                            self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
                                 else:
                                     for enemy in colliding_enemies:
                                         if enemy is None or enemy not in self.enemy_states:
@@ -1359,8 +1364,9 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                         enemy_state = self.enemy_states[enemy]
                                         if not enemy_state['damaged']:
                                             self._check_and_set_follow(enemy)
-                                            enemy.take_heal(self.dmg)
-                                            self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
+                                            if not _is_lan_p2:
+                                                enemy.take_heal(self.dmg)
+                                                self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
                                             enemy_state['damaged'] = True
                             else:
                                 if not self.damaged:
@@ -1376,8 +1382,9 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                     if enemy is None or enemy not in self.enemy_states:
                                         continue
                                     self._check_and_set_follow(enemy)
-                                    enemy.take_heal(self.dmg)
-                                    self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
+                                    if not _is_lan_p2:
+                                        enemy.take_heal(self.dmg)
+                                        self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
                             else:
                                 for enemy in colliding_enemies:
                                     if enemy is None or enemy not in self.enemy_states:
@@ -1385,8 +1392,9 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                     enemy_state = self.enemy_states[enemy]
                                     if not enemy_state['damaged']:
                                         self._check_and_set_follow(enemy)
-                                        enemy.take_heal(self.dmg)
-                                        self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
+                                        if not _is_lan_p2:
+                                            enemy.take_heal(self.dmg)
+                                            self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
                                         enemy_state['damaged'] = True
                         else:
                             if not self.damaged and self.hitbox_rect.colliderect(self.who_attacks.hitbox_rect):
@@ -1394,10 +1402,17 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                 self._apply_heal(self.dmg)
 
 
-                if self.consume_mana[0]:
+                if self.consume_mana[0] and not (
+                    global_vars.active_net_client is not None
+                    and global_vars.active_net_client.my_player_type == 2
+                ):
                     self.who_attacks.take_mana(self.consume_mana[1])
 
             # ALWAYS AFFECTED
+            _is_lan_p2 = (
+                global_vars.active_net_client is not None
+                and global_vars.active_net_client.my_player_type == 2
+            )
             
             if self.moving: # moving logic
                 # Move the attack
@@ -1411,7 +1426,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 if enemy is None or enemy not in self.enemy_states:
                     continue
                 self._check_and_set_follow(enemy)
-                if self.stun[0]:
+                if self.stun[0] and not _is_lan_p2:
                     try:
                         enemy.stun(self.stun, self.rect.centerx, self.rect.centery, self.stun[1])
                     except:
@@ -1461,7 +1476,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
             # [0] = enable
             # [1] = status type (freeze/root)
             # [2] = type
-            if self.stop_movement[0]: # enable status
+            if self.stop_movement[0] and not _is_lan_p2: # enable status
                 if self.stop_movement[2] in (1,2): # if either type == 1 or 2
                     # type 2 - apply when colliding
                     # always run code below if type == 2
@@ -1498,7 +1513,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                     pass
 
             if self.current_repeat >= self.repeat_animation:
-                if self.stop_movement[0]:
+                if self.stop_movement[0] and not _is_lan_p2:
                     status_type = self.stop_movement[1]
                     mode = self.stop_movement[2]
                     if mode in (1, 2, 3):  # remove for modes that persist until attack end
@@ -4029,15 +4044,17 @@ def player_selection(net_client=None):
                             _map_name = _bg_to_map_name.get(map_selected, 'dark_forest')
                             global_vars.active_net_client.send_map(_map_name)
 
-                        # load my hero
+                        # load my hero (persist rolled class when random pick is enabled so both peers load identical class)
                         if global_vars.active_net_client.my_player_type == 1:
-                            hero1 = PLAYER_1_SELECTED_HERO(PLAYER_1, hero2) if not global_vars.random_pick_p1 else random.choice(heroes)(PLAYER_1, hero2)
+                            chosen_cls = random.choice(heroes) if global_vars.random_pick_p1 else PLAYER_1_SELECTED_HERO
+                            PLAYER_1_SELECTED_HERO = chosen_cls
+                            hero1 = chosen_cls(PLAYER_1, hero2)
+                            my_hero_name = chosen_cls.__name__
                         else:
-                            hero2 = PLAYER_2_SELECTED_HERO(PLAYER_2, hero1) if not global_vars.random_pick_p2 else random.choice(heroes)(PLAYER_2, hero1)
-
-                        my_hero_name = (PLAYER_1_SELECTED_HERO.__name__ 
-                                        if global_vars.active_net_client.my_player_type == 1 
-                                        else PLAYER_2_SELECTED_HERO.__name__)
+                            chosen_cls = random.choice(heroes) if global_vars.random_pick_p2 else PLAYER_2_SELECTED_HERO
+                            PLAYER_2_SELECTED_HERO = chosen_cls
+                            hero2 = chosen_cls(PLAYER_2, hero1)
+                            my_hero_name = chosen_cls.__name__
 
                         # Handle random item selection BEFORE collecting names, then send
                         if global_vars.active_net_client.my_player_type == 1:
@@ -4058,18 +4075,18 @@ def player_selection(net_client=None):
                         # identify opponent hero
                         PLAYER_1_SELECTED_HERO = _hero_map.get(global_vars.active_net_client.p1_hero, PLAYER_1_SELECTED_HERO)
                         PLAYER_2_SELECTED_HERO = _hero_map.get(global_vars.active_net_client.p2_hero, PLAYER_2_SELECTED_HERO)
+
+                        # Sync top-corner HUD selector state for both P1 and P2 in LAN
+                        for _sel in p1_select:
+                            _sel.selected = (_sel.class_item == PLAYER_1_SELECTED_HERO)
+                        for _sel in p2_select:
+                            _sel.selected = (_sel.class_item == PLAYER_2_SELECTED_HERO)
                         
-                        # both heroes are not ready again since will load the opponent hero
-                        # global_vars.active_net_client.send_hero_not_ready()
-                        # result = wait_screen(lambda: global_vars.active_net_client.opponent_ready, text="Loading opponent hero...")
-                        # if result == 'opponent_left':
-                        #     return 'opponent_left'
-                        
-                        # load opponent hero
+                        # load opponent hero using server-confirmed class only (never re-roll random_pick)
                         if global_vars.active_net_client.my_player_type == 1:
-                            hero2 = PLAYER_2_SELECTED_HERO(PLAYER_2, hero1) if not global_vars.random_pick_p2 else random.choice(heroes)(PLAYER_2, hero1)
+                            hero2 = PLAYER_2_SELECTED_HERO(PLAYER_2, hero1)
                         elif global_vars.active_net_client.my_player_type == 2:
-                            hero1 = PLAYER_1_SELECTED_HERO(PLAYER_1, hero2) if not global_vars.random_pick_p1 else random.choice(heroes)(PLAYER_1, hero2)
+                            hero1 = PLAYER_1_SELECTED_HERO(PLAYER_1, hero2)
                             
                         # global_vars.active_net_client.send_hero_ready(my_hero_name) # opponent hero done loading
                         global_vars.active_net_client.send_load_opponent_hero_ready(my_hero_name)

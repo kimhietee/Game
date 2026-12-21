@@ -38,6 +38,7 @@ gold = 'Gold' #special
 
 IMMEDIATE_RUN = False
 active_net_client = None
+LAN_PAUSE_OPEN = False
 DEV_MODE = False  # Master switch for developer mode (debug hotkeys 1-6, dev options, etc.)
 FRAME_COUNTER = 0
 

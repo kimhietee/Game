@@ -505,10 +505,13 @@ class Forest_Ranger(Player):
         self.last_atk_time -= animation_speed
 
         if not anim_active:
-            self.attacking2 = False
-            self.basic_attacking = False  # Only matters if this was a basic attack
-            self.player_atk2_index = 0
-            self.player_atk2_index_flipped = 0
+            keep_atk2 = self._reconcile_p2_attack_flag(False, '_host_attacking2')
+            keep_basic = self._reconcile_p2_attack_flag(False, '_host_basic_attacking')
+            self.attacking2 = keep_atk2
+            self.basic_attacking = keep_basic  # Only matters if this was a basic attack
+            if not (keep_atk2 or keep_basic):
+                self.player_atk2_index = 0
+                self.player_atk2_index_flipped = 0
 
     def atk3_animation(self, animation_speed=0):
         if not self.special_active:
@@ -522,14 +525,16 @@ class Forest_Ranger(Player):
             else:
                 self.player_atk3_index_flipped, self.attacking3 = self.animate(self.player_atk3_sp_flipped, self.player_atk3_index_flipped, loop=False)
 
+        self.attacking3 = self._reconcile_p2_attack_flag(self.attacking3, '_host_attacking3')
         self.last_atk_time -= animation_speed
 
     def basic_animation(self, animation_speed=0):
         if self.facing_right:
-            self.player_basic_index, self.basic_attacking, _ = self.animate(self.player_basic, self.player_basic_index, loop=False, basic_atk=True)
+            self.player_basic_index, self.basic_attacking = self.animate(self.player_basic, self.player_basic_index, loop=False, basic_atk=True)
         else:
-            self.player_basic_index_flipped, self.basic_attacking, _ = self.animate(self.player_basic_flipped, self.player_basic_index_flipped, loop=False, basic_atk=True)
+            self.player_basic_index_flipped, self.basic_attacking = self.animate(self.player_basic_flipped, self.player_basic_index_flipped, loop=False, basic_atk=True)
 
+        self.basic_attacking = self._reconcile_p2_attack_flag(self.basic_attacking, '_host_basic_attacking')
         self.last_atk_time -= animation_speed
 
     def haste_atk(self, current_atk_speed, bonus_value=500):

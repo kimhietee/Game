@@ -575,36 +575,36 @@ class Player(pygame.sprite.Sprite):
         current_time = pygame.time.get_ticks()
         self.running = False
 
+        nc = global_vars.active_net_client
+        is_lan_p2_opponent = (
+            nc is not None and nc.phase == 'playing'
+            and nc.my_player_type == 2 and getattr(self, 'player_type', None) == 1
+        )
+
         if self.get_last_position == 0 and not self.dash_delay_triggered:
             self.get_last_position = self.x_pos
             self.dash_start_time = pygame.time.get_ticks()
-        
-        # print('asd', self.dash_start_time, current_time, self.dash_delay_triggered)
 
         if not self.dash_delay_triggered:
             if current_time - self.dash_start_time < delay:
-                # print('nope')
                 return
             else:
-                # print('SET TO TRUE')
                 self.dash_delay_triggered = True
         else:
-            # print(self.dash_distance_covered,self.attacking1, self.dashing)
-            
+            if is_lan_p2_opponent:
+                # Host owns P1's dash position and attacking termination flag.
+                self.dashing = True
+                return
             get_current_position = self.x_pos
             self.dash_distance_covered = abs(get_current_position - self.get_last_position)
             if self.dash_distance_covered >= max_distance:
-                # print('stoppp', self.dashing)
                 self.get_last_position = 0
                 self.dash_start_time = 0
                 self.dash_delay_triggered = False
                 self.dash_distance_covered = 0
                 self.dashing = False
                 self.reset_dash()
-                # print('end')
                 setattr(self, attacking, False)
-                # print('end', self.attacking1, self.dashing)
-                # print(self.dash_distance_covered >= max_distance)
                 return
             else:
                 self.dashing = True
@@ -813,8 +813,14 @@ class Player(pygame.sprite.Sprite):
             self.display_damage(-delta, interval=interval, health_modify=True)  # Normal damage (red)
         elif delta > self.health_regen*10:  # Only show healing if it's significant (not just natural regen)
             self.display_damage(delta, interval=interval, color=(0, 255, 0), health_modify=True)  # Green heal
-        # self.last_health = self.temp_hp if self.temp_hp > 0 else self.health
+        # On P2 in LAN, take_damage() is skipped so temp_hp absorb popups are rendered via snapshot delta.
+        nc = global_vars.active_net_client
+        if nc is not None and nc.my_player_type == 2 and not self.is_dead():
+            prev_temp = getattr(self, 'last_temp_hp', self.temp_hp)
+            if self.temp_hp < prev_temp:
+                self.display_damage(prev_temp - self.temp_hp, interval=interval, health_modify=True)
         self.last_health = self.health
+        self.last_temp_hp = self.temp_hp
 
     def detect_and_display_mana(self, interval=30):
         # This function only for health, check other call for display_damage()
@@ -2466,6 +2472,8 @@ class Player(pygame.sprite.Sprite):
             self._silence_sources = []
         if not hasattr(self, "_silence_sources"):
             self._silence_sources = []
+        if not hasattr(self, "_silence_sources"):
+            self._silence_sources = []
 
         if type == 1:  # Freeze
             # add source if not already present
@@ -2527,6 +2535,8 @@ class Player(pygame.sprite.Sprite):
             self._root_sources = []
         if not hasattr(self, "_slow_sources"):
             self._slow_sources = []
+        if not hasattr(self, "_silence_sources"):
+            self._silence_sources = []
 
         if type == 1:  # Freeze
             if source is None:
@@ -2906,6 +2916,26 @@ class Player(pygame.sprite.Sprite):
             4 - basic attack
             5 - activate special (basic mode only)'''
         attack_mode[skill].last_used_time = current_time
+        nc = global_vars.active_net_client
+        if (
+            nc is not None
+            and nc.phase == 'playing'
+            and nc.my_player_type == 1
+            and getattr(self, 'player_type', None) == 1
+            and not getattr(self, 'is_summon', False)
+            and not getattr(self, '_replaying_skill_event', False)
+        ):
+            nc.send_skill_event(
+                hero=1,
+                skill=skill + 1,
+                special_active=(attack_mode is self.attacks_special),
+                x=getattr(self, 'x_pos', None),
+                y=getattr(self, 'y_pos', None),
+                facing_right=getattr(self, 'facing_right', True),
+                jumping=getattr(self, 'jumping', False),
+                flying=getattr(self, 'flying', False),
+                invisible=getattr(self, 'invisible', False),
+            )
 
     def modify_current_state(self, running:bool, animation:str, ani_index:str, ani_index_flipped:str=None):
         '''Sets current state to whats provided.
@@ -3090,7 +3120,12 @@ class Player(pygame.sprite.Sprite):
     
     def can_accept_mouse_skills(self) -> bool:
         """Return True when this entity may be controlled by clicking its HUD skill icons."""
-        if global_vars.PAUSED or self.is_dead() or getattr(self, 'is_summon', False):
+        if (
+            global_vars.PAUSED
+            or getattr(global_vars, 'LAN_PAUSE_OPEN', False)
+            or self.is_dead()
+            or getattr(self, 'is_summon', False)
+        ):
             return False
         nc = global_vars.active_net_client
         if nc is not None:
@@ -3152,9 +3187,14 @@ class Player(pygame.sprite.Sprite):
         nc = global_vars.active_net_client
         if nc is not None and nc.phase == 'playing':
             if self.player_type == nc.my_player_type:
+                if getattr(global_vars, 'LAN_PAUSE_OPEN', False):
+                    return
                 keybinds = key.read_settings()
                 raw_keys = pygame.key.get_pressed()
                 mouse_in = self.get_mouse_skill_inputs(frame_id=fid)
+                sp_pressed = bool(raw_keys[keybinds['sp_skill_p1'][0]] or mouse_in['special'])
+                if sp_pressed and not self.special_active and self.special >= getattr(self, 'max_special', MAX_SPECIAL):
+                    self._local_special_activate_time = pygame.time.get_ticks()
                 self.input(
                     raw_keys[keybinds['skill_1_p1'][0]] or mouse_in['skill1'],
                     raw_keys[keybinds['skill_2_p1'][0]] or mouse_in['skill2'],
@@ -3164,18 +3204,25 @@ class Player(pygame.sprite.Sprite):
                     raw_keys[keybinds['left_move_p1'][0]],
                     raw_keys[keybinds['jump_p1'][0]],
                     raw_keys[keybinds['basic_atk_p1'][0]] or mouse_in['basic'],   # level-triggered: hold to spam
-                    raw_keys[keybinds['sp_skill_p1'][0]] or mouse_in['special'],
+                    sp_pressed,
                 )
                 return
+            if nc.my_player_type == 2:
+                # P2 renders opponent hero1 solely via apply_hero_state() + lossless skill_event replay.
+                return
             k = self._net_keys if (hasattr(self, '_net_keys') and self._net_keys) else {}
-            prev_k = getattr(self, '_prev_net_keys', {})
-            def _re(key):
-                return bool(k.get(key, False)) and not bool(prev_k.get(key, False))
             if k:
+                # P1 host processes remote keys level-triggered (matching local hero keyboard behavior).
                 self.input(
-                    _re('skill1'), _re('skill2'), _re('skill3'), _re('skill4'),
-                    k.get('right', False), k.get('left', False), k.get('up', False),
-                    k.get('basic', False), _re('special'),  # basic attack: level-triggered (hold to spam); skills stay rising-edge
+                    bool(k.get('skill1', False)),
+                    bool(k.get('skill2', False)),
+                    bool(k.get('skill3', False)),
+                    bool(k.get('skill4', False)),
+                    bool(k.get('right', False)),
+                    bool(k.get('left', False)),
+                    bool(k.get('up', False)),
+                    bool(k.get('basic', False)),
+                    bool(k.get('special', False)),
                 )
             self._prev_net_keys = dict(k)
             return
@@ -3252,13 +3299,18 @@ class Player(pygame.sprite.Sprite):
         current_time_ticks = pygame.time.get_ticks() - global_vars.PAUSED_TOTAL_DURATION
         # Check for heal_when_low items
         current_time = pygame.time.get_ticks() / 1000 - global_vars.PAUSED_TOTAL_DURATION / 1000 # CHECKS SECONDS (NOT GAME TICKS)
+        _is_lan_p2 = (
+            global_vars.active_net_client is not None
+            and global_vars.active_net_client.my_player_type == 2
+        )
         for item in self.items:
             
             if 'heal_when_low' in item.bonus_type:
                 heal_mult = item.info['heal_when_low']
                 if self.health <= self.max_health * 0.1 and current_time - item.last_used >= item.cooldown:
                     heal_amount = self.strength * heal_mult
-                    self.take_heal(heal_amount)
+                    if not _is_lan_p2:
+                        self.take_heal(heal_amount)
                     item.last_used = current_time
 
                     if item.attack_frames:
@@ -3280,29 +3332,8 @@ class Player(pygame.sprite.Sprite):
             if 'temp_hp_increase' in item.bonus_type:
                 if current_time - item.last_used >= item.cooldown:
                     temp_hp_amount = item.info['temp_hp_increase']
-                    self.take_temp_hp(temp_hp_amount)
-                    item.last_used = current_time
-                    
-                    if item.attack_frames:
-                        from heroes import Attack_Display
-                        attack_display.add(Attack_Display(
-                            x=self.rect.centerx, y=self.rect.centery,
-                            frames=item.attack_frames,
-                            frame_duration=item.attack_frame_duration,
-                            repeat_animation=item.attack_repeat,
-                            dmg=0, final_dmg=0,
-                            who_attacks=self, who_attacked=self.enemy,
-                            speed=0, moving=False, heal=False,
-                            continuous_dmg=False, per_end_dmg=(False, False),
-                            disable_collide=True, stun=(False, 0),
-                            sound=(False, None, None, None), kill_collide=False,
-                            follow=(False, True), follow_self=True, follow_offset=(0,30)
-                        ))
-
-            if 'temp_hp_increase' in item.bonus_type:
-                if current_time - item.last_used >= item.cooldown:
-                    temp_hp_amount = item.info['temp_hp_increase']
-                    self.take_temp_hp(temp_hp_amount)
+                    if not _is_lan_p2:
+                        self.take_temp_hp(temp_hp_amount)
                     item.last_used = current_time
                     
                     if item.attack_frames:
@@ -3343,7 +3374,7 @@ class Player(pygame.sprite.Sprite):
                                 hitbox_scale_x=0.3, hitbox_scale_y=0.6
                             ))
 
-        if self.immortality_activated and current_time_ticks >= self.immortality_duration:
+        if not _is_lan_p2 and self.immortality_activated and current_time_ticks >= self.immortality_duration:
             self.immortality_activated = False
             self.health_regen = self.last_health_regen
         

@@ -349,6 +349,7 @@ class Attacks:
         self.remaining_ms = 0 # used to check the current cooldown (LAN)
         self.info_bubble = None
         self._tooltip_cache_key = None
+        self._press_flash_surf = None
 
 
     def reduce_cd(self, val=False):
@@ -541,6 +542,25 @@ class Attacks:
                     self.skill_rect.top - self.special_y_offset
                 ))
                 screen.blit(self.skill_img, self.skill_rect)
+
+        # Subtle mouse hover / press visual feedback for controllable HUD icons
+        if owner is not None and hasattr(owner, 'can_accept_mouse_skills') and owner.can_accept_mouse_skills():
+            mouse_pos = pygame.mouse.get_pos()
+            if self.skill_rect.collidepoint(mouse_pos) and not current_is_disabled:
+                is_pressed = bool(pygame.mouse.get_pressed()[0])
+                if is_pressed:
+                    if self._press_flash_surf is None or self._press_flash_surf.get_size() != self.skill_rect.size:
+                        self._press_flash_surf = pygame.Surface(self.skill_rect.size, pygame.SRCALPHA)
+                        self._press_flash_surf.fill((255, 255, 255, 45))
+                    screen.blit(self._press_flash_surf, self.skill_rect)
+                    pygame.draw.rect(screen, (255, 225, 90), self.skill_rect, 3)
+                else:
+                    if self.special_skill:
+                        border_col = (255, 215, 0) if special >= max_special else (140, 140, 150)
+                    else:
+                        can_use = self.is_ready() and (self.is_basic_attack or mana >= self.mana_cost)
+                        border_col = (235, 240, 255) if can_use else (140, 140, 150)
+                    pygame.draw.rect(screen, border_col, self.skill_rect, 2)
 
         # Draw the key text below the skill icon
         if key_text:

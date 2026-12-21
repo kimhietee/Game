@@ -521,6 +521,14 @@ class Player(pygame.sprite.Sprite):
         # show logs
         self.DEBUG_IFRAMES = False
 
+        # Mouse skill casting state (rising-edge for skills 1-4/special, hold for basic)
+        self._prev_mouse_left = False
+        self._mouse_input_frame = -1
+        self._cached_mouse_inputs = {
+            'skill1': False, 'skill2': False, 'skill3': False,
+            'skill4': False, 'basic': False, 'special': False,
+        }
+
     
     
 
@@ -3077,42 +3085,85 @@ class Player(pygame.sprite.Sprite):
     
     # ------------------------ Core Player Input Methods ------------------------
     
+    def can_accept_mouse_skills(self) -> bool:
+        """Return True when this entity may be controlled by clicking its HUD skill icons."""
+        if global_vars.PAUSED or self.is_dead() or getattr(self, 'is_summon', False):
+            return False
+        nc = global_vars.active_net_client
+        if nc is not None:
+            return nc.phase == 'playing' and self.player_type == nc.my_player_type
+        if global_vars.SINGLE_MODE_ACTIVE:
+            if self.player_type == 2:
+                return False
+            if self.player_type == 1 and global_vars.HERO1_BOT:
+                return False
+        return True
+
+    def get_mouse_skill_inputs(self, mouse_pos=None, mouse_pressed=None, frame_id=None) -> dict:
+        """Poll HUD skill icon clicks/holds.
+
+        Skills 1-4 and Special fire on left-button rising edge; Basic Attack can be held.
+        Passing frame_id caches once per rendered frame so LAN send_input() and
+        Player.inputs() never consume the same rising edge twice.
+        """
+        empty = {
+            'skill1': False, 'skill2': False, 'skill3': False,
+            'skill4': False, 'basic': False, 'special': False,
+        }
+        if frame_id is not None and frame_id == self._mouse_input_frame and mouse_pos is None and mouse_pressed is None:
+            return self._cached_mouse_inputs
+
+        if not self.can_accept_mouse_skills() or not hasattr(self, 'attacks'):
+            self._prev_mouse_left = False
+            if frame_id is not None:
+                self._mouse_input_frame = frame_id
+                self._cached_mouse_inputs = empty
+            return empty
+
+        pos = pygame.mouse.get_pos() if mouse_pos is None else mouse_pos
+        left_down = bool(pygame.mouse.get_pressed()[0]) if mouse_pressed is None else bool(mouse_pressed[0])
+        just_clicked = left_down and not self._prev_mouse_left
+        self._prev_mouse_left = left_down
+
+        active_list = self.attacks_special if getattr(self, 'special_active', False) else self.attacks
+        res = dict(empty)
+        for i in range(4):
+            if i < len(active_list) and active_list[i].skill_rect.collidepoint(pos):
+                res[f'skill{i + 1}'] = just_clicked
+        if len(active_list) > 4 and active_list[4].skill_rect.collidepoint(pos):
+            res['basic'] = left_down
+        if not getattr(self, 'special_active', False) and len(self.attacks) > 5:
+            if self.attacks[5].skill_rect.collidepoint(pos):
+                res['special'] = just_clicked
+
+        if frame_id is not None:
+            self._mouse_input_frame = frame_id
+            self._cached_mouse_inputs = res
+        return res
+
     def inputs(self,):
         """Base user input collection from saved hotkeys on controls.
         \nHandles input for all heroes"""
+        fid = global_vars.FRAME_COUNTER if getattr(global_vars, 'FRAME_COUNTER', 0) > 0 else None
         # ── NETWORK MULTIPLAYER OVERRIDE ──────────────────────────
         nc = global_vars.active_net_client
         if nc is not None and nc.phase == 'playing':
-            # ── Own hero: local keyboard with P1 keybinds ─────────────────────
-            # We bypass the server-echo round-trip entirely.  This gives instant
-            # response and — critically — means we NEVER pass the server's
-            # attacking-flag snapshot back through is_not_attacking(), which was
-            # blocking player_movement() on P2 every frame a skill was active
-            # on P1's simulation of hero2.
-            #
-            # P1 keybinds are used regardless of player_type: when P2 connects
-            # from their own machine they use their locally configured P1 controls
-            # (P2 keybinds are only for local split-screen PvP on one machine).
             if self.player_type == nc.my_player_type:
                 keybinds = key.read_settings()
                 raw_keys = pygame.key.get_pressed()
+                mouse_in = self.get_mouse_skill_inputs(frame_id=fid)
                 self.input(
-                    raw_keys[keybinds['skill_1_p1'][0]],
-                    raw_keys[keybinds['skill_2_p1'][0]],
-                    raw_keys[keybinds['skill_3_p1'][0]],
-                    raw_keys[keybinds['skill_4_p1'][0]],
+                    raw_keys[keybinds['skill_1_p1'][0]] or mouse_in['skill1'],
+                    raw_keys[keybinds['skill_2_p1'][0]] or mouse_in['skill2'],
+                    raw_keys[keybinds['skill_3_p1'][0]] or mouse_in['skill3'],
+                    raw_keys[keybinds['skill_4_p1'][0]] or mouse_in['skill4'],
                     raw_keys[keybinds['right_move_p1'][0]],
                     raw_keys[keybinds['left_move_p1'][0]],
                     raw_keys[keybinds['jump_p1'][0]],
-                    raw_keys[keybinds['basic_atk_p1'][0]],   # level-triggered: hold to spam
-                    raw_keys[keybinds['sp_skill_p1'][0]],
+                    raw_keys[keybinds['basic_atk_p1'][0]] or mouse_in['basic'],   # level-triggered: hold to spam
+                    raw_keys[keybinds['sp_skill_p1'][0]] or mouse_in['special'],
                 )
                 return
-            # ── Opponent hero: server-broadcast keys + rising-edge ─────────────
-            # Rising-edge prevents duplicate Attack_Display spawns caused by
-            # apply_hero_state() resetting attacking flags before the authoritative
-            # snapshot arrives (1–3 frames of latency).
-            # _apply_damage() / _apply_heal() are guarded → cosmetic only.
             k = self._net_keys if (hasattr(self, '_net_keys') and self._net_keys) else {}
             prev_k = getattr(self, '_prev_net_keys', {})
             def _re(key):
@@ -3142,23 +3193,21 @@ class Player(pygame.sprite.Sprite):
             return
         # ── END NON-MULTIPLAYER _net_keys ──────────────────────────
 
-        # print("Entered Player.py")
-        keybinds=key.read_settings()
+        keybinds = key.read_settings()
         self.keys = pygame.key.get_pressed()
+        mouse_in = self.get_mouse_skill_inputs(frame_id=fid)
+        p = 'p1' if self.player_type == 1 else 'p2'
         self.input(
-            (self.keys[keybinds['skill_1_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['skill_1_p2'][0]]), 
-            (self.keys[keybinds['skill_2_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['skill_2_p2'][0]]), 
-            (self.keys[keybinds['skill_3_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['skill_3_p2'][0]]), 
-            (self.keys[keybinds['skill_4_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['skill_4_p2'][0]]),
-
-            (self.keys[keybinds['right_move_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['right_move_p2'][0]]),
-            (self.keys[keybinds['left_move_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['left_move_p2'][0]]),
-            (self.keys[keybinds['jump_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['jump_p2'][0]]),
-
-            (self.keys[keybinds['basic_atk_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['basic_atk_p2'][0]]),
-
-            (self.keys[keybinds['sp_skill_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['sp_skill_p2'][0]])
-            )
+            bool(self.keys[keybinds[f'skill_1_{p}'][0]]) or mouse_in['skill1'],
+            bool(self.keys[keybinds[f'skill_2_{p}'][0]]) or mouse_in['skill2'],
+            bool(self.keys[keybinds[f'skill_3_{p}'][0]]) or mouse_in['skill3'],
+            bool(self.keys[keybinds[f'skill_4_{p}'][0]]) or mouse_in['skill4'],
+            bool(self.keys[keybinds[f'right_move_{p}'][0]]),
+            bool(self.keys[keybinds[f'left_move_{p}'][0]]),
+            bool(self.keys[keybinds[f'jump_{p}'][0]]),
+            bool(self.keys[keybinds[f'basic_atk_{p}'][0]]) or mouse_in['basic'],
+            bool(self.keys[keybinds[f'sp_skill_{p}'][0]]) or mouse_in['special'],
+        )
 #sp=-0.1, default=-0.2 jump=-0.05
     def is_grounded(self):
         """Return True when standing on the ground or an active platform."""

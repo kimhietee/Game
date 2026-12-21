@@ -1228,10 +1228,7 @@ def game(bg=None, net_client=None):
 
     disable_debug = not getattr(global_vars, 'DEV_MODE', False)
     while True:
-        # print(main.hero1.mana)
-        
-            
-        
+        global_vars.FRAME_COUNTER += 1
         keys = pygame.key.get_pressed()
         mouse_pos = pygame.mouse.get_pos()
         mouse_press = pygame.mouse.get_pressed()
@@ -1496,44 +1493,26 @@ def game(bg=None, net_client=None):
                     main.hero2._net_keys = p2_keys
                 global_vars.active_net_client.consume_opponent_presses()
 
-                # Send MY keys to server this frame
+                # Send MY keys (plus mouse skill bar clicks) to server this frame
                 keybinds = key.read_settings()
                 raw_keys = pygame.key.get_pressed()
-                if my_type == 1:
-                    my_keys = {
-                        'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
-                        'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
-                        'up':      bool(raw_keys[keybinds['jump_p1'][0]]),
-                        'basic':   bool(raw_keys[keybinds['basic_atk_p1'][0]]),
-                        'skill1':  bool(raw_keys[keybinds['skill_1_p1'][0]]),
-                        'skill2':  bool(raw_keys[keybinds['skill_2_p1'][0]]),
-                        'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]),
-                        'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]),
-                        'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]),
-                    }
-                else:
-                    my_keys = {
-                        'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
-                        'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
-                        'up':      bool(raw_keys[keybinds['jump_p1'][0]]),
-                        'basic':   bool(raw_keys[keybinds['basic_atk_p1'][0]]),
-                        'skill1':  bool(raw_keys[keybinds['skill_1_p1'][0]]),
-                        'skill2':  bool(raw_keys[keybinds['skill_2_p1'][0]]),
-                        'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]),
-                        'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]),
-                        'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]),
-                    }
-                    # my_keys = {
-                    #     'left':    bool(raw_keys[keybinds['left_move_p2'][0]]),
-                    #     'right':   bool(raw_keys[keybinds['right_move_p2'][0]]),
-                    #     'up':      bool(raw_keys[keybinds['jump_p2'][0]]),
-                    #     'basic':   bool(raw_keys[keybinds['basic_atk_p2'][0]]),
-                    #     'skill1':  bool(raw_keys[keybinds['skill_1_p2'][0]]),
-                    #     'skill2':  bool(raw_keys[keybinds['skill_2_p2'][0]]),
-                    #     'skill3':  bool(raw_keys[keybinds['skill_3_p2'][0]]),
-                    #     'skill4':  bool(raw_keys[keybinds['skill_4_p2'][0]]),
-                    #     'special': bool(raw_keys[keybinds['sp_skill_p2'][0]]),
-                    # }
+                local_hero = main.hero1 if my_type == 1 else main.hero2
+                m_keys = (
+                    local_hero.get_mouse_skill_inputs(frame_id=global_vars.FRAME_COUNTER)
+                    if local_hero is not None and hasattr(local_hero, 'get_mouse_skill_inputs')
+                    else {}
+                )
+                my_keys = {
+                    'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
+                    'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
+                    'up':      bool(raw_keys[keybinds['jump_p1'][0]]),
+                    'basic':   bool(raw_keys[keybinds['basic_atk_p1'][0]]) or bool(m_keys.get('basic', False)),
+                    'skill1':  bool(raw_keys[keybinds['skill_1_p1'][0]]) or bool(m_keys.get('skill1', False)),
+                    'skill2':  bool(raw_keys[keybinds['skill_2_p1'][0]]) or bool(m_keys.get('skill2', False)),
+                    'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]) or bool(m_keys.get('skill3', False)),
+                    'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]) or bool(m_keys.get('skill4', False)),
+                    'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]) or bool(m_keys.get('special', False)),
+                }
                 global_vars.active_net_client.send_input(my_keys)
                 # P1 is the HP authority — report hero HPs to server every frame
                 if global_vars.active_net_client.my_player_type == 1: # must use the hero_group, not individual (will work for now)

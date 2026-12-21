@@ -493,6 +493,7 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
 
     try:
         while True:
+            global_vars.FRAME_COUNTER += 1
             now = pygame.time.get_ticks()
             mouse_pos = pygame.mouse.get_pos()
 

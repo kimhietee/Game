@@ -39,6 +39,7 @@ gold = 'Gold' #special
 IMMEDIATE_RUN = False
 active_net_client = None
 DEV_MODE = False  # Master switch for developer mode (debug hotkeys 1-6, dev options, etc.)
+FRAME_COUNTER = 0
 
 HERO1_BOT = False
 all_items = False #equip bot with all items

@@ -2,6 +2,27 @@
 
 All notable changes in **HERO FIGHTING** since `v0.9-pre-baseline`.
 
+## [prototype/v1.1-all-in-one] — LAN Sync, P2 Hero Visuals & Stability
+
+### Transport & Server Stability
+- Bounded frame size (`MAX_MSG_BYTES`) and defensive UTF-8/JSON decoding in `network.py`.
+- Added per-socket send locks (`client_send_locks`, `_safe_send_sock`, `_relay_to_others`), server-side `TCP_NODELAY`, locked `lobby`/`cube_states` access, opponent-only input relays, one-time `winner_declared` broadcast per match, dynamic UDP room names, and full disconnect cleanup in `net_server.py`.
+- Added `_send_lock` + `_safe_send` across all `NetClient` send methods, 5s connect timeout, 6-slot snapshot history deque (`_state_history`), context-carrying `send_skill_event`, and `reset_match_state()` in `net_client.py`.
+
+### Authoritative Input, Lossless Skill Replay & P2 Visuals (All 9 Heroes)
+- Wired `Player.reset_skill_cooldown()` and `emit_skill_events_for_host()` to emit lossless `skill_event` packets (`1..5` + `6` special activation), replayed via `consume_skill_events_for_p2()` across all 9 heroes (`Fire_Wizard`, `Wanderer_Magician`, `Fire_Knight`, `Wind_Hashashin`, `Water_Princess`, `Forest_Ranger`, `Yurei`, `Chthulu`, `Phantom_Assassin`).
+- Switched P1 host remote `hero2` input to level-triggered (matching own hero controls) and bypassed P2 `hero1.inputs()` so state/skill events never fight local input.
+- Replaced raw host clock deadlines with relative countdown serialization (`immortality_remaining_ms`, `invisible_remaining_ms`, `casting_invisible`, `flying_remaining_ms`, `atk_hasted`/`atk_haste_remaining_ms`, `basic_cd_remaining_ms`, `items_cd`) in `gameloop.py` and `serialize_hero_guide.md`.
+- Updated `apply_hero_game_state()` to sync `special_active` (with 300ms local guard), keep sustained airborne stuns pinned, and reset `Water_Princess` `player_atk1_2nd_index` + reconcile `_reconcile_p2_attack_flag` across 6 hero animation overrides.
+- Guarded `trigger_dash()`, `Attack_Display.update()` (`heal_enemy`, `consume_mana`, `stun`, `stop_movement`), and `Player.item_activation()` against P2 authority drift, removed duplicate `temp_hp_increase` logic, and added P2 absorbed `temp_hp` damage popups and 6-slot `interp_xy()` bracketing + post-update pinning.
+
+### LAN Summon Sync, Lobby, Rematch & Pause Hygiene
+- Added `SUMMON_REGISTRY` (`register_summon_class`, `get_summon_class`), `net_id` / `_net_attack_seq`, mirror attack visuals, and P2 mirror mode in `summon.py` and `summons/skeleton.py`, synced via `serialize_summon()` and `apply_summons_state()`.
+- Fixed LAN random hero pick desync (`random_pick_p1`/`p2`), restored opponent HUD portraits (`M1`), isolated `LAN_PAUSE_OPEN` input blocking, fixed self-quit returning `"opponent_left"`, corrected P2 win/loss DB attribution in `battle_end()`, added P2 cube SFX/popups, and expanded `reset_all()` across hero-specific states.
+
+### Verification
+- Added real TCP loopback LAN suite `tests/test_lan_sync.py` (`Ran 6 tests in 185.933s — OK`) alongside `tests/test_v1_baseline.py` (`Ran 7 tests in 128.069s — OK`).
+
 ## [v1.0-baseline] — Clean Architectural & Gameplay Baseline
 
 ### Core Stability & Performance

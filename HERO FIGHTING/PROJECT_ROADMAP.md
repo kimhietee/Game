@@ -30,11 +30,12 @@ This document tracks the current baseline state and prioritized next milestones 
   - Add Level 3+ wave compositions, platform layouts (including breakable/bouncy/moving mixes), and unique boss abilities/summons using `SummonManager.spawn(..., owner=boss)`.
   - Audit Campaign reward pacing and end-of-level transitions.
 
-### 3. LAN P2 Skill Visual Sync & Summon Serialization
-- **Goal**: Ensure symmetric P1/P2 visual effects and summon replication over LAN (`gameloop.py`, `net.py`).
-- **Scope**:
-  - Audit all 9 heroes for any P2 host/client skill animation or sound triggers that aren't serialized cleanly.
-  - Add `serialize_summon()` / `apply_summon_state()` in `gameloop.py` keyed by host-assigned summon IDs (see Section 6 of `docs/SUMMON_ARCHITECTURE.md`).
+### 3. LAN P2 Skill Visual Sync & Summon Serialization (`Implemented on prototype/v1.1-all-in-one` — Pending Playtest)
+- **Completed in Prototype**:
+  - Audited and fixed transport framing/locks (`network.py`, `net_server.py`, `net_client.py`), lossless `skill_event` replay across all 9 heroes (`consume_skill_events_for_p2`), relative timers, 6-slot interpolation, P2 `Attack_Display`/item host-authority guards, `reset_all()`/pause/rematch/win-attribution fixes, and `serialize_summon()` / `apply_summons_state()` replication.
+  - Verified headless over real TCP loopback via [`tests/test_lan_sync.py`](tests/test_lan_sync.py) (`6/6 OK`) and [`tests/test_v1_baseline.py`](tests/test_v1_baseline.py) (`7/7 OK`).
+- **Remaining**:
+  - Live manual 2-machine/2-window LAN playtest before merging `prototype/v1.1-all-in-one` into `master`.
 
 ### 4. Display Settings (Windowed / Fullscreen Toggle)
 - **Goal**: Let players toggle fullscreen, borderless, or windowed modes (`720p` / scaled) cleanly from the settings menu without restarting manually.

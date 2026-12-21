@@ -24,7 +24,7 @@ from global_vars import (
 )
 import heroes as main
 from button import ImageButton, RectButton, create_title, create_bordered_title, draw_black_screen
-from platform import (
+from arena_platform import (
     clear_platforms,
     draw_platforms,
     load_platforms_from_list,

@@ -350,9 +350,6 @@ GAME_FADE_IN = 1500
 winner = None
 battle_result_recorded = False  # Flag to prevent recording win multiple times per battle
 paused = False
-
-# Add a global variable to track the pause state
-is_paused = False
 xaxa = pygame.time.Clock()
 
 
@@ -788,8 +785,8 @@ import time
 # Render runs at 60 FPS; this is only how often the host SENDS snapshots over the
 # socket. 30Hz halves bandwidth/CPU and is gentler on a slow (WiFi) client; bump
 # to 60 to A/B test tighter sync on a fast link.
-NET_STATE_TICK_HZ = global_vars.FPS
-NET_STATE_TICK_MS = NET_STATE_TICK_HZ#1000 / NET_STATE_TICK_HZ
+NET_STATE_TICK_HZ = 30
+NET_STATE_TICK_MS = 1000 / NET_STATE_TICK_HZ
 
 def serialize_hero(h):
 
@@ -1001,10 +998,6 @@ def apply_hero_state(h, s, x=None, y=None):
     # ── Cooldowns ──
     now = pygame.time.get_ticks()
 
-    for i, cooldown in enumerate(s['skills_cd']):
-        if i < len(h.attacks):
-            h.attacks[i]
-
     for i, cd in enumerate(s.get('skills_cd', [])):
         if i < len(h.attacks):
             skill = h.attacks[i]
@@ -1146,7 +1139,7 @@ def interp_xy(prev, latest, t0, t1, hero_key, render_time):
     return ls['x'], ls['y']
 
 def game(bg=None, net_client=None):
-    global winner, paused, is_paused, battle_result_recorded
+    global winner, paused, battle_result_recorded
     if global_vars.active_net_client is not None:
         global_vars.active_net_client.phase = 'playing'
         global_vars.active_net_client.declared_winner = None  # reset from any previous game
@@ -1321,9 +1314,6 @@ def game(bg=None, net_client=None):
                 if ingame_menu_button.is_clicked(event.pos):
                     paused = True 
                 
-            # Toggle pause state when the pause key is pressed
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_p:
-                is_paused = not is_paused
             if not disable_debug:
                 if keys[main.pygame.K_6]:
                     main.hero1.health += 20

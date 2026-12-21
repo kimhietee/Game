@@ -76,7 +76,7 @@ special
 '''
 
 def display_inputs(key):
-        preset = ["^", "\/", "<", ">"]
+        preset = ["^", r"\/", "<", ">"]
         for index, i in enumerate(["UP", "DOWN", "LEFT", "RIGHT"]):
             if i == key:
                 return preset[index]
@@ -1249,7 +1249,7 @@ class Player(pygame.sprite.Sprite):
         #         elif bonus_type == "atk_flat":
         #             self.basic_attack_damage += bonus_value
 
-    '''
+    r'''
     Image Loading Function Reference
     Each function loads a sequence of .png images from a specified folder, applies optional scaling and rotation, and returns a list of Pygame surfaces (frames). Use the correct function depending on the numbering format and modifications like flipping or rotating.
 
@@ -1415,7 +1415,7 @@ class Player(pygame.sprite.Sprite):
                     rotation=rotate)
             
     def load_img_frames(self, folder, count, starts_at_zero=False, size=1):
-        '''
+        r'''
         assets\characters\Fire wizard\slash pngs\Attack_1_1.png
         assets\characters\Fire wizard\slash pngs\Attack_1_2.png
         '''
@@ -1428,7 +1428,7 @@ class Player(pygame.sprite.Sprite):
         return images
     
     def load_img_frames_rotate(self, folder, count, starts_at_zero=False, size=1, rotate=0):
-        '''
+        r'''
         assets\characters\Fire wizard\slash pngs\Attack_1_1.png
         assets\characters\Fire wizard\slash pngs\Attack_1_2.png
         ''' # same, add rotate
@@ -1472,7 +1472,7 @@ class Player(pygame.sprite.Sprite):
     
     
     def load_img_frames_flipped(self, folder, count, starts_at_zero=False, size=1):
-        '''
+        r'''
         assets\characters\Fire wizard\slash pngs\Attack_1_1.png
         assets\characters\Fire wizard\slash pngs\Attack_1_2.png
         ''' # same but rotate flip
@@ -1486,7 +1486,7 @@ class Player(pygame.sprite.Sprite):
         return images
     
     def load_img_frames_flipped_rotate(self, folder, count, starts_at_zero=False, size=1, rotate=0):
-        '''
+        r'''
         assets\characters\Fire wizard\slash pngs\Attack_1_1.png
         assets\characters\Fire wizard\slash pngs\Attack_1_2.png
         ''' # same but rotate flip

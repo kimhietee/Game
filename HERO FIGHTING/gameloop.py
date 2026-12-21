@@ -1262,9 +1262,9 @@ def emit_skill_events_for_host(net_client, hero1):
     at cast time inside Player.reset_skill_cooldown)."""
     if net_client is None or hero1 is None:
         return
-    prev_sp = getattr(hero1, '_host_prev_special_active', None)
+    prev_sp = getattr(hero1, '_host_prev_special_active', False)
     cur_sp = bool(getattr(hero1, 'special_active', False))
-    if prev_sp is False and cur_sp:
+    if (not prev_sp) and cur_sp:
         net_client.send_skill_event(
             hero=1,
             skill=6,
@@ -1316,6 +1316,8 @@ def consume_skill_events_for_p2(net_client, hero1, hero2):
                 hero1.jumping = bool(ev['jumping'])
             if hasattr(hero1, 'flying') and ev.get('flying') is not None:
                 hero1.flying = bool(ev['flying'])
+            if hasattr(hero1, 'invisible') and ev.get('invisible') is not None:
+                hero1.invisible = bool(ev['invisible'])
             if hasattr(hero1, '_sync_rect_to_pos'):
                 hero1._sync_rect_to_pos()
 
@@ -1324,11 +1326,11 @@ def consume_skill_events_for_p2(net_client, hero1, hero2):
             hero1.attacking1 = hero1.attacking2 = hero1.attacking3 = False
             hero1.sp_attacking = False
             hero1.basic_attacking = False
-            hero1.mana = hero1.max_mana
+            hero1.mana = max(hero1.max_mana, 9999)
 
             if skill == 6:
                 hero1.special_active = False
-                hero1.special = getattr(hero1, 'max_special', hero1.special)
+                hero1.special = max(getattr(hero1, 'max_special', 100), 9999)
                 hero1.input(False, False, False, False, False, False, False, False, True)
             else:
                 sp_active = bool(ev.get('special_active', hero1.special_active))

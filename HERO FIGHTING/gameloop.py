@@ -787,25 +787,49 @@ import time
 # to 60 to A/B test tighter sync on a fast link.
 NET_STATE_TICK_HZ = 30
 NET_STATE_TICK_MS = 1000 / NET_STATE_TICK_HZ
+NET_INTERP_DELAY_S = 0.045
+
 
 def serialize_hero(h):
+    """Snapshot the crucial, host-authoritative state of one hero using relative timers."""
+    now_ticks = pygame.time.get_ticks()
+    paused_total = getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+    now_sec = (now_ticks - paused_total) / 1000.0
 
-    """Snapshot the crucial, host-authoritative state of one hero.
-    
-    Synced variables (see serialize_hero_guide.md for full breakdown):
-    - Core resources: health, mana, special, temp_hp, max_health, max_mana
-    - Position/movement: x, y, y_velocity, jumping, facing_right, running, speed
-    - Status effects: frozen, rooted, slowed, slow_speed, silenced, stunned, hasted, flying, invisible
-    - Attacking states: attacking1-3, sp_attacking, basic_attacking, special_active
-    - Items/abilities: immortality_activated, immortality_duration
-    - Cooldowns: skills_cd, special_skills_cd
-    
-    NOT serialized (and why):
-    - enemy (list of Player objects — not JSON-serializable, already set on both clients)
-    - animation indices (computed locally from state)
-    - sprites/sounds/rects (pygame objects, loaded locally)
-    - damage_numbers, white bars (cosmetic, computed locally)
-    """
+    imm_rem = (
+        max(0, int(getattr(h, 'immortality_duration', 0) - (now_ticks - paused_total)))
+        if getattr(h, 'immortality_activated', False)
+        else 0
+    )
+    invis_rem = (
+        max(0, int(getattr(h, 'invisible_duration', 0) - now_ticks))
+        if getattr(h, 'invisible', False)
+        else 0
+    )
+    fly_rem = (
+        max(0, int(getattr(h, 'flying_duration', 0) - now_ticks))
+        if getattr(h, 'flying', False)
+        else 0
+    )
+    atk_hasted = bool(getattr(h, 'atk_hasted', False))
+    haste_rem = (
+        max(0, int(getattr(h, 'atk_haste_duration', 0) - (now_ticks - paused_total)))
+        if atk_hasted
+        else 0
+    )
+    basic_interval = h.calculate_basic_attack_interval() if hasattr(h, 'calculate_basic_attack_interval') else 500
+    basic_elapsed = now_ticks - getattr(h, 'last_basic_attack_time', -999999)
+    basic_cd_rem = max(0, int(basic_interval - basic_elapsed))
+
+    items_cd = []
+    for it in getattr(h, 'items', []) or []:
+        cd_s = float(getattr(it, 'cooldown', 0) or 0)
+        if cd_s > 0:
+            rem_s = max(0.0, cd_s - (now_sec - float(getattr(it, 'last_used', 0.0))))
+        else:
+            rem_s = 0.0
+        items_cd.append(rem_s)
+
     return {
         # ─────────────────────────────
         # Core Resources
@@ -819,10 +843,6 @@ def serialize_hero(h):
         'max_mana': h.max_mana,
         'max_temp_hp': getattr(h, 'max_temp_hp', 0),
 
-        # smooth UI bars
-        # white_health/mana chase-bar values are cosmetic and re-derived locally
-        # on each client from health/mana each frame. No need to sync over network.
-
         # ─────────────────────────────
         # Position & Movement
         # ─────────────────────────────
@@ -833,12 +853,13 @@ def serialize_hero(h):
         'jump': h.jumping,
         'running': h.running,
         'facing_right': h.facing_right,
+        'dashing': bool(getattr(h, 'dashing', False)),
 
         'speed': h.speed,
         'speed_multiplier': getattr(h, 'speed_multiplier', 1.0),
 
         # ─────────────────────────────
-        # Status Effects
+        # Status Effects & Hero Buffs
         # ─────────────────────────────
         'frozen': h.frozen,
         'rooted': h.rooted,
@@ -849,9 +870,14 @@ def serialize_hero(h):
         'silenced': h.silenced,
         'stunned': h.stunned,
 
-        'hasted': getattr(h, 'hasted', False),
-        'flying': getattr(h, 'flying', False),
-        'invisible': getattr(h, 'invisible', False),
+        'hasted': bool(getattr(h, 'hasted', False) or atk_hasted),
+        'atk_hasted': atk_hasted,
+        'atk_haste_remaining_ms': haste_rem,
+        'flying': bool(getattr(h, 'flying', False)),
+        'flying_remaining_ms': fly_rem,
+        'invisible': bool(getattr(h, 'invisible', False)),
+        'invisible_remaining_ms': invis_rem,
+        'casting_invisible': bool(getattr(h, 'casting_invisible', False)),
 
         # ─────────────────────────────
         # Attack States
@@ -864,22 +890,22 @@ def serialize_hero(h):
         'basic_attacking': h.basic_attacking,
 
         'special_active': h.special_active,
+        'basic_cd_remaining_ms': basic_cd_rem,
 
-        # # animation sync
-        # Animation indices are intentionally NOT serialized.
-        # P2 drives all animation frames locally from the attacking-state flags
-        # (attacking1-4, basic_attacking, running, jumping) that are already synced.
-        # Serializing raw index values caused "stuck frame" bugs because last_atk_time
-        # is an absolute host clock value that mismatches P2's independent clock.
+        # Forest Ranger Arrow Volley state
+        'jump_attack_pending': bool(getattr(h, 'jump_attack_pending', False)),
+        'jump_done': bool(getattr(h, 'jump_done', True)),
 
         # death sync
         'dead': h.is_dead() if hasattr(h, 'is_dead') else False,
 
         # ─────────────────────────────
-        # Immortality
+        # Immortality & Items
         # ─────────────────────────────
         'immortality_activated': h.immortality_activated,
         'immortality_duration': h.immortality_duration,
+        'immortality_remaining_ms': imm_rem,
+        'items_cd': items_cd,
 
         # ─────────────────────────────
         # Cooldowns
@@ -895,183 +921,331 @@ def serialize_hero(h):
         ],
     }
 
+
+def serialize_hero_movement(h):
+    """Slim P2->P1 snapshot containing only fields read by the host."""
+    return {
+        'x': h.x_pos,
+        'y': h.y_pos,
+        'yv': h.y_velocity,
+        'jump': h.jumping,
+        'running': h.running,
+        'facing_right': h.facing_right,
+        'dashing': bool(getattr(h, 'dashing', False)),
+    }
+
+
+def serialize_summon(s):
+    """Serialize one host summon instance for LAN P2 mirror rendering."""
+    return {
+        'id': getattr(s, 'net_id', 0),
+        'type': getattr(s, 'summon_type', 'skeleton'),
+        'player_type': getattr(s, 'player_type', 1),
+        'name': getattr(s, 'name', 'Summon'),
+        'x': s.x_pos,
+        'y': s.y_pos,
+        'facing_right': bool(getattr(s, 'facing_right', True)),
+        'running': bool(getattr(s, 'running', False)),
+        'attacking': bool(getattr(s, 'attacking', False)),
+        'atk_seq': int(getattr(s, '_net_attack_seq', 0)),
+        'health': float(s.health),
+        'max_health': float(s.max_health),
+        'temp_hp': float(getattr(s, 'temp_hp', 0.0)),
+        'frozen': bool(getattr(s, 'frozen', False)),
+        'rooted': bool(getattr(s, 'rooted', False)),
+        'slowed': bool(getattr(s, 'slowed', False)),
+        'stunned': bool(getattr(s, 'stunned', False)),
+        'silenced': bool(getattr(s, 'silenced', False)),
+    }
+
+
+def apply_summons_state(summons_data, hero1, hero2):
+    """Reconcile P2's mirror summons in global_vars.summon_display against host state."""
+    from summon import SummonManager, get_summon_class
+
+    if summons_data is None:
+        return
+
+    existing_by_id = {
+        getattr(s, 'net_id', 0): s
+        for s in list(global_vars.summon_display)
+        if getattr(s, 'net_id', 0)
+    }
+    seen_ids = set()
+
+    for entry in summons_data:
+        nid = entry.get('id')
+        if not nid:
+            continue
+        seen_ids.add(nid)
+        pt = entry.get('player_type', 1)
+        owner = hero1 if pt == 1 else hero2
+        opp = hero2 if pt == 1 else hero1
+        enemies = [opp] if opp is not None else []
+
+        s = existing_by_id.get(nid)
+        if s is None:
+            summon_cls = get_summon_class(entry.get('type', 'skeleton'))
+            s = SummonManager.spawn(
+                summon_cls,
+                owner=owner,
+                enemy_list=enemies,
+                x=entry.get('x'),
+                y=entry.get('y'),
+                net_id=nid,
+            )
+            s.name = entry.get('name', s.name)
+
+        s.x_pos = entry.get('x', s.x_pos)
+        s.y_pos = entry.get('y', s.y_pos)
+        s.facing_right = entry.get('facing_right', s.facing_right)
+        s.running = entry.get('running', False)
+        s.health = entry.get('health', s.health)
+        s.max_health = entry.get('max_health', s.max_health)
+        s.temp_hp = entry.get('temp_hp', 0.0)
+        s.frozen = entry.get('frozen', False)
+        s.rooted = entry.get('rooted', False)
+        s.slowed = entry.get('slowed', False)
+        s.stunned = entry.get('stunned', False)
+        s.silenced = entry.get('silenced', False)
+
+        atk_seq = int(entry.get('atk_seq', 0))
+        if atk_seq > getattr(s, '_last_synced_attack_seq', 0):
+            s._last_synced_attack_seq = atk_seq
+            if hasattr(s, 'trigger_mirror_attack_visual'):
+                s.trigger_mirror_attack_visual()
+        elif not entry.get('attacking', False) and not s.attacking:
+            s.attacking = False
+
+        s._sync_rect_to_pos()
+
+    for nid, s in existing_by_id.items():
+        if nid not in seen_ids:
+            SummonManager._unregister_summon(s)
+            s._despawned = True
+            s.kill()
+
+
+def _reconstruct_relative_timers(h, s, now_ticks, now_sec):
+    """Apply host-relative timers onto P2 using P2's local clock."""
+    if hasattr(h, 'immortality_activated'):
+        h.immortality_activated = bool(s.get('immortality_activated', h.immortality_activated))
+        if h.immortality_activated and 'immortality_remaining_ms' in s:
+            h.immortality_duration = now_ticks + int(s['immortality_remaining_ms'])
+        elif not h.immortality_activated:
+            h.immortality_duration = 0
+
+    if hasattr(h, 'invisible'):
+        h.invisible = bool(s.get('invisible', False))
+        if h.invisible and 'invisible_remaining_ms' in s:
+            h.invisible_duration = now_ticks + int(s['invisible_remaining_ms'])
+        elif not h.invisible:
+            h.invisible_duration = 0
+    if hasattr(h, 'casting_invisible') and 'casting_invisible' in s:
+        h.casting_invisible = bool(s['casting_invisible'])
+
+    if hasattr(h, 'flying'):
+        h.flying = bool(s.get('flying', False))
+        if h.flying and 'flying_remaining_ms' in s:
+            h.flying_duration = now_ticks + int(s['flying_remaining_ms'])
+        elif not h.flying:
+            h.flying_duration = 0
+
+    if hasattr(h, 'atk_hasted') and 'atk_hasted' in s:
+        h.atk_hasted = bool(s['atk_hasted'])
+        if h.atk_hasted and 'atk_haste_remaining_ms' in s:
+            h.atk_haste_duration = now_ticks + int(s['atk_haste_remaining_ms'])
+        elif not h.atk_hasted:
+            h.atk_haste_duration = 0
+
+    if 'items_cd' in s and getattr(h, 'items', None):
+        for i, rem_s in enumerate(s['items_cd']):
+            if i < len(h.items):
+                it = h.items[i]
+                cd_s = float(getattr(it, 'cooldown', 0) or 0)
+                if cd_s > 0:
+                    if rem_s == 0 and (now_sec - float(getattr(it, 'last_used', 0.0))) < 0.35:
+                        continue
+                    it.last_used = now_sec - max(0.0, cd_s - float(rem_s))
+
+
 def apply_hero_state(h, s, x=None, y=None):
     """Apply a serialized hero state snapshot to a live hero object."""
-    
-    """owner's note:
-    - sets the hero (h) its current state and position based on what its current state as
-    seen on the host client.
-    - These includes updated:
-        - x and y position
-        - health, mana, special, max_health, max_mana, etc...
-        - statuses/effects (frozen, rooted, slowed + slow_speed, etc..)
-        - player states (jumping, facing, attacking, running, special_active, speed, etc...)
-    
-    ai note >:(
-    - Overwrite a hero with an authoritative snapshot (used on the non-host client).
-    x/y override the snapshot position with an interpolated value when provided."""
     if h is None or s is None:
         return
 
-    # NOTE: every field is read with s.get(..., <current value>) so a partial or
-    # version-mismatched snapshot degrades gracefully (keeps the last known value)
-    # instead of raising KeyError and desyncing/crashing the non-host client.
+    now_ticks = pygame.time.get_ticks()
+    now_sec = (now_ticks - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)) / 1000.0
 
     # ── Core Resources ──
-    h.health = s['health']
-    h.mana = s['mana']
-    h.special = s['special']
-    h.temp_hp = s['temp_hp']
-    h.max_health = s['max_health']
-    h.max_mana = s['max_mana']
+    h.health = s.get('health', h.health)
+    h.mana = s.get('mana', h.mana)
+    h.special = s.get('special', h.special)
+    h.temp_hp = s.get('temp_hp', h.temp_hp)
+    h.max_health = s.get('max_health', h.max_health)
+    h.max_mana = s.get('max_mana', h.max_mana)
     if hasattr(h, 'max_temp_hp'):
-        h.max_temp_hp = s.get('max_temp_hp', 0)
-    # smooth UI bars: re-derived locally each frame from health/mana, not synced.
+        h.max_temp_hp = s.get('max_temp_hp', h.max_temp_hp)
+    if s.get('dead', False) and h.health > 0:
+        h.health = 0
 
     # ── Position & Movement ──
-    h.x_pos = x if x is not None else s['x']
-    h.y_pos = y if y is not None else s['y']
-    h.y_velocity = s['yv']
-    h.jumping = s['jump']
-    h.facing_right = s['facing_right']
-    h.running = s['running']
-    h.speed = s['speed']
+    h.x_pos = x if x is not None else s.get('x', h.x_pos)
+    h.y_pos = y if y is not None else s.get('y', h.y_pos)
+    h.y_velocity = s.get('yv', h.y_velocity)
+    h.jumping = s.get('jump', h.jumping)
+    h.facing_right = s.get('facing_right', h.facing_right)
+    h.running = s.get('running', h.running)
+    h.speed = s.get('speed', h.speed)
+    if hasattr(h, 'dashing'):
+        h.dashing = bool(s.get('dashing', h.dashing))
     if hasattr(h, 'speed_multiplier'):
-        h.speed_multiplier = s.get('speed_multiplier', 1.0)
+        h.speed_multiplier = s.get('speed_multiplier', h.speed_multiplier)
 
-    # ── Status Effects ──
-    h.frozen = s['frozen']
-    h.rooted = s['rooted']
-    h.slowed = s['slowed']
-    h.slow_speed = s['slow_speed']
-    h.silenced = s['silenced']
-    h.stunned = s['stunned']
+    # ── Status Effects & Relative Timers ──
+    h.frozen = s.get('frozen', h.frozen)
+    h.rooted = s.get('rooted', h.rooted)
+    h.slowed = s.get('slowed', h.slowed)
+    h.slow_speed = s.get('slow_speed', h.slow_speed)
+    h.silenced = s.get('silenced', h.silenced)
+    h.stunned = s.get('stunned', h.stunned)
     if hasattr(h, 'hasted'):
-        h.hasted = s.get('hasted', None)
-    if hasattr(h, 'flying'):
-        h.flying = s.get('flying', None)
-    if hasattr(h, 'invisible'):
-        h.invisible = s.get('invisible', None)
+        h.hasted = bool(s.get('hasted', False))
+    _reconstruct_relative_timers(h, s, now_ticks, now_sec)
 
     # ── Attacking States ──
-    # Store host-authoritative attack flags so _reconcile_p2_attack_flag()
-    # can keep animations alive while the host still reports the attack active.
-    h._host_attacking1      = s['attacking1']
-    h._host_attacking2      = s['attacking2']
-    h._host_attacking3      = s['attacking3']
-    h._host_sp_attacking    = s['attacking4']
-    h._host_basic_attacking = s['basic_attacking']
+    a1 = bool(s.get('attacking1', h.attacking1))
+    a2 = bool(s.get('attacking2', h.attacking2))
+    a3 = bool(s.get('attacking3', h.attacking3))
+    a4 = bool(s.get('attacking4', h.sp_attacking))
+    ab = bool(s.get('basic_attacking', h.basic_attacking))
 
-    # Reset animation indices when a new attack cycle starts on the host but
-    # the local animation already finished (flag is False, index stuck at last
-    # frame).  Without this, the animation visually freezes on repeat attacks.
-    if s['attacking1'] and not h.attacking1:
+    h._host_attacking1      = a1
+    h._host_attacking2      = a2
+    h._host_attacking3      = a3
+    h._host_sp_attacking    = a4
+    h._host_basic_attacking = ab
+
+    if a1 and not h.attacking1:
         h.player_atk1_index = 0
         h.player_atk1_index_flipped = 0
-    if s['attacking2'] and not h.attacking2:
+        if hasattr(h, 'player_atk1_2nd_index'):
+            h.player_atk1_2nd_index = 0
+            h.player_atk1_2nd_index_flipped = 0
+    if a2 and not h.attacking2:
         h.player_atk2_index = 0
         h.player_atk2_index_flipped = 0
-    if s['attacking3'] and not h.attacking3:
+    if a3 and not h.attacking3:
         h.player_atk3_index = 0
         h.player_atk3_index_flipped = 0
-    if s['attacking4'] and not h.sp_attacking:
+    if a4 and not h.sp_attacking:
         h.player_sp_index = 0
         h.player_sp_index_flipped = 0
-    if s['basic_attacking'] and not h.basic_attacking:
+        if getattr(h, 'target', None) is None and hasattr(h, 'single_target'):
+            h.single_target()
+    if ab and not h.basic_attacking:
         h.player_basic_index = 0
         h.player_basic_index_flipped = 0
 
-    h.attacking1      = s['attacking1']
-    h.attacking2      = s['attacking2']
-    h.attacking3      = s['attacking3']
-    h.sp_attacking    = s['attacking4']
-    h.basic_attacking = s['basic_attacking']
-    h.special_active  = s['special_active']
+    h.attacking1      = a1
+    h.attacking2      = a2
+    h.attacking3      = a3
+    h.sp_attacking    = a4
+    h.basic_attacking = ab
+    h.special_active  = bool(s.get('special_active', h.special_active))
 
-    # Animation indices are NOT applied here — P2 animates locally from the
-    # state flags above. See serialize_hero() for the full rationale.
+    if 'basic_cd_remaining_ms' in s and hasattr(h, 'calculate_basic_attack_interval'):
+        b_interval = h.calculate_basic_attack_interval()
+        h.last_basic_attack_time = now_ticks - max(0, int(b_interval - int(s['basic_cd_remaining_ms'])))
 
-    # ── Items/Abilities ──
-    h.immortality_activated = s['immortality_activated']
-    h.immortality_duration = s['immortality_duration']
+    if hasattr(h, 'jump_attack_pending') and 'jump_attack_pending' in s:
+        h.jump_attack_pending = bool(s['jump_attack_pending'])
+    if hasattr(h, 'jump_done') and 'jump_done' in s:
+        h.jump_done = bool(s['jump_done'])
 
     # ── Cooldowns ──
-    now = pygame.time.get_ticks()
-
     for i, cd in enumerate(s.get('skills_cd', [])):
         if i < len(h.attacks):
             skill = h.attacks[i]
-
             elapsed = max(0, skill.cooldown - int(cd))
-
-            skill.last_used_time = now - elapsed
+            skill.last_used_time = now_ticks - elapsed
             skill.remaining_ms = cd
 
     for i, cd in enumerate(s.get('special_skills_cd', [])):
         if i < len(h.attacks_special):
             skill = h.attacks_special[i]
-
             elapsed = max(0, skill.cooldown - int(cd))
-
-            skill.last_used_time = now - elapsed
+            skill.last_used_time = now_ticks - elapsed
             skill.remaining_ms = cd
+
+    if hasattr(h, '_sync_rect_to_pos'):
+        h._sync_rect_to_pos()
+
 
 def apply_hero_game_state(h, s):
-    """Apply ONLY the authoritative game-state fields (HP / mana / status / cooldowns)
-    to a live hero — intentionally skipping position, movement, and attacking flags.
-
-    Used for P2's OWN hero in multiplayer so that:
-    - HP damage dealt by P1 (the damage authority) is visible on P2.
-    - Positions and animation state remain under P2's local control, preventing the
-      position-rollback and attacking-flag deadlock that blocked player_movement().
-    """
+    """Apply ONLY authoritative game-state fields (HP/mana/special/status/CDs)
+    to P2's own hero, letting P2 control movement & attacks locally with protection windows."""
     if h is None or s is None:
         return
+
+    now_ticks = pygame.time.get_ticks()
+    now_sec = (now_ticks - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)) / 1000.0
+
     # ── Core resources (authoritative from host) ──
-    h.health     = s['health']
-    h.mana       = s['mana']
-    h.special    = s['special']
-    h.temp_hp    = s['temp_hp']
-    h.max_health = s['max_health']
-    h.max_mana   = s['max_mana']
+    h.health     = s.get('health', h.health)
+    h.mana       = s.get('mana', h.mana)
+    h.special    = s.get('special', h.special)
+    h.temp_hp    = s.get('temp_hp', h.temp_hp)
+    h.max_health = s.get('max_health', h.max_health)
+    h.max_mana   = s.get('max_mana', h.max_mana)
     if hasattr(h, 'max_temp_hp'):
-        h.max_temp_hp = s.get('max_temp_hp', 0)
+        h.max_temp_hp = s.get('max_temp_hp', h.max_temp_hp)
+    if s.get('dead', False) and h.health > 0:
+        h.health = 0
+
+    # Sync special_active with 300ms local activation protection so rapid toggle doesn't fight in-flight input
+    if 'special_active' in s:
+        local_sp_t = getattr(h, '_local_special_activate_time', -10000)
+        if not (not s['special_active'] and h.special_active and (now_ticks - local_sp_t) < 300):
+            h.special_active = bool(s['special_active'])
+
     # ── Status effects ──
-    h.frozen    = s['frozen']
-    h.rooted    = s['rooted']
-    h.slowed    = s['slowed']
-    h.slow_speed = s['slow_speed']
-    h.silenced  = s['silenced']
-    # ── Stun/airborne sync ──
-    # Stun works by setting jumping=True and lifting the hero into the air.
-    # Without syncing jumping + y_pos, the client's ground-check instantly
-    # clears stunned=False because the hero is still on the ground locally.
-    if s['stunned'] and not h.jumping:
-        # Stun onset — force the airborne state from the host snapshot
+    h.frozen     = s.get('frozen', h.frozen)
+    h.rooted     = s.get('rooted', h.rooted)
+    h.slowed     = s.get('slowed', h.slowed)
+    h.slow_speed = s.get('slow_speed', h.slow_speed)
+    h.silenced   = s.get('silenced', h.silenced)
+
+    # ── Stun/airborne sync (keep sustained airborne stuns host-pinned) ──
+    if s.get('stunned', False):
         h.stunned = True
         h.jumping = True
-        h.y_pos = s['y']
+        h.x_pos = s.get('x', h.x_pos)
+        h.y_pos = s.get('y', h.y_pos)
         h.y_velocity = s.get('yv', 0)
+        if hasattr(h, '_sync_rect_to_pos'):
+            h._sync_rect_to_pos()
     else:
-        h.stunned = s['stunned']
-    if hasattr(h, 'hasted'):    h.hasted    = s.get('hasted',    None)
-    if hasattr(h, 'flying'):    h.flying    = s.get('flying',    None)
-    if hasattr(h, 'invisible'): h.invisible = s.get('invisible', None)
-    # ── Items / abilities ──
-    h.immortality_activated = s['immortality_activated']
-    h.immortality_duration  = s['immortality_duration']
-    # ── Cooldowns ──
-    # A 300ms protection window prevents the host from resetting a cooldown
-    # that we just started locally (the input is still in-flight to the host).
-    now = pygame.time.get_ticks()
+        h.stunned = False
+
+    if hasattr(h, 'hasted'):
+        h.hasted = bool(s.get('hasted', False))
+    _reconstruct_relative_timers(h, s, now_ticks, now_sec)
+
+    if 'basic_cd_remaining_ms' in s and hasattr(h, 'calculate_basic_attack_interval'):
+        b_rem = int(s['basic_cd_remaining_ms'])
+        if not (b_rem == 0 and (now_ticks - getattr(h, 'last_basic_attack_time', -999999)) < 250):
+            b_interval = h.calculate_basic_attack_interval()
+            h.last_basic_attack_time = now_ticks - max(0, int(b_interval - b_rem))
+
+    # ── Cooldowns (300ms local-input protection window) ──
     for i, cd in enumerate(s.get('skills_cd', [])):
         if i < len(h.attacks):
             skill = h.attacks[i]
-            # Protect locally-started cooldowns from being reset while input is in-flight
             if cd == 0 and skill.get_skill_cooldown() > 0 and skill.time_since_use() < 300:
                 continue
             elapsed = max(0, skill.cooldown - int(cd))
-            skill.last_used_time = now - elapsed
+            skill.last_used_time = now_ticks - elapsed
             skill.remaining_ms   = cd
     for i, cd in enumerate(s.get('special_skills_cd', [])):
         if i < len(h.attacks_special):
@@ -1079,59 +1253,171 @@ def apply_hero_game_state(h, s):
             if cd == 0 and skill.get_skill_cooldown() > 0 and skill.time_since_use() < 300:
                 continue
             elapsed = max(0, skill.cooldown - int(cd))
-            skill.last_used_time = now - elapsed
+            skill.last_used_time = now_ticks - elapsed
             skill.remaining_ms   = cd
 
-def emit_skill_events_for_host(net_client, heroes):
-    """Host (P1) only: detect each hero's attacking-flag rising edge this frame
-    and emit a fire-once skill_event. Runs every frame (not throttled like the
-    state snapshot) so no cast is ever missed to network jitter.
 
-    heroes is an iterable of (hero_id, hero) where hero_id is 1 or 2.
-    skill ids: 1=atk1, 2=atk2, 3=atk3, 4=sp, 5=basic.
-    """
-    for hero_id, h in heroes:
-        if h is None:
+def emit_skill_events_for_host(net_client, hero1):
+    """Host (P1) only: emit special activation edge event (skills 1-5 are emitted
+    at cast time inside Player.reset_skill_cooldown)."""
+    if net_client is None or hero1 is None:
+        return
+    prev_sp = getattr(hero1, '_host_prev_special_active', None)
+    cur_sp = bool(getattr(hero1, 'special_active', False))
+    if prev_sp is False and cur_sp:
+        net_client.send_skill_event(
+            hero=1,
+            skill=6,
+            special_active=True,
+            x=getattr(hero1, 'x_pos', None),
+            y=getattr(hero1, 'y_pos', None),
+            facing_right=getattr(hero1, 'facing_right', True),
+            jumping=getattr(hero1, 'jumping', False),
+            flying=getattr(hero1, 'flying', False),
+            invisible=getattr(hero1, 'invisible', False),
+        )
+    hero1._host_prev_special_active = cur_sp
+
+
+def consume_skill_events_for_p2(net_client, hero1, hero2):
+    """P2 only: replay host hero1 skill_event packets losslessly so visuals/sounds fire
+    regardless of snapshot timing or synced cooldowns."""
+    if net_client is None or hero1 is None:
+        return
+    events = net_client.pop_skill_events()
+    if not events:
+        return
+
+    now_ticks = pygame.time.get_ticks()
+    for ev in events:
+        if ev.get('hero') != 1:
             continue
-        prev = getattr(h, '_host_prev_atk_flags', None)
-        cur = (h.attacking1, h.attacking2, h.attacking3,
-               h.sp_attacking, h.basic_attacking)
-        if prev is not None:
-            for i, skill in enumerate((1, 2, 3, 4, 5)):
-                if (not prev[i]) and cur[i]:
-                    net_client.send_skill_event(hero_id, skill)
-        h._host_prev_atk_flags = cur
+        skill = ev.get('skill')
+        if skill not in (1, 2, 3, 4, 5, 6):
+            continue
+
+        # Save state we temporarily relax to allow lossless replay
+        saved_mana = hero1.mana
+        saved_special = hero1.special
+        saved_special_active = hero1.special_active
+        saved_frozen = hero1.frozen
+        saved_silenced = hero1.silenced
+        saved_basic_t = getattr(hero1, 'last_basic_attack_time', 0)
+
+        try:
+            hero1._replaying_skill_event = True
+            if ev.get('x') is not None:
+                hero1.x_pos = ev['x']
+            if ev.get('y') is not None:
+                hero1.y_pos = ev['y']
+            if ev.get('facing_right') is not None:
+                hero1.facing_right = bool(ev['facing_right'])
+            if ev.get('jumping') is not None:
+                hero1.jumping = bool(ev['jumping'])
+            if hasattr(hero1, 'flying') and ev.get('flying') is not None:
+                hero1.flying = bool(ev['flying'])
+            if hasattr(hero1, '_sync_rect_to_pos'):
+                hero1._sync_rect_to_pos()
+
+            hero1.frozen = False
+            hero1.silenced = False
+            hero1.attacking1 = hero1.attacking2 = hero1.attacking3 = False
+            hero1.sp_attacking = False
+            hero1.basic_attacking = False
+            hero1.mana = hero1.max_mana
+
+            if skill == 6:
+                hero1.special_active = False
+                hero1.special = getattr(hero1, 'max_special', hero1.special)
+                hero1.input(False, False, False, False, False, False, False, False, True)
+            else:
+                sp_active = bool(ev.get('special_active', hero1.special_active))
+                hero1.special_active = sp_active
+                # Forest Ranger Arrow Volley launches 400ms after jump press; trigger volley immediately on replay
+                if skill == 3 and not sp_active and hasattr(hero1, 'arrow_volley_offset'):
+                    hero1.jump_attack_pending = True
+                    hero1.jump_attack_time = 0
+                    hero1.jump_done = False
+                    hero1.jump_time = now_ticks + 1300
+                    hero1.get_jump_pos = hero1.y_pos
+                else:
+                    atk_list = hero1.attacks_special if sp_active else hero1.attacks
+                    idx = skill - 1
+                    saved_cd = None
+                    if 0 <= idx < len(atk_list):
+                        saved_cd = atk_list[idx].last_used_time
+                        atk_list[idx].last_used_time = -999999
+                    hero1.last_basic_attack_time = -999999
+                    if getattr(hero1, 'target', None) is None and hasattr(hero1, 'single_target'):
+                        hero1.single_target()
+
+                    args = [False] * 9
+                    if 1 <= skill <= 4:
+                        args[skill - 1] = True
+                    elif skill == 5:
+                        args[7] = True
+                    hero1.input(*args)
+
+                    # Restore slot cooldown if input() did not reset it
+                    if saved_cd is not None and atk_list[idx].last_used_time == -999999:
+                        atk_list[idx].last_used_time = saved_cd
+        finally:
+            hero1._replaying_skill_event = False
+            hero1.mana = saved_mana
+            if skill != 6:
+                hero1.special = saved_special
+                hero1.special_active = saved_special_active
+            hero1.frozen = saved_frozen
+            hero1.silenced = saved_silenced
+            if skill != 5:
+                hero1.last_basic_attack_time = saved_basic_t
 
 
-# def consume_skill_events_for_p2(net_client, hero1, hero2):
-#     """P2 only: drain queued skill_events and spawn the matching Attack_Display
-#     visual via the hero's _trigger_attack_display_for_p2(). Lossless: every
-#     event fires exactly once regardless of state-snapshot timing."""
-#     now = pygame.time.get_ticks()
-#     for ev in net_client.pop_skill_events():
-#         h = hero1 if ev.get('hero') == 1 else hero2
-#         skill = ev.get('skill')
-#         if h is None or skill is None:
-#             continue
-#         if not hasattr(h, '_trigger_attack_display_for_p2'):
-#             continue
-#         h._p2_atk_just_triggered = skill
-#         h._trigger_attack_display_for_p2()
-#         h._p2_atk_just_triggered = 0
-#         # Mark so the snapshot-based rising-edge path in apply_hero_state()
-#         # won't double-spawn the same cast within a short window.
-#         h._p2_last_event_skill = skill
-#         h._p2_last_event_time = now
+def interp_xy(history_or_prev, latest, t0_or_key, t1_or_render=None, hero_key=None, render_time=None):
+    """Lerp a hero's (x, y) cleanly across snapshot history or a (prev, latest) pair.
 
+    Supports both:
+    - interp_xy(history_list, latest, hero_key, render_time)
+    - interp_xy(prev, latest, t0, t1, hero_key, render_time)
+    """
+    if latest is None:
+        return None, None
 
-def interp_xy(prev, latest, t0, t1, hero_key, render_time):
-    """Lerp a hero's (x, y) between the prev and latest snapshots at render_time.
-    Falls back to the latest position when there's no prior snapshot. Clamped so a
-    late snapshot just holds the latest position rather than overshooting."""
+    # Detect 4-arg history call: (history_list, latest, hero_key_str, render_time_float)
+    if isinstance(t0_or_key, str):
+        history = history_or_prev or []
+        h_key = t0_or_key
+        r_time = t1_or_render if t1_or_render is not None else time.monotonic()
+
+        valid = [
+            (ts, st[h_key])
+            for ts, st in history
+            if isinstance(st, dict) and st.get(h_key) is not None
+        ]
+        if len(valid) >= 2:
+            # Find bracketing pair (t0 <= r_time <= t1) or fall back to newest pair
+            for i in range(len(valid) - 1):
+                ts0, s0 = valid[i]
+                ts1, s1 = valid[i + 1]
+                if ts0 <= r_time <= ts1 and ts1 > ts0:
+                    a = (r_time - ts0) / (ts1 - ts0)
+                    return s0['x'] + (s1['x'] - s0['x']) * a, s0['y'] + (s1['y'] - s0['y']) * a
+            ts0, s0 = valid[-2]
+            ts1, s1 = valid[-1]
+            if ts1 > ts0:
+                a = max(0.0, min(1.0, (r_time - ts0) / (ts1 - ts0)))
+                return s0['x'] + (s1['x'] - s0['x']) * a, s0['y'] + (s1['y'] - s0['y']) * a
+
+        ls = latest.get(h_key)
+        return (ls['x'], ls['y']) if ls is not None else (None, None)
+
+    # 6-arg backward-compatible fallback: (prev, latest, t0, t1, hero_key, render_time)
     ls = latest.get(hero_key)
     if ls is None:
         return None, None
-    ps = prev.get(hero_key) if prev else None
+    ps = history_or_prev.get(hero_key) if history_or_prev else None
+    t0 = t0_or_key
+    t1 = t1_or_render
     if ps is not None and t1 > t0:
         a = (render_time - t0) / (t1 - t0)
         a = 0.0 if a < 0 else 1.0 if a > 1 else a
@@ -1140,9 +1426,11 @@ def interp_xy(prev, latest, t0, t1, hero_key, render_time):
 
 def game(bg=None, net_client=None):
     global winner, paused, battle_result_recorded
+    paused = False
+    global_vars.LAN_PAUSE_OPEN = False
     if global_vars.active_net_client is not None:
         global_vars.active_net_client.phase = 'playing'
-        global_vars.active_net_client.declared_winner = None  # reset from any previous game
+        global_vars.active_net_client.reset_match_state()  # clears stale snapshots/rematch/winner flags; keeps cube_seed
 
     _last_state_send_1 = 0   # Phase D: throttle host -> client state snapshots (30Hz)
     _last_state_send_2 = 0
@@ -1262,21 +1550,20 @@ def game(bg=None, net_client=None):
                 paused_start_time = current_time
                 global_vars.PAUSED = True
                 global_vars.PAUSED_START = paused_start_time
-        
-        # if not paused:
-        #     main.screen.fill((0, 0, 0))
-        # print(global_vars.MAIN_VOLUME)
+
+        global_vars.LAN_PAUSE_OPEN = bool(paused and global_vars.active_net_client is not None)
+        battle_end_result = None
         
         if global_vars.active_net_client is not None:
             if global_vars.active_net_client.opponent_left:
-                print("Opponent left detected in player_selection")
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 return 'opponent_left'
                 
             if global_vars.active_net_client.rematch_confirmed:
-                global_vars.active_net_client.rematch_confirmed = False
-                global_vars.active_net_client.my_rematch_sent = False
-                global_vars.active_net_client.opponent_rematch_sent = False
-                global_vars.active_net_client.declared_winner = None
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
+                global_vars.active_net_client.reset_match_state()
                 reset_all()
                 return 'rematch'
 
@@ -1433,12 +1720,22 @@ def game(bg=None, net_client=None):
                         target = main.hero1 if update['hero_hit'] == 1 else main.hero2
                         btype = update.get('bonus_type')
                         bamount = update.get('bonus_amount')
+                        if 0 <= ci < len(cubes) and cubes[ci].get('sound'):
+                            cubes[ci]['sound'].play()
                         if btype == 'health':
                             target.health = min(target.max_health, target.health + bamount)
                         elif btype == 'mana':
+                            prev_m = target.mana
                             target.mana = min(target.max_mana, target.mana + bamount)
+                            actual = target.mana - prev_m
+                            if actual > 0:
+                                target.display_damage(actual, interval=30, color=cyan2, size=50)
                         elif btype == 'special':
+                            prev_sp = target.special
                             target.special = min(target.max_special, target.special + bamount)
+                            actual = target.special - prev_sp
+                            if actual > 0:
+                                target.display_damage(actual, interval=30, color=gold, size=50)
 
             for i, cube in enumerate(cubes):
                 cube['fall'], cube['x'] = handle_cube(
@@ -1482,9 +1779,7 @@ def game(bg=None, net_client=None):
                 p1_keys, p2_keys = global_vars.active_net_client.get_inputs()
                 my_type = global_vars.active_net_client.my_player_type
 
-                # Own hero uses server-echo keys (overridden by local keyboard in player.py).
-                # Opponent hero uses get_opponent_keys() which merges latched rising-edges
-                # so that quick skill taps are never lost between game-loop frames.
+                # Own hero reads local inputs directly; opponent uses latched get_opponent_keys().
                 if my_type == 1:
                     main.hero1._net_keys = p1_keys
                     main.hero2._net_keys = global_vars.active_net_client.get_opponent_keys()
@@ -1493,29 +1788,36 @@ def game(bg=None, net_client=None):
                     main.hero2._net_keys = p2_keys
                 global_vars.active_net_client.consume_opponent_presses()
 
-                # Send MY keys (plus mouse skill bar clicks) to server this frame
-                keybinds = key.read_settings()
-                raw_keys = pygame.key.get_pressed()
-                local_hero = main.hero1 if my_type == 1 else main.hero2
-                m_keys = (
-                    local_hero.get_mouse_skill_inputs(frame_id=global_vars.FRAME_COUNTER)
-                    if local_hero is not None and hasattr(local_hero, 'get_mouse_skill_inputs')
-                    else {}
-                )
-                my_keys = {
-                    'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
-                    'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
-                    'up':      bool(raw_keys[keybinds['jump_p1'][0]]),
-                    'basic':   bool(raw_keys[keybinds['basic_atk_p1'][0]]) or bool(m_keys.get('basic', False)),
-                    'skill1':  bool(raw_keys[keybinds['skill_1_p1'][0]]) or bool(m_keys.get('skill1', False)),
-                    'skill2':  bool(raw_keys[keybinds['skill_2_p1'][0]]) or bool(m_keys.get('skill2', False)),
-                    'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]) or bool(m_keys.get('skill3', False)),
-                    'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]) or bool(m_keys.get('skill4', False)),
-                    'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]) or bool(m_keys.get('special', False)),
-                }
+                # Send MY keys (all-False while LAN Pause overlay is open so keys/clicks don't leak)
+                if getattr(global_vars, 'LAN_PAUSE_OPEN', False):
+                    my_keys = {
+                        'left': False, 'right': False, 'up': False,
+                        'basic': False, 'skill1': False, 'skill2': False,
+                        'skill3': False, 'skill4': False, 'special': False,
+                    }
+                else:
+                    keybinds = key.read_settings()
+                    raw_keys = pygame.key.get_pressed()
+                    local_hero = main.hero1 if my_type == 1 else main.hero2
+                    m_keys = (
+                        local_hero.get_mouse_skill_inputs(frame_id=global_vars.FRAME_COUNTER)
+                        if local_hero is not None and hasattr(local_hero, 'get_mouse_skill_inputs')
+                        else {}
+                    )
+                    my_keys = {
+                        'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
+                        'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
+                        'up':      bool(raw_keys[keybinds['jump_p1'][0]]),
+                        'basic':   bool(raw_keys[keybinds['basic_atk_p1'][0]]) or bool(m_keys.get('basic', False)),
+                        'skill1':  bool(raw_keys[keybinds['skill_1_p1'][0]]) or bool(m_keys.get('skill1', False)),
+                        'skill2':  bool(raw_keys[keybinds['skill_2_p1'][0]]) or bool(m_keys.get('skill2', False)),
+                        'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]) or bool(m_keys.get('skill3', False)),
+                        'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]) or bool(m_keys.get('skill4', False)),
+                        'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]) or bool(m_keys.get('special', False)),
+                    }
                 global_vars.active_net_client.send_input(my_keys)
-                # P1 is the HP authority — report hero HPs to server every frame
-                if global_vars.active_net_client.my_player_type == 1: # must use the hero_group, not individual (will work for now)
+                # P1 is the HP authority — report hero HPs only while match is active
+                if global_vars.active_net_client.my_player_type == 1 and winner is None:
                     global_vars.active_net_client.send_report_hp(main.hero1.health, main.hero2.health)
                     
             else:
@@ -1548,102 +1850,95 @@ def game(bg=None, net_client=None):
 
             # detect if anyone left
             if global_vars.active_net_client is not None and global_vars.active_net_client.opponent_left:
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 global_vars.active_net_client.opponent_left = False
                 global_vars.active_net_client.disconnect()
                 global_vars.active_net_client = None
-                # lobby('disconnected') 
                 return 'opponent_left'
 
             # Safety net: detect silent disconnection (connection dropped without
             # opponent_left message — e.g. host process killed, network failure)
             if global_vars.active_net_client is not None and global_vars.active_net_client.phase == 'disconnected':
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 global_vars.active_net_client.disconnect()
                 global_vars.active_net_client = None
                 return 'opponent_left'
             
+            x1_sync, y1_sync = None, None
             if global_vars.active_net_client is not None and global_vars.active_net_client.phase == 'playing':
-                # ── Receive and apply opponent / authoritative state ──────────────
-                #
-                # P1 (host) is the DAMAGE AUTHORITY:
-                #   • It runs input() for both heroes (h1 via keyboard, h2 via p2_keys).
-                #   • _apply_damage() only mutates HP on P1.
-                #   • It sends BOTH h1 and h2 states so P2 sees authoritative HP.
-                #
-                # P2 (client) receives P1's full snapshot (h1 + h2) and applies both.
-                #   • Its own input() runs locally for instant visual feedback.
-                #   • apply_hero_state() corrects any drift each frame.
-                #
-                prev_st, latest_st, prev_t, latest_t = global_vars.active_net_client.get_states_for_render()
+                if global_vars.active_net_client.my_player_type == 2:
+                    consume_skill_events_for_p2(global_vars.active_net_client, main.hero1, main.hero2)
+
+                state_hist, latest_st = global_vars.active_net_client.get_state_history()
 
                 if latest_st is not None:
-                    render_time = time.monotonic() - 0.050  # 50 ms buffer for jitter
+                    render_time = time.monotonic() - NET_INTERP_DELAY_S
 
                     if global_vars.active_net_client.my_player_type == 1:
-                        # P1 receives P2's packet which contains 'h2'.
-                        # Apply to local hero2 (position sync from P2's self-report).
-                        # P1 is damage-authoritative so we only sync movement/facing from P2's data.
                         h2_recv = latest_st.get('h2')
                         if h2_recv and main.hero2 is not None:
-                            # Don't let P2's self-reported position override a stun/airborne
-                            # that P1 (the authority) applied — P2's client hasn't received
-                            # the stun yet and would snap hero2 back to the ground.
-                            if not main.hero2.stunned:
-                                x2, y2 = interp_xy(prev_st, latest_st, prev_t, latest_t, 'h2', render_time)
-                                if x2 is not None: main.hero2.x_pos = x2
-                                if y2 is not None: main.hero2.y_pos = y2
-                                main.hero2.y_velocity   = h2_recv.get('yv',          main.hero2.y_velocity)
-                            main.hero2.facing_right  = h2_recv.get('facing_right', main.hero2.facing_right)
-                            main.hero2.running       = h2_recv.get('running',      main.hero2.running)
+                            if not (main.hero2.stunned or main.hero2.frozen or main.hero2.rooted or main.hero2.dashing):
+                                x2, y2 = interp_xy(state_hist, latest_st, 'h2', render_time)
+                                if x2 is not None:
+                                    main.hero2.x_pos = x2
+                                if y2 is not None:
+                                    main.hero2.y_pos = y2
+                                main.hero2.y_velocity = h2_recv.get('yv', main.hero2.y_velocity)
+                            main.hero2.jumping = h2_recv.get('jump', main.hero2.jumping)
+                            main.hero2.facing_right = h2_recv.get('facing_right', main.hero2.facing_right)
+                            main.hero2.running = h2_recv.get('running', main.hero2.running)
+                            if hasattr(main.hero2, '_sync_rect_to_pos'):
+                                main.hero2._sync_rect_to_pos()
 
                     if global_vars.active_net_client.my_player_type == 2:
-                        # P2 receives P1's packet which contains BOTH 'h1' and 'h2'.
-                        #
-                        # hero1 (opponent): apply fully — position, HP, animation, everything.
-                        x1, y1 = interp_xy(prev_st, latest_st, prev_t, latest_t, 'h1', render_time)
-                        apply_hero_state(main.hero1, latest_st.get('h1'), x1, y1)
-                        #
-                        # hero2 (own hero): apply GAME-STATE ONLY (HP / mana / status / cooldowns).
-                        # Position and attacking flags are managed locally via keyboard input.
-                        # This prevents P1's attacking flags from blocking player_movement() on P2
-                        # and stops the position-rollback that made hero2 appear stuck.
+                        x1_sync, y1_sync = interp_xy(state_hist, latest_st, 'h1', render_time)
+                        apply_hero_state(main.hero1, latest_st.get('h1'), x1_sync, y1_sync)
                         apply_hero_game_state(main.hero2, latest_st.get('h2'))
+                        if 'summons' in latest_st:
+                            apply_summons_state(latest_st.get('summons', []), main.hero1, main.hero2)
 
                 # ── Send own-hero state to server ─────────────────────────────────
                 _now_ms = pygame.time.get_ticks()
                 if global_vars.active_net_client.my_player_type == 1:
                     if _now_ms - _last_state_send_1 >= NET_STATE_TICK_MS:
-                        # Send BOTH heroes: h1 is P1's own hero; h2 is P1's authoritative
-                        # view of hero2 (including all HP changes from damage applied on P1).
                         global_vars.active_net_client.send_state({
                             'h1': serialize_hero(main.hero1),
                             'h2': serialize_hero(main.hero2),
+                            'summons': [
+                                serialize_summon(s)
+                                for s in global_vars.summon_display
+                                if not s.is_dead()
+                            ],
                         })
                         _last_state_send_1 = _now_ms
 
                 if global_vars.active_net_client.my_player_type == 2:
                     if _now_ms - _last_state_send_2 >= NET_STATE_TICK_MS:
-                        # P2 sends its own hero2 state so P1 can sync position on P1's display.
-                        global_vars.active_net_client.send_state({'h2': serialize_hero(main.hero2),})
+                        global_vars.active_net_client.send_state({
+                            'h2': serialize_hero_movement(main.hero2),
+                        })
                         _last_state_send_2 = _now_ms
 
 
-            # ── Phase D: host broadcasts authoritative hero state (~30Hz) ──
-            # if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 1 and global_vars.active_net_client.phase == 'playing':
-            #     _now_ms = pygame.time.get_ticks()
-            #     if _now_ms - _last_state_send >= NET_STATE_TICK_MS:
-            #         global_vars.active_net_client.send_state({
-            #             'h1': serialize_hero(main.hero1),
-            #             'h2': serialize_hero(main.hero2),
-            #         })
-            #         _last_state_send = _now_ms
-
-            # Update and draw Fire Wizard
+            # Update and draw heroes
             main.hero2_group.draw(main.screen)
             main.hero2_group.update()
             
 
             main.hero1_group.draw(main.screen)
             main.hero1_group.update()
+
+            if global_vars.active_net_client is not None and global_vars.active_net_client.phase == 'playing':
+                if global_vars.active_net_client.my_player_type == 1:
+                    emit_skill_events_for_host(global_vars.active_net_client, main.hero1)
+                elif x1_sync is not None and y1_sync is not None and main.hero1 is not None:
+                    # Re-pin interpolated host position after P2 hero1.update() gravity tick
+                    main.hero1.x_pos = x1_sync
+                    main.hero1.y_pos = y1_sync
+                    if hasattr(main.hero1, '_sync_rect_to_pos'):
+                        main.hero1._sync_rect_to_pos()
 
             # Update & draw active summons (no-op when empty)
             if global_vars.summon_display:
@@ -1738,23 +2033,31 @@ def game(bg=None, net_client=None):
             battle_end_result = battle_end(mouse_pos, mouse_press)
             pause_result = pause(mouse_pos, mouse_press)
             if pause_result == 'opponent_left' or battle_end_result == 'opponent_left':
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 return 'opponent_left'
             if pause_result == 'back_to_menu' or battle_end_result == 'back_to_menu':
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 return 'back_to_menu'
             if pause_result == 'restart':
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 return 'restart'
-            
-            # print(FPS)
-
-            
 
         else: # completely pause if only offline
             pause_result = pause(mouse_pos, mouse_press)
             if pause_result == 'opponent_left' or battle_end_result == 'opponent_left':
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 return 'opponent_left'
             if pause_result == 'back_to_menu' or battle_end_result == 'back_to_menu':
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 return 'back_to_menu'
             if pause_result == 'restart':
+                paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 return 'restart'
 
         
@@ -1970,34 +2273,44 @@ def battle_end(mouse_pos, mouse_press, font=None, default_size = ((width * DEFAU
     if winner is not None:
         if winner == 'hero1':
             create_title('PLAYER 1 WINS!!!', font, default_size - 0.55, height * 0.40)
-            # Track win for player 1 if logged in and multiplayer (only record ONCE)
-            if not global_vars.SINGLE_MODE_ACTIVE and global_vars.logged_in and global_vars.user_id is not None and not battle_result_recorded:
-                Save.update_user_win(global_vars.user_id)
-                # Track loss for player 2 if logged in and multiplayer
-                if global_vars.logged_in2 and global_vars.user_id2 is not None:
-                    Save.update_user_loss(global_vars.user_id2)
-                battle_result_recorded = True
         elif winner == 'hero2':
             create_title('PLAYER 2 WINS!!!', font, default_size - 0.55, height * 0.40)
-            # Track loss for player 1 if logged in and multiplayer (only record ONCE)
-            if not global_vars.SINGLE_MODE_ACTIVE and global_vars.logged_in and global_vars.user_id is not None and not battle_result_recorded:
-                Save.update_user_loss(global_vars.user_id)
-                # Track win for player 2 if logged in and multiplayer
-                if global_vars.logged_in2 and global_vars.user_id2 is not None:
-                    Save.update_user_win(global_vars.user_id2)
-                battle_result_recorded = True
-    
+
+        # Record win/loss once per match (attribute accurately to local account in LAN)
+        if not global_vars.SINGLE_MODE_ACTIVE and global_vars.logged_in and global_vars.user_id is not None and not battle_result_recorded:
+            if global_vars.active_net_client is not None:
+                my_pt = global_vars.active_net_client.my_player_type
+                i_won = (winner == 'hero1' and my_pt == 1) or (winner == 'hero2' and my_pt == 2)
+                if i_won:
+                    Save.update_user_win(global_vars.user_id)
+                else:
+                    Save.update_user_loss(global_vars.user_id)
+            else:
+                if winner == 'hero1':
+                    Save.update_user_win(global_vars.user_id)
+                    if global_vars.logged_in2 and global_vars.user_id2 is not None:
+                        Save.update_user_loss(global_vars.user_id2)
+                elif winner == 'hero2':
+                    Save.update_user_loss(global_vars.user_id)
+                    if global_vars.logged_in2 and global_vars.user_id2 is not None:
+                        Save.update_user_win(global_vars.user_id2)
+            battle_result_recorded = True
+
         menu_game.draw(screen, mouse_pos)
         rematch_game.draw(screen, mouse_pos)
         if mouse_press[0] and menu_game.is_clicked(mouse_pos):
             paused = False
-            if global_vars.active_net_client is not None and global_vars.active_net_client.opponent_left:
-                return 'opponent_left'
-            else:
-                return 'back_to_menu'
+            global_vars.LAN_PAUSE_OPEN = False
+            if global_vars.active_net_client is not None:
+                was_opp_left = global_vars.active_net_client.opponent_left
+                global_vars.active_net_client.disconnect()
+                global_vars.active_net_client = None
+                return 'opponent_left' if was_opp_left else 'back_to_menu'
+            return 'back_to_menu'
 
         if mouse_press[0] and rematch_game.is_clicked(mouse_pos):
             paused = False
+            global_vars.LAN_PAUSE_OPEN = False
             if global_vars.active_net_client is not None:
                 if not global_vars.active_net_client.my_rematch_sent:
                     global_vars.active_net_client.send_rematch_request()
@@ -2016,7 +2329,6 @@ def battle_end(mouse_pos, mouse_press, font=None, default_size = ((width * DEFAU
 
 def pause(mouse_pos, mouse_press, font=None, default_size = ((width * DEFAULT_HEIGHT) / (height * DEFAULT_WIDTH)),):
     global paused
-    #'''problem: skills can go negative numbers while paused, lan multiplayer and local multiplayer must both working, when pausing in multiplayer, skills and other cooldowns and times won't be paused if on lan multiplayer, in local, if paused, all related timings such as skill cooldowns must be paused, but the total pause duration adds more cooldown to skills, which is a bug that needs to be fixed.'''
     if font is None:
         font = global_vars.get_font(100)
     if paused:
@@ -2029,23 +2341,23 @@ def pause(mouse_pos, mouse_press, font=None, default_size = ((width * DEFAULT_HE
             in_game_settings_button.draw(screen, mouse_pos)
         if mouse_press[0] and menu_game.is_clicked(mouse_pos):
             paused = False
+            global_vars.LAN_PAUSE_OPEN = False
             if global_vars.active_net_client is not None:
                 global_vars.active_net_client.disconnect()
                 global_vars.active_net_client = None
-                return 'opponent_left'
+                return 'back_to_menu'
             return 'back_to_menu'
-            
 
         if mouse_press[0] and resume_game.is_clicked(mouse_pos):
             paused = False
+            global_vars.LAN_PAUSE_OPEN = False
 
         if global_vars.active_net_client is None:
             if mouse_press[0] and restart_game.is_clicked(mouse_pos):
                 paused = False
+                global_vars.LAN_PAUSE_OPEN = False
                 reset_all()
                 return 'restart'
-                # fade(loading_screen_bg, game)
-                
 
             if mouse_press[0] and in_game_settings_button.is_clicked(mouse_pos):
                 settings(in_game=True)
@@ -3572,8 +3884,10 @@ def main_menu():
         main.clock.tick(main.FPS)
 
 def reset_all():
-    global fade_alpha, fading, fade_start_time, battle_result_recorded, winner
+    global fade_alpha, fading, fade_start_time, battle_result_recorded, winner, paused
+    paused = False
     global_vars.PAUSED = False
+    global_vars.LAN_PAUSE_OPEN = False
     global_vars.PAUSED_TOTAL_DURATION = 0
     global_vars.PAUSED_START = None
     battle_result_recorded = False  # Reset win tracking for new game
@@ -3587,22 +3901,11 @@ def reset_all():
         hero.freeze_sources = set()
         hero.root_sources = set()
         # clear internal status source lists used by `Player` methods
-        try:
-            hero._freeze_sources = []
-        except Exception:
-            pass
-        try:
-            hero._root_sources = []
-        except Exception:
-            pass
-        try:
-            hero._slow_sources = []
-        except Exception:
-            pass
-        try:
-            hero._silence_sources = []
-        except Exception:
-            pass
+        for _src_attr in ('_freeze_sources', '_root_sources', '_slow_sources', '_silence_sources'):
+            try:
+                setattr(hero, _src_attr, [])
+            except Exception:
+                pass
 
         # clear status flags; we will also call remove_movement_status to trigger any cleanup logic
         hero.frozen = False
@@ -3611,28 +3914,38 @@ def reset_all():
         hero.slowed = False
         hero.silenced = False
 
-        # Ensure symmetric removal (this clears derived state like speed_multiplier, atk_hasted, etc.)
-        try:
-            hero.remove_movement_status(1, source=None)
-        except Exception:
-            pass
-        try:
-            hero.remove_movement_status(2, source=None)
-        except Exception:
-            pass
-        try:
-            hero.remove_movement_status(3, source=None)
-        except Exception:
-            pass
-        try:
-            hero.remove_movement_status(4, source=None)
-        except Exception:
-            pass
+        for _st_type in (1, 2, 3, 4):
+            try:
+                hero.remove_movement_status(_st_type, source=None)
+            except Exception:
+                pass
+
         if hasattr(hero, 'atk_hasted'):
-            # print('ahah')
             default_atk_speed_with_bonus = hero.get_atk_speed()
-            hero.atk_hasted = False # removes the buff for forest ranger if possible
+            if getattr(hero, 'was_hasted', False):
+                hero.bonus_attack_speed_flat -= getattr(hero, 'haste_value', 0)
+                hero.speed = getattr(hero, 'default_speed', hero.speed)
+                hero.was_hasted = False
+                hero.attack_speed = hero.calculate_effective_as()
+                hero.basic_attack_cooldown = hero.calculate_basic_attack_interval()
+                hero.attacks[4].cooldown = hero.basic_attack_cooldown
+                hero.attacks_special[4].cooldown = hero.basic_attack_cooldown
+            hero.atk_hasted = False
+            hero.atk_haste_duration = 0
             hero.basic_attack_animation_speed = default_atk_speed_with_bonus
+
+        if hasattr(hero, 'jump_attack_pending'):
+            hero.jump_attack_pending = False
+            hero.jump_done = True
+            hero.get_jump_pos = 0
+            hero.jump_time = 0
+            hero.jump_attack_time = 0
+
+        if getattr(hero, 'using_sp', False):
+            hero.lifesteal += getattr(hero, 'hp_cost', 0)
+            hero.using_sp = False
+            hero.using_sp_duration = 0
+
         if hasattr(hero, 'invisible'):
             hero.invisible = False
             hero.casting_invisible = False
@@ -3640,13 +3953,38 @@ def reset_all():
         if hasattr(hero, 'flying'):
             hero.flying = False
             hero.flying_duration = 0
+
+        if hasattr(hero, 'player_atk1_2nd_index'):
+            hero.player_atk1_2nd_index = 0
+            hero.player_atk1_2nd_index_flipped = 0
+        if hasattr(hero, 'player_surf_index'):
+            hero.player_surf_index = 0
+            hero.player_surf_index_flipped = 0
+
+        if hasattr(hero, 'base_max_mana'):
+            hero.max_mana = hero.base_max_mana
+
+        if hasattr(hero, 'reset_dash'):
+            hero.reset_dash()
+
         hero.y_velocity = 0
         hero.x_velocity = 0
         hero.running = False
+        hero.facing_right = (getattr(hero, 'player_type', 1) == 1)
         hero.attacking1 = hero.attacking2 = hero.attacking3 = hero.sp_attacking = False
-        hero.basic_attacking = hero.sp_attacking = False
+        hero.basic_attacking = False
         hero.special_active = False
         hero.animation_done = False
+
+        hero._net_keys = None
+        hero._prev_net_keys = {}
+        hero._host_attacking1 = False
+        hero._host_attacking2 = False
+        hero._host_attacking3 = False
+        hero._host_sp_attacking = False
+        hero._host_basic_attacking = False
+        hero._host_prev_special_active = False
+        hero.last_basic_attack_time = -999999
 
         for attack in hero.attacks:
             attack.reduce_cd(True)
@@ -3657,6 +3995,12 @@ def reset_all():
         hero.mana = hero.max_mana
         hero.special = 0
         hero.temp_hp = hero.max_temp_hp
+        hero.last_health = hero.max_health
+        hero.last_mana = hero.max_mana
+        hero.last_temp_hp = hero.temp_hp
+        if hasattr(hero, 'last_health_regen'):
+            hero.health_regen = hero.last_health_regen
+
         if hasattr(hero, 'white_health_p1'):
             hero.white_health_p1 = hero.max_health
         if hasattr(hero, 'white_health_p2'):
@@ -3675,6 +4019,7 @@ def reset_all():
         hero.campaign_damage_mult = 1.0
         
         hero.immortality_activated = False
+        hero.immortality_duration = 0
         # Reset item cooldowns
         for item in hero.items:
             item.last_used = -item.cooldown if item.cooldown > 0 else 0
@@ -3683,14 +4028,13 @@ def reset_all():
         if hasattr(hero, 'target'):
             hero.target = None  # Force re-target selection on next update
         if hasattr(hero, 'botkey_skill1'):
-            # Reset all bot input keys
             hero.botkey_skill1 = hero.botkey_skill2 = hero.botkey_skill3 = hero.botkey_skill4 = False
             hero.botkey_right = hero.botkey_left = hero.botkey_jump = False
             hero.botkey_attack = False
             hero.botkey_special = False
             hero.forcemove_left = hero.forcemove_right = False
         if hasattr(hero, 'state'):
-            hero.state = ''  # Reset bot state machine
+            hero.state = ''
         if hasattr(hero, 'attack_state'):
             hero.attack_state = ''
         

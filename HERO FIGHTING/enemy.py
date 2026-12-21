@@ -158,6 +158,7 @@ class Enemy(pygame.sprite.Sprite):
         self.jumping = False
         self.running = False
         self.on_platform = None
+        self._prev_y_pos = self.y_pos
 
         self.name = self.NAME
         self.is_elite = False
@@ -167,6 +168,7 @@ class Enemy(pygame.sprite.Sprite):
         self.health = self.max_health
         self.basic_attack_damage = float(self.ATTACK_DAMAGE)
         self.speed = RUNNING_SPEED * self.SPEED_MULT
+        self.default_speed = self.speed
         self.attack_range = self.ATTACK_RANGE
         self.attack_cooldown = self.ATTACK_COOLDOWN
         self.animation_speed = self.ANIMATION_SPEED
@@ -374,7 +376,7 @@ class Enemy(pygame.sprite.Sprite):
             if rate is None or rate >= 1.0:
                 rate = 0.5
             if not self.slowed:
-                self.slow_speed = self.speed * max(0.0, rate)
+                self.slow_speed = self.default_speed * max(0.0, rate)
         if status in (1, 2):
             self.running = False
         setattr(self, flag, True)
@@ -432,6 +434,7 @@ class Enemy(pygame.sprite.Sprite):
         self.health = self.max_health
         self.basic_attack_damage *= dmg_mult
         self.speed *= speed_mult
+        self.default_speed = self.speed
         self.is_elite = bool(is_elite)
         if self.is_elite:
             self.name = f"Elite {self.NAME}"
@@ -644,6 +647,9 @@ class Enemy(pygame.sprite.Sprite):
     def _physics(self):
         if self.frozen and not self.jumping:
             return
+
+        self._prev_y_pos = self.y_pos
+        self.speed = self.default_speed
 
         # Carry along a moving platform before applying gravity
         prev_plat = self.on_platform

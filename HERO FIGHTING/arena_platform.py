@@ -456,10 +456,12 @@ class Platform(pygame.sprite.Sprite):
         """
         # Friction (affects horizontal movement speed while preserving active slows & Enemy compatibility)
         if self.friction != 1.0:
+            if not hasattr(player, 'default_speed'):
+                player.default_speed = player.speed
             if getattr(player, 'slowed', False) and getattr(player, 'slow_speed', 0) > 0:
                 base_speed = player.slow_speed
             else:
-                base_speed = getattr(player, 'default_speed', player.speed)
+                base_speed = player.default_speed
             player.speed = base_speed * self.friction
 
         # Bounce

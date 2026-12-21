@@ -1644,15 +1644,20 @@ def game(bg=None, net_client=None):
 
             main.hero1_group.draw(main.screen)
             main.hero1_group.update()
+
+            # Update & draw active summons (no-op when empty)
+            if global_vars.summon_display:
+                from summon import SummonManager
+                SummonManager.sync_enemy_lists(
+                    [h for h in (main.hero1, main.hero2, getattr(main, 'hero3', None)) if h is not None]
+                )
+                SummonManager.update(main.screen)
+                SummonManager.draw(main.screen)
+
             for hero in main.hero1_group:
                 hero.show_skill_info(main.screen, mouse_pos)
             for hero in main.hero2_group:
                 hero.show_skill_info(main.screen, mouse_pos)
-
-
-            #draw summon
-            # global_vars.summon_display.draw(main.screen)
-            # global_vars.summon_display.update()
 
             # Update anddddddddddddd draw attacks
             attack_display.update()
@@ -3690,6 +3695,8 @@ def reset_all():
             hero.attack_state = ''
         
     attack_display.empty()
+    from summon import SummonManager
+    SummonManager.clear()
 
 # NOTE: The mute button does not use this function
 from button import RectButton

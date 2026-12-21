@@ -482,6 +482,9 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
             wm.shift_timers(dt)
             shift_platform_timers(dt)
             _shift_attack_timers(dt)
+            if global_vars.summon_display:
+                from summon import SummonManager
+                SummonManager.shift_timers(dt)
             if hero_death_time is not None:
                 hero_death_time += dt
         paused = False
@@ -548,6 +551,13 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 # 4. Hero: draw sprite then update (inputs, physics, platform landing, bars)
                 main.hero1_group.draw(screen)
                 main.hero1_group.update()
+
+                # 4b. Active summons (no-op when empty)
+                if global_vars.summon_display:
+                    from summon import SummonManager
+                    SummonManager.sync_enemy_lists([hero1] + list(wm.enemy_group))
+                    SummonManager.update(screen)
+                    SummonManager.draw(screen)
 
                 # 5. Active attacks: update collisions/animations then draw on top of entities
                 attack_display.update()
@@ -633,6 +643,9 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
     finally:
         wm.cleanup()
         _clear_attacks()
+        if global_vars.summon_display:
+            from summon import SummonManager
+            SummonManager.clear()
         clear_platforms()
         global_vars.PAUSED = False
         global_vars.PAUSED_START = None

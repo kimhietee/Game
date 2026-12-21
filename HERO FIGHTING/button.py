@@ -3,6 +3,7 @@ from global_vars import get_font, screen, width, height, white, TEXT_ANTI_ALIASI
 import math
 import time
 import global_vars
+from path_helper import resource_path
 
 def draw_black_screen(opacity, color=(0,0,0), size=(0, 0, width, height)):
     base_opacity = 255 * opacity
@@ -664,7 +665,13 @@ class DisplaySkillInfo:
         'orange': (255,165,0), # level 3
         'maize': (251,236,93), # mana refund
         'ruby': (224, 17, 95), # level 4
+        'gold': (255, 215, 0),
+        'yellow': (255, 230, 80),
+        'gray': (160, 160, 160),
     }
+
+    _BG_CACHE = {}
+    _ICON_CACHE = {}
     
     def __init__(self, image_path, pos, skill_name, font_path=None, font_size=16, 
                  skill_icon_path=None, stats=None, info_text=None,
@@ -673,7 +680,17 @@ class DisplaySkillInfo:
         """
         Initialize enhanced skill info display.
         """
-        self.original_bg = pygame.image.load(image_path).convert_alpha()
+        if isinstance(image_path, pygame.Surface):
+            self.original_bg = image_path
+        else:
+            cached_bg = DisplaySkillInfo._BG_CACHE.get(image_path)
+            if cached_bg is None:
+                try:
+                    cached_bg = pygame.image.load(image_path).convert_alpha()
+                except Exception:
+                    cached_bg = pygame.image.load(resource_path(image_path)).convert_alpha()
+                DisplaySkillInfo._BG_CACHE[image_path] = cached_bg
+            self.original_bg = cached_bg
         self.padding = padding
         self.anchor = anchor
         self.pos = pos
@@ -694,10 +711,15 @@ class DisplaySkillInfo:
                 if isinstance(skill_icon_path, pygame.Surface):
                     self.skill_icon = skill_icon_path
                 else:
-                    self.skill_icon = pygame.image.load(skill_icon_path).convert_alpha()
-                # Scale icon to 75% of original size
-                # icon_size = int(self.skill_icon.get_width() * 0.75), int(self.skill_icon.get_height() * 0.75)
-                icon_size = 75, 75
+                    cached_icon = DisplaySkillInfo._ICON_CACHE.get(skill_icon_path)
+                    if cached_icon is None:
+                        try:
+                            cached_icon = pygame.image.load(skill_icon_path).convert_alpha()
+                        except Exception:
+                            cached_icon = pygame.image.load(resource_path(skill_icon_path)).convert_alpha()
+                        DisplaySkillInfo._ICON_CACHE[skill_icon_path] = cached_icon
+                    self.skill_icon = cached_icon
+                icon_size = (75, 75)
                 self.icon_scaled = pygame.transform.smoothscale(self.skill_icon, icon_size)
             except Exception as exc:
                 print('DisplaySkillInfo icon load error:', exc)
@@ -776,12 +798,20 @@ class DisplaySkillInfo:
         # Info text
         self.info_lines = []
         if info_text and isinstance(info_text, str):
-            info_lines = [line.strip() for line in info_text.split('@') if line.strip()]
-            for line in info_lines:
-                info_surf = self.font.render(line, global_vars.TEXT_ANTI_ALIASING, self.text_color)
-                self.info_lines.append(info_surf)
-                self.max_content_width = max(self.max_content_width, info_surf.get_width())
-                self.total_content_height += info_surf.get_height() + 5
+            raw_lines = [line.strip() for line in info_text.split('@')]
+            while raw_lines and not raw_lines[0]:
+                raw_lines.pop(0)
+            while raw_lines and not raw_lines[-1]:
+                raw_lines.pop()
+            for line in raw_lines:
+                if not line:
+                    self.info_lines.append(None)
+                    self.total_content_height += 8
+                else:
+                    info_surf = self.font.render(line, global_vars.TEXT_ANTI_ALIASING, self.text_color)
+                    self.info_lines.append(info_surf)
+                    self.max_content_width = max(self.max_content_width, info_surf.get_width())
+                    self.total_content_height += info_surf.get_height() + 5
 
         # gap between sections
         if self.stat_surfaces and self.info_lines:
@@ -801,9 +831,16 @@ class DisplaySkillInfo:
 
         # Position
         self.rect = self.background.get_rect()
-        setattr(self.rect, anchor, pos)
-        self.rect.clamp_ip(screen.get_rect())
+        self.set_pos(pos, anchor)
     
+    def set_pos(self, pos, anchor=None):
+        """Reposition cached tooltip without rebuilding surfaces."""
+        if anchor is not None:
+            self.anchor = anchor
+        self.pos = pos
+        setattr(self.rect, self.anchor, pos)
+        self.rect.clamp_ip(screen.get_rect())
+
     def _parse_color(self, color):
         """Convert color name or tuple to RGB tuple."""
         if isinstance(color, str):
@@ -862,8 +899,11 @@ class DisplaySkillInfo:
         if self.info_lines:
             y += 10
             for info_surf in self.info_lines:
-                screen.blit(info_surf, (x_base, y))
-                y += info_surf.get_height() + 5
+                if info_surf is None:
+                    y += 8
+                else:
+                    screen.blit(info_surf, (x_base, y))
+                    y += info_surf.get_height() + 5
 
 
 # ============================================================================

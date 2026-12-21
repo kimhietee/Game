@@ -76,7 +76,7 @@ special
 '''
 
 def display_inputs(key):
-        preset = ["^", "\/", "<", ">"]
+        preset = ["^", r"\/", "<", ">"]
         for index, i in enumerate(["UP", "DOWN", "LEFT", "RIGHT"]):
             if i == key:
                 return preset[index]
@@ -520,6 +520,17 @@ class Player(pygame.sprite.Sprite):
         self.iframes_tr = False
         # show logs
         self.DEBUG_IFRAMES = False
+
+        # Platform tracking: previous feet Y for accurate swept landing with custom gravity
+        self._prev_y_pos = self.y_pos
+
+        # Mouse skill casting state (rising-edge for skills 1-4/special, hold for basic)
+        self._prev_mouse_left = False
+        self._mouse_input_frame = -1
+        self._cached_mouse_inputs = {
+            'skill1': False, 'skill2': False, 'skill3': False,
+            'skill4': False, 'basic': False, 'special': False,
+        }
 
     
     
@@ -1249,7 +1260,7 @@ class Player(pygame.sprite.Sprite):
         #         elif bonus_type == "atk_flat":
         #             self.basic_attack_damage += bonus_value
 
-    '''
+    r'''
     Image Loading Function Reference
     Each function loads a sequence of .png images from a specified folder, applies optional scaling and rotation, and returns a list of Pygame surfaces (frames). Use the correct function depending on the numbering format and modifications like flipping or rotating.
 
@@ -1415,7 +1426,7 @@ class Player(pygame.sprite.Sprite):
                     rotation=rotate)
             
     def load_img_frames(self, folder, count, starts_at_zero=False, size=1):
-        '''
+        r'''
         assets\characters\Fire wizard\slash pngs\Attack_1_1.png
         assets\characters\Fire wizard\slash pngs\Attack_1_2.png
         '''
@@ -1428,7 +1439,7 @@ class Player(pygame.sprite.Sprite):
         return images
     
     def load_img_frames_rotate(self, folder, count, starts_at_zero=False, size=1, rotate=0):
-        '''
+        r'''
         assets\characters\Fire wizard\slash pngs\Attack_1_1.png
         assets\characters\Fire wizard\slash pngs\Attack_1_2.png
         ''' # same, add rotate
@@ -1472,7 +1483,7 @@ class Player(pygame.sprite.Sprite):
     
     
     def load_img_frames_flipped(self, folder, count, starts_at_zero=False, size=1):
-        '''
+        r'''
         assets\characters\Fire wizard\slash pngs\Attack_1_1.png
         assets\characters\Fire wizard\slash pngs\Attack_1_2.png
         ''' # same but rotate flip
@@ -1486,7 +1497,7 @@ class Player(pygame.sprite.Sprite):
         return images
     
     def load_img_frames_flipped_rotate(self, folder, count, starts_at_zero=False, size=1, rotate=0):
-        '''
+        r'''
         assets\characters\Fire wizard\slash pngs\Attack_1_1.png
         assets\characters\Fire wizard\slash pngs\Attack_1_2.png
         ''' # same but rotate flip
@@ -3077,42 +3088,85 @@ class Player(pygame.sprite.Sprite):
     
     # ------------------------ Core Player Input Methods ------------------------
     
+    def can_accept_mouse_skills(self) -> bool:
+        """Return True when this entity may be controlled by clicking its HUD skill icons."""
+        if global_vars.PAUSED or self.is_dead() or getattr(self, 'is_summon', False):
+            return False
+        nc = global_vars.active_net_client
+        if nc is not None:
+            return nc.phase == 'playing' and self.player_type == nc.my_player_type
+        if global_vars.SINGLE_MODE_ACTIVE:
+            if self.player_type == 2:
+                return False
+            if self.player_type == 1 and global_vars.HERO1_BOT:
+                return False
+        return True
+
+    def get_mouse_skill_inputs(self, mouse_pos=None, mouse_pressed=None, frame_id=None) -> dict:
+        """Poll HUD skill icon clicks/holds.
+
+        Skills 1-4 and Special fire on left-button rising edge; Basic Attack can be held.
+        Passing frame_id caches once per rendered frame so LAN send_input() and
+        Player.inputs() never consume the same rising edge twice.
+        """
+        empty = {
+            'skill1': False, 'skill2': False, 'skill3': False,
+            'skill4': False, 'basic': False, 'special': False,
+        }
+        if frame_id is not None and frame_id == self._mouse_input_frame and mouse_pos is None and mouse_pressed is None:
+            return self._cached_mouse_inputs
+
+        if not self.can_accept_mouse_skills() or not hasattr(self, 'attacks'):
+            self._prev_mouse_left = False
+            if frame_id is not None:
+                self._mouse_input_frame = frame_id
+                self._cached_mouse_inputs = empty
+            return empty
+
+        pos = pygame.mouse.get_pos() if mouse_pos is None else mouse_pos
+        left_down = bool(pygame.mouse.get_pressed()[0]) if mouse_pressed is None else bool(mouse_pressed[0])
+        just_clicked = left_down and not self._prev_mouse_left
+        self._prev_mouse_left = left_down
+
+        active_list = self.attacks_special if getattr(self, 'special_active', False) else self.attacks
+        res = dict(empty)
+        for i in range(4):
+            if i < len(active_list) and active_list[i].skill_rect.collidepoint(pos):
+                res[f'skill{i + 1}'] = just_clicked
+        if len(active_list) > 4 and active_list[4].skill_rect.collidepoint(pos):
+            res['basic'] = left_down
+        if not getattr(self, 'special_active', False) and len(self.attacks) > 5:
+            if self.attacks[5].skill_rect.collidepoint(pos):
+                res['special'] = just_clicked
+
+        if frame_id is not None:
+            self._mouse_input_frame = frame_id
+            self._cached_mouse_inputs = res
+        return res
+
     def inputs(self,):
         """Base user input collection from saved hotkeys on controls.
         \nHandles input for all heroes"""
+        fid = global_vars.FRAME_COUNTER if getattr(global_vars, 'FRAME_COUNTER', 0) > 0 else None
         # ── NETWORK MULTIPLAYER OVERRIDE ──────────────────────────
         nc = global_vars.active_net_client
         if nc is not None and nc.phase == 'playing':
-            # ── Own hero: local keyboard with P1 keybinds ─────────────────────
-            # We bypass the server-echo round-trip entirely.  This gives instant
-            # response and — critically — means we NEVER pass the server's
-            # attacking-flag snapshot back through is_not_attacking(), which was
-            # blocking player_movement() on P2 every frame a skill was active
-            # on P1's simulation of hero2.
-            #
-            # P1 keybinds are used regardless of player_type: when P2 connects
-            # from their own machine they use their locally configured P1 controls
-            # (P2 keybinds are only for local split-screen PvP on one machine).
             if self.player_type == nc.my_player_type:
                 keybinds = key.read_settings()
                 raw_keys = pygame.key.get_pressed()
+                mouse_in = self.get_mouse_skill_inputs(frame_id=fid)
                 self.input(
-                    raw_keys[keybinds['skill_1_p1'][0]],
-                    raw_keys[keybinds['skill_2_p1'][0]],
-                    raw_keys[keybinds['skill_3_p1'][0]],
-                    raw_keys[keybinds['skill_4_p1'][0]],
+                    raw_keys[keybinds['skill_1_p1'][0]] or mouse_in['skill1'],
+                    raw_keys[keybinds['skill_2_p1'][0]] or mouse_in['skill2'],
+                    raw_keys[keybinds['skill_3_p1'][0]] or mouse_in['skill3'],
+                    raw_keys[keybinds['skill_4_p1'][0]] or mouse_in['skill4'],
                     raw_keys[keybinds['right_move_p1'][0]],
                     raw_keys[keybinds['left_move_p1'][0]],
                     raw_keys[keybinds['jump_p1'][0]],
-                    raw_keys[keybinds['basic_atk_p1'][0]],   # level-triggered: hold to spam
-                    raw_keys[keybinds['sp_skill_p1'][0]],
+                    raw_keys[keybinds['basic_atk_p1'][0]] or mouse_in['basic'],   # level-triggered: hold to spam
+                    raw_keys[keybinds['sp_skill_p1'][0]] or mouse_in['special'],
                 )
                 return
-            # ── Opponent hero: server-broadcast keys + rising-edge ─────────────
-            # Rising-edge prevents duplicate Attack_Display spawns caused by
-            # apply_hero_state() resetting attacking flags before the authoritative
-            # snapshot arrives (1–3 frames of latency).
-            # _apply_damage() / _apply_heal() are guarded → cosmetic only.
             k = self._net_keys if (hasattr(self, '_net_keys') and self._net_keys) else {}
             prev_k = getattr(self, '_prev_net_keys', {})
             def _re(key):
@@ -3142,23 +3196,21 @@ class Player(pygame.sprite.Sprite):
             return
         # ── END NON-MULTIPLAYER _net_keys ──────────────────────────
 
-        # print("Entered Player.py")
-        keybinds=key.read_settings()
+        keybinds = key.read_settings()
         self.keys = pygame.key.get_pressed()
+        mouse_in = self.get_mouse_skill_inputs(frame_id=fid)
+        p = 'p1' if self.player_type == 1 else 'p2'
         self.input(
-            (self.keys[keybinds['skill_1_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['skill_1_p2'][0]]), 
-            (self.keys[keybinds['skill_2_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['skill_2_p2'][0]]), 
-            (self.keys[keybinds['skill_3_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['skill_3_p2'][0]]), 
-            (self.keys[keybinds['skill_4_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['skill_4_p2'][0]]),
-
-            (self.keys[keybinds['right_move_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['right_move_p2'][0]]),
-            (self.keys[keybinds['left_move_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['left_move_p2'][0]]),
-            (self.keys[keybinds['jump_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['jump_p2'][0]]),
-
-            (self.keys[keybinds['basic_atk_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['basic_atk_p2'][0]]),
-
-            (self.keys[keybinds['sp_skill_p1'][0]]) if self.player_type == 1 else (self.keys[keybinds['sp_skill_p2'][0]])
-            )
+            bool(self.keys[keybinds[f'skill_1_{p}'][0]]) or mouse_in['skill1'],
+            bool(self.keys[keybinds[f'skill_2_{p}'][0]]) or mouse_in['skill2'],
+            bool(self.keys[keybinds[f'skill_3_{p}'][0]]) or mouse_in['skill3'],
+            bool(self.keys[keybinds[f'skill_4_{p}'][0]]) or mouse_in['skill4'],
+            bool(self.keys[keybinds[f'right_move_{p}'][0]]),
+            bool(self.keys[keybinds[f'left_move_{p}'][0]]),
+            bool(self.keys[keybinds[f'jump_{p}'][0]]),
+            bool(self.keys[keybinds[f'basic_atk_{p}'][0]]) or mouse_in['basic'],
+            bool(self.keys[keybinds[f'sp_skill_{p}'][0]]) or mouse_in['special'],
+        )
 #sp=-0.1, default=-0.2 jump=-0.05
     def is_grounded(self):
         """Return True when standing on the ground or an active platform."""
@@ -3277,7 +3329,7 @@ class Player(pygame.sprite.Sprite):
                         from heroes import Attack_Display
                         for x in [-150, -50, 50, 150]:
                             attack_display.add(Attack_Display(
-                                x=self.rect.centerx + x, y=DEFAULT_Y_POS - 28,
+                                x=self.rect.centerx + x, y=self.y_pos - 28,
                                 frames=item.attack_frames,
                                 frame_duration=item.attack_frame_duration,
                                 repeat_animation=item.attack_repeat,
@@ -3357,6 +3409,11 @@ class Player(pygame.sprite.Sprite):
         else:
             self.restore_hitbox()
 
+    def _sync_rect_to_pos(self):
+        """Sync sprite rect and hitbox_rect to (self.x_pos, self.y_pos)."""
+        self.rect.midbottom = (self.x_pos, self.y_pos)
+        self.update_hitbox()
+
     # Phased out code (since I don't use super.init)
     def update(self):
         self.i_frames()
@@ -3423,7 +3480,7 @@ class Player(pygame.sprite.Sprite):
             # Update the player status (health and mana bars)
             self.player_status(self.health, self.mana, self.special)
 
-        self.update_hitbox()
+        self._sync_rect_to_pos()
 
         # update neccesities
         if global_vars.DRAW_DISTANCE:
@@ -3442,12 +3499,23 @@ class Player(pygame.sprite.Sprite):
             if prev_plat is not None:
                 if prev_plat.active and not getattr(prev_plat, '_broken', False):
                     self.x_pos += getattr(prev_plat, 'delta_x', 0.0)
-                    self.y_pos += getattr(prev_plat, 'delta_y', 0.0)
+                    hitbox = prev_plat.hitbox_rect
+                    in_bounds = (hitbox.left - prev_plat.edge_forgiveness) <= self.x_pos <= (hitbox.right + prev_plat.edge_forgiveness)
+                    # Stay cleanly latched onto moving platforms unless jumping upward or walking off edge
+                    if self.y_velocity >= 0 and in_bounds:
+                        self.y_pos = hitbox.top
+                        self.y_velocity = 0
+                        self.jumping = False
+                        if self.stunned:
+                            self.stunned = False
+                        landed_platform = prev_plat
+                    else:
+                        self.on_platform = None
                 else:
                     self.on_platform = None
                     prev_plat = None
 
-            if self.y_velocity > 0:
+            if landed_platform is None and self.y_velocity > 0:
                 for plat in active_platforms:
                     if plat.check_landing(self):
                         landed_platform = plat
@@ -3458,8 +3526,7 @@ class Player(pygame.sprite.Sprite):
                 self.player_jump_index = 0
                 self.player_jump_index_flipped = 0
                 landed_platform.apply_effects(self, just_landed=(prev_plat is not landed_platform))
-                self.rect.midbottom = (self.x_pos, self.y_pos)
-                self.update_hitbox()
+                self._sync_rect_to_pos()
             else:
                 self.on_platform = None
 
@@ -3471,13 +3538,17 @@ class Player(pygame.sprite.Sprite):
             self.on_platform = None
             if self.stunned:
                 self.stunned = False
-            self.rect.midbottom = (self.x_pos, self.y_pos)
-            self.update_hitbox()
+            self._sync_rect_to_pos()
+        elif landed_platform is None and self.y_pos < DEFAULT_Y_POS and self.y_velocity > 0:
+            # Walking off a platform edge triggers falling state
+            self.jumping = True
+
         if self.y_pos > DEFAULT_Y_POS - JUMP_LOGIC_EXECUTE_ANIMATION:
             self.player_jump_index = 0
             self.player_jump_index_flipped = 0  
         self.inputs()
-        self.move_to_screen()  
+        self.move_to_screen()
+        self._prev_y_pos = self.y_pos  
 
 
 

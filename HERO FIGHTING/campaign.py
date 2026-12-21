@@ -24,7 +24,7 @@ from global_vars import (
 )
 import heroes as main
 from button import ImageButton, RectButton, create_title, create_bordered_title, draw_black_screen
-from platform import (
+from arena_platform import (
     clear_platforms,
     draw_platforms,
     load_platforms_from_list,
@@ -482,6 +482,9 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
             wm.shift_timers(dt)
             shift_platform_timers(dt)
             _shift_attack_timers(dt)
+            if global_vars.summon_display:
+                from summon import SummonManager
+                SummonManager.shift_timers(dt)
             if hero_death_time is not None:
                 hero_death_time += dt
         paused = False
@@ -493,6 +496,7 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
 
     try:
         while True:
+            global_vars.FRAME_COUNTER += 1
             now = pygame.time.get_ticks()
             mouse_pos = pygame.mouse.get_pos()
 
@@ -548,6 +552,13 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 main.hero1_group.draw(screen)
                 main.hero1_group.update()
 
+                # 4b. Active summons (no-op when empty)
+                if global_vars.summon_display:
+                    from summon import SummonManager
+                    SummonManager.sync_enemy_lists([hero1] + list(wm.enemy_group))
+                    SummonManager.update(screen)
+                    SummonManager.draw(screen)
+
                 # 5. Active attacks: update collisions/animations then draw on top of entities
                 attack_display.update()
                 attack_display.draw(screen)
@@ -560,6 +571,9 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 screen.blit(main.hp_icon, main.hp_icon_p1_rect)
                 screen.blit(main.mana_icon, main.mana_icon_p1_rect)
                 hero1.show_skill_info(screen, mouse_pos)
+                for it in hero1.items:
+                    if getattr(it, 'ingame_rect', None) and it.ingame_rect.collidepoint(mouse_pos):
+                        it.update(mouse_pos, anchor='topleft', include_live_cd=True)
 
                 # 7. Pause button, Timer, Level Banner, and Wave HUD
                 campaign_ingame_button.draw(screen, mouse_pos)
@@ -629,6 +643,9 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
     finally:
         wm.cleanup()
         _clear_attacks()
+        if global_vars.summon_display:
+            from summon import SummonManager
+            SummonManager.clear()
         clear_platforms()
         global_vars.PAUSED = False
         global_vars.PAUSED_START = None

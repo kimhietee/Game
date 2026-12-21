@@ -350,9 +350,6 @@ GAME_FADE_IN = 1500
 winner = None
 battle_result_recorded = False  # Flag to prevent recording win multiple times per battle
 paused = False
-
-# Add a global variable to track the pause state
-is_paused = False
 xaxa = pygame.time.Clock()
 
 
@@ -788,8 +785,8 @@ import time
 # Render runs at 60 FPS; this is only how often the host SENDS snapshots over the
 # socket. 30Hz halves bandwidth/CPU and is gentler on a slow (WiFi) client; bump
 # to 60 to A/B test tighter sync on a fast link.
-NET_STATE_TICK_HZ = global_vars.FPS
-NET_STATE_TICK_MS = NET_STATE_TICK_HZ#1000 / NET_STATE_TICK_HZ
+NET_STATE_TICK_HZ = 30
+NET_STATE_TICK_MS = 1000 / NET_STATE_TICK_HZ
 
 def serialize_hero(h):
 
@@ -1001,10 +998,6 @@ def apply_hero_state(h, s, x=None, y=None):
     # ── Cooldowns ──
     now = pygame.time.get_ticks()
 
-    for i, cooldown in enumerate(s['skills_cd']):
-        if i < len(h.attacks):
-            h.attacks[i]
-
     for i, cd in enumerate(s.get('skills_cd', [])):
         if i < len(h.attacks):
             skill = h.attacks[i]
@@ -1146,7 +1139,7 @@ def interp_xy(prev, latest, t0, t1, hero_key, render_time):
     return ls['x'], ls['y']
 
 def game(bg=None, net_client=None):
-    global winner, paused, is_paused, battle_result_recorded
+    global winner, paused, battle_result_recorded
     if global_vars.active_net_client is not None:
         global_vars.active_net_client.phase = 'playing'
         global_vars.active_net_client.declared_winner = None  # reset from any previous game
@@ -1235,10 +1228,7 @@ def game(bg=None, net_client=None):
 
     disable_debug = not getattr(global_vars, 'DEV_MODE', False)
     while True:
-        # print(main.hero1.mana)
-        
-            
-        
+        global_vars.FRAME_COUNTER += 1
         keys = pygame.key.get_pressed()
         mouse_pos = pygame.mouse.get_pos()
         mouse_press = pygame.mouse.get_pressed()
@@ -1321,9 +1311,6 @@ def game(bg=None, net_client=None):
                 if ingame_menu_button.is_clicked(event.pos):
                     paused = True 
                 
-            # Toggle pause state when the pause key is pressed
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_p:
-                is_paused = not is_paused
             if not disable_debug:
                 if keys[main.pygame.K_6]:
                     main.hero1.health += 20
@@ -1506,44 +1493,26 @@ def game(bg=None, net_client=None):
                     main.hero2._net_keys = p2_keys
                 global_vars.active_net_client.consume_opponent_presses()
 
-                # Send MY keys to server this frame
+                # Send MY keys (plus mouse skill bar clicks) to server this frame
                 keybinds = key.read_settings()
                 raw_keys = pygame.key.get_pressed()
-                if my_type == 1:
-                    my_keys = {
-                        'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
-                        'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
-                        'up':      bool(raw_keys[keybinds['jump_p1'][0]]),
-                        'basic':   bool(raw_keys[keybinds['basic_atk_p1'][0]]),
-                        'skill1':  bool(raw_keys[keybinds['skill_1_p1'][0]]),
-                        'skill2':  bool(raw_keys[keybinds['skill_2_p1'][0]]),
-                        'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]),
-                        'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]),
-                        'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]),
-                    }
-                else:
-                    my_keys = {
-                        'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
-                        'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
-                        'up':      bool(raw_keys[keybinds['jump_p1'][0]]),
-                        'basic':   bool(raw_keys[keybinds['basic_atk_p1'][0]]),
-                        'skill1':  bool(raw_keys[keybinds['skill_1_p1'][0]]),
-                        'skill2':  bool(raw_keys[keybinds['skill_2_p1'][0]]),
-                        'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]),
-                        'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]),
-                        'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]),
-                    }
-                    # my_keys = {
-                    #     'left':    bool(raw_keys[keybinds['left_move_p2'][0]]),
-                    #     'right':   bool(raw_keys[keybinds['right_move_p2'][0]]),
-                    #     'up':      bool(raw_keys[keybinds['jump_p2'][0]]),
-                    #     'basic':   bool(raw_keys[keybinds['basic_atk_p2'][0]]),
-                    #     'skill1':  bool(raw_keys[keybinds['skill_1_p2'][0]]),
-                    #     'skill2':  bool(raw_keys[keybinds['skill_2_p2'][0]]),
-                    #     'skill3':  bool(raw_keys[keybinds['skill_3_p2'][0]]),
-                    #     'skill4':  bool(raw_keys[keybinds['skill_4_p2'][0]]),
-                    #     'special': bool(raw_keys[keybinds['sp_skill_p2'][0]]),
-                    # }
+                local_hero = main.hero1 if my_type == 1 else main.hero2
+                m_keys = (
+                    local_hero.get_mouse_skill_inputs(frame_id=global_vars.FRAME_COUNTER)
+                    if local_hero is not None and hasattr(local_hero, 'get_mouse_skill_inputs')
+                    else {}
+                )
+                my_keys = {
+                    'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
+                    'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
+                    'up':      bool(raw_keys[keybinds['jump_p1'][0]]),
+                    'basic':   bool(raw_keys[keybinds['basic_atk_p1'][0]]) or bool(m_keys.get('basic', False)),
+                    'skill1':  bool(raw_keys[keybinds['skill_1_p1'][0]]) or bool(m_keys.get('skill1', False)),
+                    'skill2':  bool(raw_keys[keybinds['skill_2_p1'][0]]) or bool(m_keys.get('skill2', False)),
+                    'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]) or bool(m_keys.get('skill3', False)),
+                    'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]) or bool(m_keys.get('skill4', False)),
+                    'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]) or bool(m_keys.get('special', False)),
+                }
                 global_vars.active_net_client.send_input(my_keys)
                 # P1 is the HP authority — report hero HPs to server every frame
                 if global_vars.active_net_client.my_player_type == 1: # must use the hero_group, not individual (will work for now)
@@ -1675,19 +1644,31 @@ def game(bg=None, net_client=None):
 
             main.hero1_group.draw(main.screen)
             main.hero1_group.update()
+
+            # Update & draw active summons (no-op when empty)
+            if global_vars.summon_display:
+                from summon import SummonManager
+                SummonManager.sync_enemy_lists(
+                    [h for h in (main.hero1, main.hero2, getattr(main, 'hero3', None)) if h is not None]
+                )
+                SummonManager.update(main.screen)
+                SummonManager.draw(main.screen)
+
             for hero in main.hero1_group:
                 hero.show_skill_info(main.screen, mouse_pos)
             for hero in main.hero2_group:
                 hero.show_skill_info(main.screen, mouse_pos)
 
-
-            #draw summon
-            # global_vars.summon_display.draw(main.screen)
-            # global_vars.summon_display.update()
-
             # Update anddddddddddddd draw attacks
             attack_display.update()
             attack_display.draw(main.screen)
+
+            # In-game equipped item hover tooltips (drawn on top of entities/attacks)
+            for _hero_ref, _anchor in ((main.hero1, 'topleft'), (main.hero2, 'topright')):
+                if _hero_ref is not None and getattr(_hero_ref, 'items', None):
+                    for _it in _hero_ref.items:
+                        if getattr(_it, 'ingame_rect', None) and _it.ingame_rect.collidepoint(mouse_pos):
+                            _it.update(mouse_pos, anchor=_anchor, include_live_cd=True)
 
             
             
@@ -3714,6 +3695,8 @@ def reset_all():
             hero.attack_state = ''
         
     attack_display.empty()
+    from summon import SummonManager
+    SummonManager.clear()
 
 # NOTE: The mute button does not use this function
 from button import RectButton

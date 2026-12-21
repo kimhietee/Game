@@ -347,6 +347,9 @@ class Attacks:
         self.skill_desc:str = skill_desc
 
         self.remaining_ms = 0 # used to check the current cooldown (LAN)
+        self.info_bubble = None
+        self._tooltip_cache_key = None
+        self._press_flash_surf = None
 
 
     def reduce_cd(self, val=False):
@@ -540,6 +543,25 @@ class Attacks:
                 ))
                 screen.blit(self.skill_img, self.skill_rect)
 
+        # Subtle mouse hover / press visual feedback for controllable HUD icons
+        if owner is not None and hasattr(owner, 'can_accept_mouse_skills') and owner.can_accept_mouse_skills():
+            mouse_pos = pygame.mouse.get_pos()
+            if self.skill_rect.collidepoint(mouse_pos) and not current_is_disabled:
+                is_pressed = bool(pygame.mouse.get_pressed()[0])
+                if is_pressed:
+                    if self._press_flash_surf is None or self._press_flash_surf.get_size() != self.skill_rect.size:
+                        self._press_flash_surf = pygame.Surface(self.skill_rect.size, pygame.SRCALPHA)
+                        self._press_flash_surf.fill((255, 255, 255, 45))
+                    screen.blit(self._press_flash_surf, self.skill_rect)
+                    pygame.draw.rect(screen, (255, 225, 90), self.skill_rect, 3)
+                else:
+                    if self.special_skill:
+                        border_col = (255, 215, 0) if special >= max_special else (140, 140, 150)
+                    else:
+                        can_use = self.is_ready() and (self.is_basic_attack or mana >= self.mana_cost)
+                        border_col = (235, 240, 255) if can_use else (140, 140, 150)
+                    pygame.draw.rect(screen, border_col, self.skill_rect, 2)
+
         # Draw the key text below the skill icon
         if key_text:
             key_font = global_vars.get_font(self.mana_font_size)
@@ -573,12 +595,21 @@ class Attacks:
         self.skill_count = n
 
     def update_stat_info(self):
-        '''updates the latest mana cost and cooldown.
-        
-        if damage is set to 0, auto calculate damage.'''
+        '''updates the latest mana cost, cooldown, and dynamic combat stats.'''
+        is_basic = (
+            getattr(self, 'is_basic_attack', False)
+            or self.skill_name == 'Basic Attack'
+            or (self.hero is not None and self.skill_rect == getattr(self.hero, 'basic_icon_rect', None))
+        )
         if type(self.skill_stats) == dict:
+            if is_basic and self.hero is not None:
+                self.cooldown = self.hero.calculate_basic_attack_interval()
+                dmg_mult_val = DEFAULT_BASIC_ATK_DMG_BONUS if getattr(self.hero, 'special_active', False) else 1.0
+                self.skill_stats['Damage'] = [round(self.hero.basic_attack_damage * dmg_mult_val, 2), 'red']
+                self.skill_stats['Attack Speed'] = [int(self.hero.calculate_effective_as()), 'white']
+
             for name, value in self.skill_stats.items():
-                if name == 'Damage':
+                if name == 'Damage' and not is_basic:
                     if type(self.skill_stats['Damage']) == list:
                         self.skill_stats['Damage'][0] = round(self.damage, 2)
                 elif name == 'Heal':
@@ -590,33 +621,32 @@ class Attacks:
                             break
                         self.skill_stats['Mana as Damage'][0] = round(self.damage * self.mana_refund, 2)
 
-                    # else: # for basic attack damage, don't use list (im confused)
-                    #     if self.hero is not None:
-                    #         self.skill_stats['Damage'] = [self.hero.basic_attack_damage+123, 'red']
-        
-            # by default
-            self.skill_stats['Mana Cost'] = [self.mana_cost, 'cyan']
-            self.skill_stats['Cooldown'] = [f'{self.cooldown / 1000:.1f}s', 'white']
+            if self.special_skill:
+                self.skill_stats['Special Cost'] = [f'{MAX_SPECIAL}', 'gold']
+            elif is_basic:
+                self.skill_stats['Cooldown'] = [f'{self.cooldown / 1000:.2f}s', 'white']
+            else:
+                self.skill_stats['Mana Cost'] = [self.mana_cost, 'cyan']
+                self.skill_stats['Cooldown'] = [f'{self.cooldown / 1000:.1f}s', 'white']
 
     def display_info(self, screen, mouse_pos):
-        if self.skill_rect.collidepoint(mouse_pos):
-            self.hovered = True
-        else:
-            self.hovered = False
-
-        # text = [
-        #     self.skill_name,
-        #     self.skill_stats,
-        #     self.skill_desc
-        # ]
+        self.hovered = self.skill_rect.collidepoint(mouse_pos)
+        if not self.hovered:
+            return
 
         self.update_stat_info()
 
-        if self.hovered:
+        stats_key = (
+            tuple((k, tuple(v) if isinstance(v, list) else v) for k, v in self.skill_stats.items())
+            if isinstance(self.skill_stats, dict) else self.skill_stats
+        )
+        cache_key = (self.skill_name, stats_key, self.skill_desc, id(self.skill_img))
+
+        if self.info_bubble is None or cache_key != self._tooltip_cache_key:
             from button import DisplaySkillInfo
             self.info_bubble = DisplaySkillInfo(
                 image_path=text_box_img,
-                pos=mouse_pos,  # Will be updated based on skill icon position
+                pos=mouse_pos,
                 skill_name=self.skill_name,
                 skill_icon_path=self.skill_img,
                 stats=self.skill_stats,
@@ -625,19 +655,9 @@ class Attacks:
                 font_size=font_size * 1.2,
                 anchor='midbottom'
             )
-            # info_bubble = ImageBro(
-            #         image_path=text_box_img,
-            #         pos=mouse_pos,
-            #         text=text,
-            #         font_path=global_vars.FONT_PATH,
-            #         font_size=font_size * 1.05,
-            #         text_color='green',
-            #         player_info=True,
-            #         text_scale=1.3,  # Full size
-            #         anchor='midbottom'
-            #     )
-                
-            # info_bubble.drawing_info(screen)
+            self._tooltip_cache_key = cache_key
+        else:
+            self.info_bubble.set_pos(mouse_pos, anchor='midbottom')
 
     def update(self, screen, mana, special=0, player_type=0, player=None, skill_name='', skill_desc='', mouse_pos=None):
         self.draw_skill_icon(screen, mana, special, player_type, player=player)
@@ -1726,10 +1746,12 @@ item_data = loader.loadFile(item_data)
 class Item:
     def __init__(self, name, image_path, bonus_type, bonus_value, description="", cooldown=0, attack_frames=None, attack_count=None, attack_frame_duration=100, attack_repeat=1, starts_at_zero=False, size=1, sound_path=None, frame_type="frames"):
         self.name = name
-        self.image = pygame.transform.scale(pygame.image.load(image_path).convert_alpha(), (75, 75))
+        self.image = pygame.transform.scale(pygame.image.load(resource_path(image_path)).convert_alpha(), (75, 75))
+        self.small_image = pygame.transform.scale(self.image, (25, 25))
         self.bonus_type = bonus_type  # list, e.g., ["str_per", "str_flat", "hp_regen_per"]
         self.bonus_value = [float(v) for v in bonus_value]  # Always floats for consistency
         self.rect = self.image.get_rect(center=center_pos)
+        self.ingame_rect = None
         self.description = description  # Optional description
         self.cooldown = cooldown  # in seconds
         self.last_used = -self.cooldown if self.cooldown > 0 else 0  # timestamp in seconds
@@ -1737,6 +1759,8 @@ class Item:
         # for items with ability
         self.last_used_time = -cooldown  # raw pygame.time.get_ticks() value when used
         self._last_used_paused_total = 0   # global_vars.PAUSED_TOTAL_DURATION snapshot at use
+        self._tooltip_bubble = None
+        self._tooltip_cache_key = None
 
 
         # Attack display properties
@@ -1768,10 +1792,9 @@ class Item:
                 tuple if typ == 'spritesheet' (column, rows)
         '''
         if typ == "frames":
-            print(count, typ)
             images = []
             for i in range(count):
-                img_path = (fr'{folder}{i + 1 - starts_at_zero}.png')
+                img_path = resource_path(fr'{folder}{i + 1 - starts_at_zero}.png')
                 image = pygame.transform.flip(pygame.image.load(img_path).convert_alpha(), flipped, False)
                 image = pygame.transform.rotozoom(image, 0, size)
                 images.append(image)
@@ -1779,16 +1802,17 @@ class Item:
             
         else: # spritesheeet
             from heroes import load_attack, load_attack_flipped 
+            resolved_sheet = resource_path(folder)
             if not flipped: # normal
                 return load_attack(
-                    filepath=folder,
+                    filepath=resolved_sheet,
                     columns=count[0], 
                     rows=count[1], 
                     scale=size, 
                     rotation=rotate)
             else:
                 return load_attack_flipped(
-                    filepath=folder,
+                    filepath=resolved_sheet,
                     columns=count[0], 
                     rows=count[1], 
                     scale=size, 
@@ -1881,15 +1905,109 @@ class Item:
                 info_list.append(f"{nice_name}: {formatted_val}")
         return info_list
 
+    def _stat_color(self, typ, val):
+        if typ in ("heal_when_low", "immortality", "temp_hp_increase", "spawn_flame"):
+            return 'orange'
+        if val < 0 or typ in ("dmg_increase_per", "health_cost_per"):
+            return 'red'
+        if typ in ("mana_per", "mana_flat", "mana_regen_per", "mana_regen_flat", "mana_refund_per",
+                   "mana_reduce_per", "int_per", "int_flat", "spell_dmg_per", "cd_reduce_per",
+                   "sp_increase_per", "spell_lifesteal_per"):
+            return 'cyan'
+        if typ in ("crit_chance_per", "crit_dmg_per"):
+            return 'orange'
+        if typ in ("atk_per", "atk_flat", "atk_speed_flat", "atk_speed_per", "str_per", "str_flat",
+                   "dmg_return_per", "mana_burn_per", "mana_burn_per_dmg", "mana_burn_flat",
+                   "mana_burn_flat_dmg_per"):
+            return 'red'
+        return 'green'
+
+    def generate_tooltip_stats(self, include_live_cd=False):
+        display_map = {
+            "str_per": "Strength",
+            "str_flat": "Strength",
+            "int_per": "Intelligence",
+            "int_flat": "Intelligence",
+            "agi_per": "Agility",
+            "agi_flat": "Agility",
+            "all_stats_per": "All Stats",
+            "all_stats_flat": "All Stats",
+            "heal_when_low": "Convalescent",
+            "extra_temp_hp": "Absorption",
+            "immortality": "Immortality",
+            "temp_hp_increase": "Safeguard",
+            "hp_per": "Max HP",
+            "hp_flat": "Max HP",
+            "hp_regen_per": "HP Regen",
+            "hp_regen_flat": "HP Regen",
+            "mana_per": "Max Mana",
+            "mana_flat": "Max Mana",
+            "mana_regen_per": "Mana Regen",
+            "mana_regen_flat": "Mana Regen",
+            "mana_refund_per": "Mana Steal",
+            "mana_reduce_per": "Mana Cost Red.",
+            "atk_per": "Attack Damage",
+            "atk_flat": "Attack Damage",
+            "atk_speed_flat": "Attack Speed",
+            "atk_speed_per": "Attack Speed",
+            "spell_dmg_per": "Spell Damage",
+            "crit_chance_per": "Critical Chance",
+            "crit_dmg_per": "Critical Damage",
+            "dmg_reduce_per": "Damage Reduction",
+            "dmg_increase_per": "Damage Taken",
+            "dmg_return_per": "Damage Return",
+            "lifesteal_per": "Lifesteal",
+            "health_cost_per": "Health Cost",
+            "move_speed_per": "Move Speed",
+            "cd_reduce_per": "Cooldown Red.",
+            "sp_increase_per": "Special Gain",
+            "mana_burn_per": "Mana Burn",
+            "mana_burn_per_dmg": "Burn Damage",
+            "mana_burn_flat": "Mana Burn",
+            "mana_burn_flat_dmg_per": "Burn Damage",
+            "spell_lifesteal_per": "Spell Lifesteal",
+            "spawn_flame": "Heat Wave",
+        }
+        ability_types = {"heal_when_low", "immortality", "temp_hp_increase", "spawn_flame"}
+
+        stats = {}
+        for typ, val in self.info.items():
+            label = display_map.get(typ, typ.replace("_", " ").title())
+            if typ in ability_types:
+                formatted_val = "Passive"
+            else:
+                sign = "+" if val > 0 else ""
+                formatted_val = f"{sign}{val * 100:.0f}%" if "_per" in typ else f"{sign}{val:g}"
+            # Avoid overwriting when flat + % share the same display label
+            if label in stats:
+                prev_val, prev_col = stats[label]
+                stats[label] = (f"{prev_val} / {formatted_val}", prev_col)
+            else:
+                stats[label] = (formatted_val, self._stat_color(typ, val))
+
+        if self.cooldown > 0:
+            if include_live_cd:
+                current_time = pygame.time.get_ticks() / 1000 - global_vars.PAUSED_TOTAL_DURATION / 1000
+                remaining = self.cooldown - (current_time - self.last_used)
+                if remaining > 0:
+                    stats['Cooldown'] = (f"{math.ceil(remaining)}s", 'red')
+                else:
+                    stats['Cooldown'] = ("Ready", 'green')
+            else:
+                stats['Cooldown'] = (f"{self.cooldown:g}s", 'white')
+
+        return stats
+
     def draw_icon(self, center_pos, small=False, hero_sp=False):
         """
         Draw item icon with cooldown display for equipped items.
         """
         if small == 'smallest':
-            profile = pygame.transform.scale(self.image, (25, 25))
+            profile = self.small_image
         else:
             profile = self.image
         rect = profile.get_rect(center=center_pos)
+        self.ingame_rect = rect
         screen.blit(profile, rect)
 
         # Display cooldown if applicable
@@ -1905,56 +2023,33 @@ class Item:
                 text = font.render("ready", True, green)
                 screen.blit(text, (center_pos[0] - text.get_width()//2, center_pos[1] - 30))
 
-    def update(self, position, line_break_every=100, use_literal=False, character_limit=1000):
-        '''line_break_every = simply dont put arrow at the bonus.'''
-        if use_literal:
-            # Option 1: Literal values (no %)
-            stats_lines = [f"{key.replace('_', ' ').title()}: {'' if val < 0 else '+'}{val:g}" for key, val in self.info.items()]
+    def update(self, position, line_break_every=100, use_literal=False, character_limit=1000, anchor='bottomleft', include_live_cd=False):
+        '''Render Dota 2-style item tooltip using cached DisplaySkillInfo.'''
+        stats = self.generate_tooltip_stats(include_live_cd=include_live_cd)
+        cols = 2 if len(stats) > 4 else 1
+        cache_key = (self.name, tuple(stats.items()), self.description, cols)
+
+        if self._tooltip_bubble is None or cache_key != self._tooltip_cache_key:
+            from button import DisplaySkillInfo
+            self._tooltip_bubble = DisplaySkillInfo(
+                image_path=text_box_img,
+                pos=position,
+                skill_name=self.name,
+                skill_icon_path=self.image,
+                stats=stats,
+                info_text=self.description if self.description else None,
+                font_path=global_vars.FONT_PATH,
+                font_size=font_size * 1.1,
+                text_color='white',
+                anchor=anchor,
+                text_scale=1.1,
+                columns=cols,
+            )
+            self._tooltip_cache_key = cache_key
         else:
-            # Option 2: User-friendly
-            stats_lines = self.display_info
+            self._tooltip_bubble.set_pos(position, anchor=anchor)
 
-        # Auto-wrap long lines (every N items)
-        if line_break_every > 0:
-            wrapped = []
-            for i in range(0, len(stats_lines), line_break_every):
-                chunk = stats_lines[i:i+line_break_every]
-                # Prepend '@-> ' to all but the first in the chunk
-                chunk = [chunk[0]] + [f"@-> {entry}" for entry in chunk[1:]]
-                wrapped.append(' '.join(chunk))
-            stats_lines = wrapped  # Now list of grouped strings
-
-        # Build full lines list: Name first, then stats, then desc (each as separate lines)
-        full_lines = [self.name] + stats_lines
-        if self.description:
-            full_lines += [""]  # Empty line spacer
-            # Split desc into lines if long (e.g., every 40 chars)
-            desc_words = self.description.split()
-            desc_lines = []
-            current_line = ""
-            for word in desc_words:
-                if len(current_line) + len(word) + 1 > character_limit:  # Char limit per line
-                    desc_lines.append(current_line.strip())
-                    current_line = word
-                else:
-                    current_line += " " + word
-            if current_line:
-                desc_lines.append(current_line.strip())
-            full_lines += desc_lines
-
-        info_bubble_item = ImageBro(
-            image_path=text_box_img,
-            # pos=(position[0]*0.6, position[1]),  # Your custom position
-            pos=position,
-            text=full_lines,
-            font_path=global_vars.FONT_PATH,
-            font_size=font_size * 1.05,
-            text_color='white',
-            # fixed_size=(250, 200 + (len(full_lines) * font_size)),  # Keep your dynamic height
-            text_scale=1.3,  # <-- Makes text 80% size → looks cleaner in tall box
-            anchor='bottomleft'  # Or 'center', etc.
-        )
-        info_bubble_item.drawing_info(screen)
+        self._tooltip_bubble.drawing_info(screen)
 
     # def draw(self, pos):
     #     self.decor = pygame.draw.rect(screen, black, self.decor_rect)
@@ -2159,26 +2254,27 @@ HERO_DISPLAY_CACHE = {}
 
 def build_hero_display_cache():
     """
-    Pre-compute hero display info cache to avoid expensive instantiation on hover.
-    This is called once at startup to populate the cache.
+    Pre-compute hero display info cache directly from each hero class's HERO_DISPLAY_DATA
+    (single source of truth) to avoid stat drift and expensive instantiation on hover.
     """
-    hero_data = {
-        "Fire Wizard": {"str": 40, "int": 40, "agi": 26, "base_atk": 0.1, "atk_time": 1750, "atk_spd_mod": 0.5, "atk_spd": 100, "hp_regen": 0.8, "mana_regen": 5.3, "move_speed": 2.2, "icon": fire_wizard_icon},
-        "Wanderer Magician": {"str": 40, "int": 36, "agi": 35, "base_atk": 0.2, "atk_time": 1600, "atk_spd_mod": 0.5, "atk_spd": 100, "hp_regen": 0.6, "mana_regen": 6.75, "move_speed": 2.2, "icon": wanderer_magician_icon},
-        "Fire Knight": {"str": 42, "int": 36, "agi": 33, "base_atk": 3.4, "atk_time": 1800, "atk_spd_mod": 0.5, "atk_spd": 60, "hp_regen": 0.85, "mana_regen": 4.85, "move_speed": 1.76, "icon": fire_knight_icon},
-        "Wind Hashashin": {"str": 38, "int": 40, "agi": 24, "base_atk": 0.0, "atk_time": 1700, "atk_spd_mod": 0.6, "atk_spd": 105, "hp_regen": 0.82, "mana_regen": 5.1, "move_speed": 2.64, "icon": wind_hashashin_icon},
-        "Water Princess": {"str": 38, "int": 48, "agi": 20, "base_atk": 0.0, "atk_time": 3700, "atk_spd_mod": 0.4, "atk_spd": 60, "hp_regen": 0.8, "mana_regen": 6.05, "move_speed": 2.035, "icon": water_princess_icon},
-        "Forest Ranger": {"str": 32, "int": 52, "agi": 30, "base_atk": 0.1, "atk_time": 1800, "atk_spd_mod": 1.1, "atk_spd": 100, "hp_regen": 0.8, "mana_regen": 5.0, "move_speed": 2.53, "icon": forest_ranger_icon},
-        "Yurei": {"str": 36, "int": 40, "agi": 37, "base_atk": 0.5, "atk_time": 1500, "atk_spd_mod": 0.55, "atk_spd": 100, "hp_regen": 0.75, "mana_regen": 5.5, "move_speed": 2.31, "icon": yurei_icon},
-        "Chthulu": {"str": 40, "int": 40, "agi": 25, "base_atk": 2.5, "atk_time": 1900, "atk_spd_mod": 0.5, "atk_spd": 100, "hp_regen": 0.9, "mana_regen": 4.9, "move_speed": 1.1, "icon": chthulu_icon},
-        "Phantom Assassin": {"str": 40, "int": 40, "agi": 30, "base_atk": 0.3, "atk_time": 1600, "atk_spd_mod": 1.2, "atk_spd": 110, "hp_regen": 0.8, "mana_regen": 5.5, "move_speed": 2.42, "icon": phantom_assassin_icon},
-    }
-    
-    STR_MULT = 5  # From Player class
-    INT_MULT = 5  # From Player class
-    AGI_MULT = 0.1  # From Player class
-    
-    for hero_name, data in hero_data.items():
+    hero_registry = [
+        (Fire_Wizard, fire_wizard_icon),
+        (Wanderer_Magician, wanderer_magician_icon),
+        (Fire_Knight, fire_knight_icon),
+        (Wind_Hashashin, wind_hashashin_icon),
+        (Water_Princess, water_princess_icon),
+        (Forest_Ranger, forest_ranger_icon),
+        (Yurei, yurei_icon),
+        (Chthulu, chthulu_icon),
+        (Phantom_Assassin, phantom_assassin_icon),
+    ]
+
+    for hero_cls, hero_icon in hero_registry:
+        hero_name = hero_cls.__name__.replace("_", " ")
+        data = getattr(hero_cls, 'HERO_DISPLAY_DATA', None)
+        if not data:
+            continue
+
         str_val = data["str"]
         int_val = data["int"]
         agi_val = data["agi"]
@@ -2189,21 +2285,23 @@ def build_hero_display_cache():
         hp_regen = data["hp_regen"]
         mana_regen = data["mana_regen"]
         move_speed = data["move_speed"]
-        hero_icon = data["icon"]
-        
-        # Calculate derived stats (matching Player class logic)
-        max_health = str_val * STR_MULT
-        max_mana = int_val * INT_MULT
-        basic_damage = base_atk + (agi_val * AGI_MULT)
-        
-        # Extract trait from HERO_INFO
+
+        str_mult = data.get("str_mult", 3.5)
+        int_mult = data.get("int_mult", 5)
+        agi_mult = data.get("agi_mult", 0.2)
+        bonus_hp = data.get("bonus_hp", 0)
+        bonus_mana = data.get("bonus_mana", 0)
+
+        max_health = (str_val * str_mult) + bonus_hp
+        max_mana = (int_val * int_mult) + bonus_mana
+        basic_damage = base_atk + (agi_val * agi_mult)
+
         trait_text = ""
         if hero_name in HERO_INFO:
             info_str = HERO_INFO[hero_name]
             if "Trait: " in info_str:
                 trait_text = info_str.split("Trait: ")[-1]
-        
-        # Build stats dictionary with colors (organized in display order)
+
         stats = {
             'Strength': (f"{str_val}", 'red'),
             'Intelligence': (int_val, 'cyan'),
@@ -2211,14 +2309,14 @@ def build_hero_display_cache():
             'Move Speed': (round(move_speed, 2), 'white'),
             'Health': (int(max_health), 'red'),
             'Mana': (int(max_mana), 'cyan'),
-            'Health Regen': (round(hp_regen + str_val/100, 2), 'green'),
-            'Mana Regen': (round(mana_regen + int_val/100, 2), 'cyan'),
+            'Health Regen': (round(hp_regen + str_val * 0.05, 2), 'green'),
+            'Mana Regen': (round(mana_regen + int_val * 0.05, 2), 'cyan'),
             'Attack Speed': (atk_spd, 'white'),
-            'Base Attack Time': (f"{atk_time//100/10}s", 'white'),
+            'Base Attack Time': (f"{atk_time // 100 / 10}s", 'white'),
             'Attack Speed Modifier': (atk_spd_mod, 'white'),
             'Attack Damage': (round(basic_damage, 2), 'red'),
         }
-        
+
         HERO_DISPLAY_CACHE[hero_name] = (stats, "Trait:@" + trait_text, hero_icon)
 
 def get_hero_display_info(hero_class):
@@ -2238,14 +2336,14 @@ def get_hero_display_info(hero_class):
 
 HERO_INFO = { # Agility on display based on total damage around 5-6 seconds, compared with data is above forest ranger class
     "Fire Wizard": f"Strength: 40, Intelligence: 40, Agility: 26, , Trait: 10% Spell Damage",
-    "Wanderer Magician": f"Strength: 40, Intelligence: 36, Agility: 37, , Trait: 20%->30% Mana Regen",
+    "Wanderer Magician": f"Strength: 40, Intelligence: 36, Agility: 35, , Trait: 20%->30% Mana Regen",
     "Fire Knight": f"Strength: 42, Intelligence: 36, Agility: 33, , Trait: 15% Base Health Regen",
     "Wind Hashashin": f"Strength: 38, Intelligence: 40, Agility: 24, , Trait: 15% Mana@Reduction",
-    "Water Princess": f"Strength: 40, Intelligence: 48, Agility: 20, , Trait: 15%/20% Mana@Cost and Delay",
+    "Water Princess": f"Strength: 38, Intelligence: 48, Agility: 20, , Trait: 20%/25% Delayed Mana@Cost & Reduction",
     "Forest Ranger": f"Strength: 32, Intelligence: 52, Agility: 30, , Trait: 10% Lifesteal@20% Base Attack Speed@200% Mana as Damage",
     "Yurei": f"Strength: 36, Intelligence: 40, Agility: 37, , Trait: 15% Cooldown Reduction",
-    "Chthulu": f"Strength: 40, Intelligence: 40, Agility: 25, , Trait: 5%/10% Stat Increase",
-    "Phantom Assassin": f"Strength: 40, Intelligence: 40, Agility: 30, , Trait: 0",
+    "Chthulu": f"Strength: 40, Intelligence: 40, Agility: 25, , Trait: +10% Str/Int & +5% Agi Scaling",
+    "Phantom Assassin": f"Strength: 40, Intelligence: 40, Agility: 30, , Trait: High Attack Speed@Fast Mobility Combos",
 }
 
 # Initialize hero display cache (called once after HERO_INFO is defined for performance)
@@ -2390,6 +2488,7 @@ class PlayerSelector:
         self.move_speed = 0.1
         # print(self.original_pos)
         self.highlight_offset = (0, -50)  # Move right 10, up 20 when selected
+        self._hero_tooltip = None
         self.back_button = ImageButton(
             image_path=text_box_img,
             pos=(self.profile_rect.centerx, self.profile_rect.top + self.DESELECT_Y_OFFSET),
@@ -2577,26 +2676,26 @@ class PlayerSelector:
             issubclass(self.class_item, Player)):
             hero_name = self.class_item.__name__.replace("_", " ")
             if hero_name in HERO_INFO:
-                # Get detailed hero stats and trait
-                stats, trait_text, icon_path = get_hero_display_info(self.class_item)
-                
-                # Create and display info bubble using DisplaySkillInfo
-                from button import DisplaySkillInfo
-                info_bubble = DisplaySkillInfo(
-                    image_path=text_box_img,
-                    pos=position,
-                    skill_name=hero_name,
-                    skill_icon_path=icon_path,  # Could add hero portrait if desired
-                    stats=stats,
-                    info_text=trait_text,
-                    font_path=global_vars.FONT_PATH,
-                    font_size=font_size * 1.2,
-                    text_color='white',
-                    anchor='midbottom',
-                    text_scale=1.1,
-                    columns=3
-                )
-                info_bubble.drawing_info(screen)
+                if self._hero_tooltip is None:
+                    stats, trait_text, icon_path = get_hero_display_info(self.class_item)
+                    from button import DisplaySkillInfo
+                    self._hero_tooltip = DisplaySkillInfo(
+                        image_path=text_box_img,
+                        pos=position,
+                        skill_name=hero_name,
+                        skill_icon_path=icon_path,
+                        stats=stats,
+                        info_text=trait_text,
+                        font_path=global_vars.FONT_PATH,
+                        font_size=font_size * 1.2,
+                        text_color='white',
+                        anchor='midbottom',
+                        text_scale=1.1,
+                        columns=3
+                    )
+                else:
+                    self._hero_tooltip.set_pos(position, anchor='midbottom')
+                self._hero_tooltip.drawing_info(screen)
         
 
        

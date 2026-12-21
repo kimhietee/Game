@@ -123,13 +123,25 @@ status = [
 
 os.makedirs(resource_path("key_settings"), exist_ok=True)
 
+_KEYBINDS_CACHE = {}
+
+def invalidate_cache(filename=None):
+    """Clear cached keybinds (all entries or a specific file)."""
+    if filename is None:
+        _KEYBINDS_CACHE.clear()
+    else:
+        _KEYBINDS_CACHE.pop(filename, None)
+
 def get_keybinds_filename():
     """Get the keybinds filename for the current user"""
     return resource_path(f"key_settings/keybinds_{g.user_id}.json")
 
 def read_settings():
-    """Read keybinds for the current logged-in user"""
+    """Read keybinds for the current logged-in user (cached in memory)."""
     filename = get_keybinds_filename()
+    cached = _KEYBINDS_CACHE.get(filename)
+    if cached is not None:
+        return dict(cached)
     
     if os.path.exists(filename):
         with open(filename, "r") as f:
@@ -137,14 +149,15 @@ def read_settings():
                 Main_Keybinds = json.load(f)      # Load existing dictionary
             except json.JSONDecodeError:
                 print("Error reading keybinds") 
-                Main_Keybinds = data
+                Main_Keybinds = dict(data)
             # If file empty or invalid, start fresh
     else:
-        Main_Keybinds = data
+        Main_Keybinds = dict(data)
         # Write default keybinds for new user
         write_settings_for_user(g.user_id, Main_Keybinds)
 
-    return Main_Keybinds
+    _KEYBINDS_CACHE[filename] = dict(Main_Keybinds)
+    return dict(Main_Keybinds)
 
 def write_settings():
     """Write keybinds for the current logged-in user (legacy support)"""
@@ -160,6 +173,7 @@ def write_settings_for_user(user_id, keybinds_data):
     try:
         with open(filename, "w") as f:
             json.dump(keybinds_data, f, indent=4)
+        _KEYBINDS_CACHE[filename] = dict(keybinds_data)
         print(f"Saved keybinds for user {user_id}")
     except IOError as e:
         print(f"Error saving keybinds: {e}")

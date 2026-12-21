@@ -30,11 +30,24 @@ from global_vars import (
     attack_display
 )
 class Phantom_Assassin(Player):
+    HERO_DISPLAY_DATA = {
+        "str": 40,
+        "int": 40,
+        "agi": 30,
+        "base_atk": 0.3,
+        "atk_time": 1600,
+        "atk_spd_mod": 1.2,
+        "atk_spd": 110,
+        "hp_regen": 0.8,
+        "mana_regen": 5.7,
+        "move_speed": round(RUNNING_SPEED * 1.1, 2),
+    }
+
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
         # ----- Core -----
         self.player_type = player_type
-        self.name = "Phantom Assasin"
+        self.name = "Phantom Assassin"
         self.hitbox_rect = pygame.Rect(0, 0, 45, 90)
         self.x = 50
         self.y = 50
@@ -437,7 +450,7 @@ class Phantom_Assassin(Player):
                 # ----------------------
                 mana_cost = self.mana_cost_list[2],
                 cooldown = self.atk3_cooldown, damage=[self.base_damage['atk3dmg'][0], self.base_damage['atk3dmg'][1]],
-                skill_name='Iaido Casuality',
+                skill_name='Iaido Casualty',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0 , 'red'], 'Dash max distance': [f'{self.iaido_max_distance}' + ' units', 'green']},
                 skill_desc=f'Warps reality on cast, slashes through@the enemy. After a short delay, the@damage is then dealt.@- Stun duration: {(self.iaido_stun_duration + self.iaido_delay)/1000:.1f}'
             ),
@@ -455,8 +468,9 @@ class Phantom_Assassin(Player):
             # Basic Attack (icon can be changed)
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
-                skill_rect=self.basic_icon_rect, skill_img=self.basic_icon,   
-                skill_name='Basic Attack', skill_stats={'Type': ['Melee', 'white']} 
+                skill_rect=self.basic_icon_rect, skill_img=self.basic_icon, hero=self,
+                skill_name='Basic Attack', skill_stats={'Type': ['Melee', 'white'], 'Damage': [0, 'red']},
+                skill_desc='Performs a swift melee slash.'
             ),
             # Special Skill
             Attacks(
@@ -483,7 +497,7 @@ class Phantom_Assassin(Player):
                 cooldown = self.special_atk1_cooldown, damage=[self.base_damage['atk1dmg'][0] + self.base_damage['atk5dmg'][0], self.base_damage['atk1dmg'][1] + self.base_damage['atk5dmg'][1]],
                 skill_name='Void Slash',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red'], 'Distance': [f'{self.void_slash_distance}' + ' units', 'green']},
-                skill_desc=f'Slashes through fabric space, damages@enemies hit in its vicinity. Secondary@slash at {self.secondary_void_slash_raw_delay/1000}s after the first slash.@- Secondary slash damage: {self.secondary_void_slash_damage_multiplier}%@- Secondary slash speed: {round(self.secondary_void_slash_speed_multiplier*100, 2)}%'
+                skill_desc=f'Slashes through fabric space, damages@enemies hit in its vicinity. Secondary@slash at {self.secondary_void_slash_raw_delay/1000}s after the first slash.@- Secondary slash damage: {int(self.secondary_void_slash_damage_multiplier*100)}%@- Secondary slash speed: {round(self.secondary_void_slash_speed_multiplier*100, 2)}%'
             ),
             Attacks(
                 skill_rect = self.special_skill_2_rect,
@@ -504,7 +518,7 @@ class Phantom_Assassin(Player):
                 mana_cost = self.special_mana_cost_list[2],
                 cooldown = self.special_atk3_cooldown, damage=[self.base_damage['atk7dmg'][0], self.base_damage['atk7dmg'][1]],
                 skill_name='Iaijutsu',
-                skill_stats={'Lv': [1, 'magenta'], 'Damage': [0 , 'red'], 'Dash max distance': [f'{self.iaido_max_distance}' + ' units', 'green']},
+                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red'], 'Dash max distance': [f'{self.iaido_max_distance}' + ' units', 'green']},
                 skill_desc=f'Warps reality on cast, slashes through@the enemy. After a short delay, the@damage is then dealt.@- Stun duration: {(self.iaido_stun_duration + self.iaido_delay)/1000:.1f}'
             ),
             Attacks(
@@ -521,8 +535,9 @@ class Phantom_Assassin(Player):
             # Basic Attack (icon can be changed)
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
-                skill_rect=self.basic_icon_rect, skill_img=self.basic_icon,   
-                skill_name='Basic Attack', skill_stats={'Type': ['Melee', 'white']}
+                skill_rect=self.basic_icon_rect, skill_img=self.basic_icon, hero=self,
+                skill_name='Basic Attack', skill_stats={'Type': ['Melee', 'white'], 'Damage': [0, 'red']},
+                skill_desc='Performs a swift melee slash.'
             )
         ]
 
@@ -1329,11 +1344,6 @@ class Phantom_Assassin(Player):
         self.y_pos += self.y_velocity
 
 
-        # Update the player's position
-        self.rect.midbottom = (self.x_pos, self.y_pos)
-        self.rect.y += self.y_visual_offset
-
-
         # Update the health and mana bars
         if self.health != 0:
             if not DISABLE_MANA_REGEN:
@@ -1348,12 +1358,13 @@ class Phantom_Assassin(Player):
                 self.special -= SPECIAL_DURATION
                 if self.special <= 0:
                     self.special_active = False
-        # if self.running:
-        #     print('is running')
 
-        
         super().update()
-        # hitbox visual bug fix
-        self.hitbox_rect.y -= self.y_visual_offset
         if global_vars.SHOW_HITBOX:
             self.draw_hitbox(screen)
+
+    def _sync_rect_to_pos(self):
+        self.rect.midbottom = (self.x_pos, self.y_pos)
+        self.rect.y += self.y_visual_offset
+        self.update_hitbox()
+        self.hitbox_rect.y -= self.y_visual_offset

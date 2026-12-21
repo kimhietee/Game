@@ -294,8 +294,9 @@ class Fire_Wizard(Player):
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
-                skill_rect=self.basic_icon_rect, skill_img=self.basic_icon,   
-                skill_name='Basic Attack', skill_stats={'Type': ['Melee', 'white']}
+                skill_rect=self.basic_icon_rect, skill_img=self.basic_icon, hero=self,
+                skill_name='Basic Attack', skill_stats={'Type': ['Melee', 'white'], 'Damage': [0, 'red']},
+                skill_desc='Performs a basic melee attack.'
             ),
             Attacks(
                 skill_rect=self.special_rect, skill_img=special_icon, mana=0, mana_cost=0, special_skill=True, cooldown=0,
@@ -337,8 +338,9 @@ class Fire_Wizard(Player):
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
-                skill_rect=self.basic_icon_rect, skill_img=self.basic_icon,   
-                skill_name='Basic Attack', skill_stats={'Type': ['Melee', 'white']}
+                skill_rect=self.basic_icon_rect, skill_img=self.basic_icon, hero=self,
+                skill_name='Basic Attack', skill_stats={'Type': ['Melee', 'white'], 'Damage': [0, 'red']},
+                skill_desc='Performs an empowered melee attack.'
             )
         ]
 

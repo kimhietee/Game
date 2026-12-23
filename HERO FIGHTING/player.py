@@ -3986,12 +3986,18 @@ class Player(pygame.sprite.Sprite):
             live_speed = float(self.speed) * 1.1
         spd_color = 'red' if live_speed < base_spd - 0.05 else ('green' if live_speed > base_spd + 0.05 else 'white')
 
-        # Live health/mana regeneration per second
+        # Live health/mana regeneration per second: <base_regen> + <regen from attribute + items/modifiers>
+        base_hp_regen = float(getattr(self, 'base_health_regen', DEFAULT_HEALTH_REGENERATION))
+        base_mana_regen = float(getattr(self, 'base_mana_regen', DEFAULT_MANA_REGENERATION))
         live_hp_regen = float(self.get_effective_health_regen()) * FPS
         live_mana_regen = float(self.mana_regen) * FPS
         hp_regen_color = 'red' if now_ms < getattr(self, 'grievous_wounds_until', 0) else 'green'
 
-        # Live attack damage (includes Special mode bonus)
+        # Live attack speed: <baseAS> + <additional AS from agility/items/buffs>
+        base_as = float(getattr(self, 'base_attack_speed', 100.0))
+        live_as = float(self.attack_speed)
+
+        # Live attack damage: <base attack damage from agi> + <other attack dmg improvements>
         sp_atk_mult = global_vars.DEFAULT_BASIC_ATK_DMG_BONUS if getattr(self, 'special_active', False) else 1.0
         live_atk_dmg = float(self.basic_attack_damage) * sp_atk_mult
 
@@ -4002,14 +4008,22 @@ class Player(pygame.sprite.Sprite):
             'Movement Speed': (_fmt_split(base_spd, live_speed, 2), spd_color),
             'Max Health': (_fmt_split(str_hp, self.max_health, 1), 'red'),
             'Max Mana': (_fmt_split(int_mana, self.max_mana, 1), 'cyan'),
-            'Health Regeneration': (f"{_fmt_num(live_hp_regen, 2)}/s", hp_regen_color),
-            'Mana Regeneration': (f"{_fmt_num(live_mana_regen, 2)}/s", 'cyan'),
-            'Attack Speed': (f"{int(round(self.attack_speed))}", 'white'),
-            'Base Attack Time': (f"{self.basic_attack_cooldown / 1000.0:.2f}s", 'white'),
+            'Health Regeneration': (f"{_fmt_split(base_hp_regen, live_hp_regen, 2)}/s", hp_regen_color),
+            'Mana Regeneration': (f"{_fmt_split(base_mana_regen, live_mana_regen, 2)}/s", 'cyan'),
+            'Attack Speed': (_fmt_split(base_as, live_as, 1), 'white'),
             'Attack Damage': (_fmt_split(agi_atk, live_atk_dmg, 1), 'red'),
         }
+
+        # Damage Barrier: <temp_hp: gold> <spell_barrier: magic_blue> <physical_barrier: light_crimson>
+        barrier_segs = []
         if float(getattr(self, 'temp_hp', 0.0)) > 0.05:
-            top_stats['Temporary Health'] = (_fmt_num(self.temp_hp, 1), 'gold')
+            barrier_segs.append((_fmt_num(self.temp_hp, 1), 'gold'))
+        if float(getattr(self, 'spell_barrier', 0.0)) > 0.05:
+            barrier_segs.append((_fmt_num(self.spell_barrier, 1), 'magic_blue'))
+        if float(getattr(self, 'physical_barrier', 0.0)) > 0.05:
+            barrier_segs.append((_fmt_num(self.physical_barrier, 1), 'light_crimson'))
+        if barrier_segs:
+            top_stats['Damage Barrier'] = tuple(barrier_segs)
 
         # Middle section: Item Stats (live non-base modifiers with mini item icons)
         equipped = list(getattr(self, 'items', []) or [])

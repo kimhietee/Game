@@ -685,6 +685,8 @@ class DisplaySkillInfo:
         'gray': (160, 160, 160),
         'light_magenta': (224, 102, 255),
         'electric_cyan': (0, 229, 255),
+        'magic_blue': (90, 195, 255),
+        'light_crimson': (255, 105, 120),
     }
 
     _BG_CACHE = {}
@@ -773,16 +775,34 @@ class DisplaySkillInfo:
             # Create stat surfaces
             all_stats = []
             for stat_name, stat_data in stats.items():
-                if isinstance(stat_data, tuple) or isinstance(stat_data, list):
-                    stat_value, stat_color = stat_data
-                else:
-                    stat_value = stat_data
-                    stat_color = 'red'
-
-                color = self._parse_color(stat_color)
                 row_font = self.font_small if stat_name == "Type" else self.font_stat
                 stat_name_surf = row_font.render(f"{stat_name}: ", global_vars.TEXT_ANTI_ALIASING, self.text_color)
-                stat_value_surf = row_font.render(str(stat_value), global_vars.TEXT_ANTI_ALIASING, color)
+                # Support multi-colored value segments: {'Damage Barrier': [('30', 'gold'), ('15', 'magic_blue'), ...]}
+                if (
+                    isinstance(stat_data, (list, tuple))
+                    and stat_data
+                    and all(isinstance(seg, (list, tuple)) and len(seg) == 2 for seg in stat_data)
+                ):
+                    seg_surfs = [
+                        row_font.render(str(seg_txt), global_vars.TEXT_ANTI_ALIASING, self._parse_color(seg_col))
+                        for seg_txt, seg_col in stat_data
+                    ]
+                    sep_w = 8
+                    total_w = sum(s.get_width() for s in seg_surfs) + sep_w * max(0, len(seg_surfs) - 1)
+                    total_h = max((s.get_height() for s in seg_surfs), default=stat_name_surf.get_height())
+                    stat_value_surf = pygame.Surface((max(1, total_w), max(1, total_h)), pygame.SRCALPHA)
+                    sx = 0
+                    for s in seg_surfs:
+                        stat_value_surf.blit(s, (sx, (total_h - s.get_height()) // 2))
+                        sx += s.get_width() + sep_w
+                else:
+                    if isinstance(stat_data, (tuple, list)):
+                        stat_value, stat_color = stat_data
+                    else:
+                        stat_value = stat_data
+                        stat_color = 'red'
+                    color = self._parse_color(stat_color)
+                    stat_value_surf = row_font.render(str(stat_value), global_vars.TEXT_ANTI_ALIASING, color)
                 all_stats.append((stat_name_surf, stat_value_surf))
             
             # Distribute stats into columns

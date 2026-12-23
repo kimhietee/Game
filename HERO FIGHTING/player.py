@@ -38,6 +38,75 @@ def apply_soft_cap(raw: float, soft: float, hard: float, is_campaign: bool = Fal
         return hard
     return soft + (span * excess) / (excess + span)
 
+
+_GRIEVOUS_VFX_CACHE = None
+
+
+def _get_grievous_vfx_frames():
+    """Lazily build and cache lightweight poison ring/droplet frames for Grievous Wounds."""
+    global _GRIEVOUS_VFX_CACHE
+    if _GRIEVOUS_VFX_CACHE is not None:
+        return _GRIEVOUS_VFX_CACHE
+    import math
+    frames = []
+    size = 64
+    cx, cy = size // 2, size // 2
+    for idx in range(8):
+        surf = pygame.Surface((size, size), pygame.SRCALPHA)
+        pulse = 0.5 + 0.5 * math.sin((idx / 8.0) * math.tau)
+        ring_r = int(20 + 4 * pulse)
+        pygame.draw.circle(surf, (80, 210, 90, 120), (cx, cy + 6), ring_r, 3)
+        # Rising toxic droplets around the target
+        for k in range(3):
+            angle = (idx * 0.785) + k * 2.094
+            dx = int(cx + math.cos(angle) * 16)
+            dy = int(cy + 6 - ((idx * 4 + k * 9) % 24))
+            pygame.draw.circle(surf, (130, 255, 110, 200), (dx, dy), 3)
+        frames.append(surf)
+    _GRIEVOUS_VFX_CACHE = frames
+    return frames
+
+
+def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.35):
+    """Apply or refresh Grievous Wounds on any combat entity without duplicating its VFX."""
+    if target is None or (hasattr(target, 'is_dead') and target.is_dead()):
+        return
+    now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+    prev_until = getattr(target, 'grievous_wounds_until', 0)
+    target.grievous_wounds_until = max(prev_until, now_ms + int(duration_ms))
+    if now_ms < prev_until:
+        target.grievous_wounds_reduction = max(getattr(target, 'grievous_wounds_reduction', 0.0), float(reduction))
+    else:
+        target.grievous_wounds_reduction = float(reduction)
+
+    frames = _get_grievous_vfx_frames()
+    per_frame_ms = max(16, int(duration_ms / max(1, len(frames))))
+    vfx = getattr(target, '_grievous_vfx', None)
+    if vfx is not None and vfx.alive():
+        vfx.frame_duration = per_frame_ms
+        vfx.frame_index = 0
+        vfx.current_repeat = 0
+        vfx.last_update_time = pygame.time.get_ticks()
+        vfx.image = frames[0]
+        return
+
+    from heroes import Attack_Display
+    vfx = Attack_Display(
+        x=target.rect.centerx, y=target.rect.centery,
+        frames=frames,
+        frame_duration=per_frame_ms,
+        repeat_animation=1,
+        dmg=0, final_dmg=0,
+        who_attacks=target, who_attacked=[],
+        speed=0, moving=False, heal=False,
+        continuous_dmg=False, per_end_dmg=(False, False),
+        disable_collide=True, stun=(False, 0),
+        sound=(False, None, None, None), kill_collide=False,
+        follow=(False, True), follow_self=True, follow_offset=(0, 10)
+    )
+    target._grievous_vfx = vfx
+    attack_display.add(vfx)
+
 '''SPECIAL LASTS 16-17 SECONDS
  if you don't do anything :))'''
 '''
@@ -168,6 +237,7 @@ class Player(pygame.sprite.Sprite):
         self.wrench_temp_hp = 0.0
         self.wrench_temp_hp_cap = 30.0
         self.last_damage_taken_time = -999999.0
+        self._banner_last_tick_s = None
 
         self.immortality_activated = False
         self.immortality_duration = 0
@@ -2491,11 +2561,14 @@ class Player(pygame.sprite.Sprite):
     
     def stun(self, stunned, x_pos, y_pos, adjust_y_pos, jump_force=DEFAULT_JUMP_FORCE, gravity=DEFAULT_GRAVITY):
         # I give up stunned stops attacking from magician, i will just not make it not attack while jumping
+        if self.is_dead():
+            return
         if stunned:
             self.stunned = True
             self.jumping = True
             self.y_pos = y_pos - adjust_y_pos
             self.x_pos = x_pos
+            self._try_trigger_unbound_shackle()
             
         
     def movement_status(self, type, source=None, slow_rate=0.5):
@@ -2519,10 +2592,6 @@ class Player(pygame.sprite.Sprite):
             self._slow_sources = []
         if not hasattr(self, "_silence_sources"):
             self._silence_sources = []
-        if not hasattr(self, "_silence_sources"):
-            self._silence_sources = []
-        if not hasattr(self, "_silence_sources"):
-            self._silence_sources = []
 
         if type == 1:  # Freeze
             # add source if not already present
@@ -2532,12 +2601,7 @@ class Player(pygame.sprite.Sprite):
             if not getattr(self, "frozen", False):
                 self.running = False
                 self.frozen = True
-            # stop movement immediate
-            # try:
-            #     self.velocity.x = 0
-            #     self.velocity.y = 0
-            # except Exception:
-            #     pass
+            self._try_trigger_unbound_shackle()
 
         elif type == 2:  # Root
             if source not in self._root_sources:
@@ -2545,11 +2609,7 @@ class Player(pygame.sprite.Sprite):
             if not getattr(self, "rooted", False):
                 self.running = False
                 self.rooted = True
-            # try:
-            #     self.velocity.x = 0
-            #     self.velocity.y = 0
-            # except Exception:
-            #     pass
+            self._try_trigger_unbound_shackle()
 
         if type == 3:  # Slow
             # add source if not already present
@@ -2567,6 +2627,7 @@ class Player(pygame.sprite.Sprite):
                 self._silence_sources.append(source)
             if not getattr(self, "silenced", False):
                 self.silenced = True
+            self._try_trigger_unbound_shackle()
 
         # print(f"APPLY status {'freeze' if type == 1 else 'root' if type == 2 else 'slow'} from {source} in {self._freeze_sources if type == 1 else self._root_sources if type == 2 else self._slow_sources}")
     def remove_movement_status(self, type, source=None, slow_rate=1.0):
@@ -2686,9 +2747,198 @@ class Player(pygame.sprite.Sprite):
         else:
             self.speed = self.default_speed
             
+    def animate_reverse(self, frames, progress):
+        """Return frame from `frames` indexed in reverse for progress in [0.0, 1.0]."""
+        if not frames:
+            return None
+        n = len(frames)
+        rev_idx = max(0, min(n - 1, int(round((1.0 - max(0.0, min(1.0, progress))) * (n - 1)))))
+        return frames[rev_idx]
+
     def update_revive(self):
-        """Animate Ancient Elixir 5.0s revive state and pause action/regens."""
-        pass
+        """Animate Ancient Elixir 5.0s revive state, ramp HP to REVIVE_HP_RATIO, and pause action/CDs."""
+        if not getattr(self, 'reviving', False):
+            return
+
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        last_ms = getattr(self, '_revive_last_tick_ms', now_ms)
+        dt_ms = max(0, now_ms - last_ms)
+        self._revive_last_tick_ms = now_ms
+
+        # Lock out all actions/movement while reviving
+        self.running = False
+        self.attacking1 = False
+        self.attacking2 = False
+        self.attacking3 = False
+        self.sp_attacking = False
+        self.basic_attacking = False
+
+        # Pause skill cooldowns and item cooldowns by advancing timestamps
+        if dt_ms > 0:
+            for sk in list(getattr(self, 'attacks', [])) + list(getattr(self, 'attacks_special', [])):
+                if hasattr(sk, 'last_used_time'):
+                    sk.last_used_time += dt_ms
+            if hasattr(self, 'last_basic_attack_time'):
+                self.last_basic_attack_time += dt_ms
+            dt_s = dt_ms / 1000.0
+            for it in getattr(self, 'items', []) or []:
+                if hasattr(it, 'last_used'):
+                    it.last_used += dt_s
+
+        dur_ms = max(1, int(getattr(self, 'revive_duration_ms', 5000)))
+        elapsed_ms = max(0, now_ms - int(getattr(self, 'revive_start_time', now_ms)))
+        progress = min(1.0, elapsed_ms / dur_ms)
+
+        _is_lan_p2 = (
+            global_vars.active_net_client is not None
+            and global_vars.active_net_client.my_player_type == 2
+        )
+        target_hp = self.max_health * float(getattr(self, 'REVIVE_HP_RATIO', 0.45))
+        if not _is_lan_p2:
+            self.health = max(1.0, min(self.max_health, 1.0 + (target_hp - 1.0) * progress))
+
+        death_frames = self.player_death if self.facing_right else getattr(self, 'player_death_flipped', self.player_death)
+        if death_frames:
+            n = len(death_frames)
+            if progress < 0.30:
+                idx = max(0, min(n - 1, int((progress / 0.30) * n)))
+                self.image = death_frames[idx]
+            elif progress < 0.70:
+                self.image = death_frames[-1]
+            else:
+                rev_p = (progress - 0.70) / 0.30
+                frame = self.animate_reverse(death_frames, rev_p)
+                if frame is not None:
+                    self.image = frame
+
+        if elapsed_ms >= dur_ms:
+            self.reviving = False
+            if not _is_lan_p2:
+                self.health = max(self.health, min(self.max_health, target_hp))
+            self.player_death_index = 0
+            if hasattr(self, 'player_death_index_flipped'):
+                self.player_death_index_flipped = 0
+
+    def _try_trigger_last_breath(self, projected_hp, current_time):
+        """Trigger Last Breath at <=30% HP (including lethal burst) for a smooth animation-synced heal."""
+        if getattr(self, 'reviving', False) or self.is_dead():
+            return False
+        _is_lan_p2 = (
+            global_vars.active_net_client is not None
+            and global_vars.active_net_client.my_player_type == 2
+        )
+        if _is_lan_p2:
+            return False
+        if projected_hp > self.max_health * 0.30:
+            return False
+        for item in getattr(self, 'items', []) or []:
+            if 'heal_when_low' in item.bonus_type and (current_time - item.last_used) >= item.cooldown:
+                heal_mult = float(item.info['heal_when_low'])
+                total_base_heal = max(0.0, self.strength * heal_mult)
+                frames = getattr(item, 'attack_frames', None)
+                if frames:
+                    dur_s = (len(frames) * float(item.attack_frame_duration) * float(item.attack_repeat)) / 1000.0
+                else:
+                    dur_s = 5.0
+                dur_s = max(0.1, dur_s)
+
+                item.last_used = current_time
+                self._last_breath_active = True
+                self._last_breath_remaining_base = total_base_heal
+                self._last_breath_rate_base = total_base_heal / dur_s
+                self._last_breath_end_time_s = current_time + dur_s
+                self._last_breath_last_tick_s = current_time
+
+                if frames:
+                    from heroes import Attack_Display
+                    attack_display.add(Attack_Display(
+                        x=self.rect.centerx, y=self.rect.centery,
+                        frames=frames,
+                        frame_duration=item.attack_frame_duration,
+                        repeat_animation=item.attack_repeat,
+                        dmg=0, final_dmg=0,
+                        who_attacks=self, who_attacked=self.enemy,
+                        speed=0, moving=False, heal=False,
+                        continuous_dmg=False, per_end_dmg=(False, False),
+                        disable_collide=True, stun=(False, 0),
+                        sound=(False, None, None, None), kill_collide=False,
+                        follow=(False, True), follow_self=True, follow_offset=(0, 50)
+                    ))
+                return True
+        return False
+
+    def _try_trigger_ancient_elixir(self, current_time, now_ms):
+        """Trigger Ancient Elixir on lethal blow after DR/barriers/Temp HP."""
+        if getattr(self, 'reviving', False) or self.is_dead():
+            return False
+        _is_lan_p2 = (
+            global_vars.active_net_client is not None
+            and global_vars.active_net_client.my_player_type == 2
+        )
+        if _is_lan_p2:
+            return False
+        for item in getattr(self, 'items', []) or []:
+            if 'immortality' in item.bonus_type and (current_time - item.last_used) >= item.cooldown:
+                frames = getattr(item, 'attack_frames', None)
+                if frames:
+                    revive_ms = int(round(len(frames) * float(item.attack_frame_duration) * float(item.attack_repeat)))
+                else:
+                    revive_ms = 5000
+                item.last_used = current_time
+                self.health = 1.0
+                self.reviving = True
+                self.revive_start_time = now_ms
+                self.revive_duration_ms = max(1000, revive_ms)
+                self._revive_last_tick_ms = now_ms
+                self.running = False
+                self.attacking1 = False
+                self.attacking2 = False
+                self.attacking3 = False
+                self.sp_attacking = False
+                self.basic_attacking = False
+
+                if frames:
+                    from heroes import Attack_Display
+                    attack_display.add(Attack_Display(
+                        x=self.rect.centerx, y=self.rect.centery,
+                        frames=frames,
+                        frame_duration=item.attack_frame_duration,
+                        repeat_animation=item.attack_repeat,
+                        dmg=0, final_dmg=0,
+                        who_attacks=self, who_attacked=self.enemy,
+                        speed=0, moving=False, heal=False,
+                        continuous_dmg=False, per_end_dmg=(False, False),
+                        disable_collide=True, stun=(False, 0),
+                        sound=(False, None, None, None), kill_collide=False,
+                        follow=(False, True), follow_self=True, follow_offset=(0, 30)
+                    ))
+                return True
+        return False
+
+    def _try_trigger_unbound_shackle(self):
+        """Grant brief damage immunity & zero outgoing damage when hit by a hard disable."""
+        if not getattr(self, 'has_unbound_shackle', False) or self.is_dead() or getattr(self, 'reviving', False):
+            return False
+        _is_lan_p2 = (
+            global_vars.active_net_client is not None
+            and global_vars.active_net_client.my_player_type == 2
+        )
+        if _is_lan_p2:
+            return False
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        current_time = now_ms / 1000.0
+        for item in getattr(self, 'items', []) or []:
+            if 'unbound_shackle' in item.bonus_type and (current_time - item.last_used) >= item.cooldown:
+                item.last_used = current_time
+                dur_ms = int(float(getattr(self, 'unbound_shackle_duration', item.info.get('unbound_shackle', 2.0))) * 1000)
+                self.damage_immune_until = now_ms + dur_ms
+                self.outgoing_damage_zero_until = now_ms + dur_ms
+                return True
+        return False
+
+    def apply_grievous_wounds(self, duration_ms=4000, reduction=0.35, source=None):
+        """Inflict or refresh Grievous Wounds with a single non-duplicating VFX overlay."""
+        apply_grievous_wounds_effect(self, duration_ms=duration_ms, reduction=reduction)
 
     def die(self):
         if not self.is_dead():  # Check if the player is already dead
@@ -3353,48 +3603,69 @@ class Player(pygame.sprite.Sprite):
                 self.last_atk_time = current_time  # Update the last jump time
     
     def item_activation(self, rect):
-        'rect: simply passing self.rect that is updated. nevermind.'
+        'Update cooldown-based item passives (Burning Fury, Last Breath, Banner, Elixir, Wrench).'
+        if self.is_dead() or getattr(self, 'reviving', False):
+            return
+
         current_time_ticks = pygame.time.get_ticks() - global_vars.PAUSED_TOTAL_DURATION
-        # Check for heal_when_low items
-        current_time = pygame.time.get_ticks() / 1000 - global_vars.PAUSED_TOTAL_DURATION / 1000 # CHECKS SECONDS (NOT GAME TICKS)
+        current_time = current_time_ticks / 1000.0
         _is_lan_p2 = (
             global_vars.active_net_client is not None
             and global_vars.active_net_client.my_player_type == 2
         )
-        for item in self.items:
-            
-            if 'heal_when_low' in item.bonus_type:
-                heal_mult = item.info['heal_when_low']
-                if self.health <= self.max_health * 0.1 and current_time - item.last_used >= item.cooldown:
-                    heal_amount = self.strength * heal_mult
-                    if not _is_lan_p2:
-                        self.take_heal(heal_amount)
-                    item.last_used = current_time
 
-                    if item.attack_frames:
-                        from heroes import Attack_Display
-                        attack_display.add(Attack_Display(
-                            x=self.rect.centerx, y=self.rect.centery,
-                            frames=item.attack_frames,
-                            frame_duration=item.attack_frame_duration,
-                            repeat_animation=item.attack_repeat,
-                            dmg=0, final_dmg=0,
-                            who_attacks=self, who_attacked=self.enemy,
-                            speed=0, moving=False, heal=False,
-                            continuous_dmg=False, per_end_dmg=(False, False),
-                            disable_collide=True, stun=(False, 0),
-                            sound=(False, None, None, None), kill_collide=False,
-                            follow=(False, True), follow_self=True, follow_offset=(0,50)
-                        ))
+        # ── Smooth Last Breath heal tick over exact animation duration ──
+        if not _is_lan_p2 and getattr(self, '_last_breath_active', False):
+            last_tick = getattr(self, '_last_breath_last_tick_s', current_time)
+            dt_s = max(0.0, min(0.25, current_time - last_tick))
+            self._last_breath_last_tick_s = current_time
+            if current_time >= getattr(self, '_last_breath_end_time_s', current_time):
+                rem = max(0.0, getattr(self, '_last_breath_remaining_base', 0.0))
+                if rem > 0.0:
+                    self.take_heal(rem)
+                self._last_breath_active = False
+                self._last_breath_remaining_base = 0.0
+            else:
+                chunk = min(self._last_breath_remaining_base, self._last_breath_rate_base * dt_s)
+                if chunk > 0.0:
+                    self.take_heal(chunk)
+                    self._last_breath_remaining_base = max(0.0, self._last_breath_remaining_base - chunk)
+
+        # ── Unwavering Banner out-of-combat shield regen (+2.0/s after 5.0s, capped at banner cap) ──
+        if not _is_lan_p2 and getattr(self, 'banner_temp_hp_cap', 0.0) > 0.0:
+            if self._banner_last_tick_s is None:
+                self._banner_last_tick_s = current_time
+            dt_b = max(0.0, min(0.25, current_time - self._banner_last_tick_s))
+            self._banner_last_tick_s = current_time
+            if (current_time - self.last_damage_taken_time) >= 5.0 and self.banner_temp_hp < self.banner_temp_hp_cap:
+                gain = min(2.0 * dt_b, self.banner_temp_hp_cap - self.banner_temp_hp)
+                if gain > 0.0:
+                    self.banner_temp_hp += gain
+                    self.temp_hp += gain
+                    self.max_temp_hp = max(getattr(self, 'max_temp_hp', 0.0), self.temp_hp)
+
+        for item in self.items:
+
+            # Also check threshold here in case self-cost abilities dropped HP <= 30%
+            if 'heal_when_low' in item.bonus_type and not getattr(self, '_last_breath_active', False):
+                if self.health <= self.max_health * 0.30 and (current_time - item.last_used) >= item.cooldown:
+                    self._try_trigger_last_breath(self.health, current_time)
 
             if 'temp_hp_increase' in item.bonus_type:
+                # Guarantee 5.0s initial delay before first Wrench proc
+                if not getattr(item, '_wrench_init', False):
+                    item.last_used = current_time - (item.cooldown - 5.0) if item.cooldown > 0 else current_time
+                    item._wrench_init = True
                 if current_time - item.last_used >= item.cooldown:
-                    temp_hp_amount = item.info['temp_hp_increase']
-                    if not _is_lan_p2:
-                        self.take_temp_hp(temp_hp_amount)
+                    temp_hp_amount = float(item.info['temp_hp_increase'])
+                    cap = float(getattr(self, 'wrench_temp_hp_cap', 30.0))
+                    gain = min(temp_hp_amount, max(0.0, cap - self.wrench_temp_hp))
                     item.last_used = current_time
-                    
-                    if item.attack_frames:
+                    if gain > 0.0 and not _is_lan_p2:
+                        self.wrench_temp_hp += gain
+                        self.take_temp_hp(gain)
+
+                    if gain > 0.0 and getattr(item, 'attack_frames', None):
                         from heroes import Attack_Display
                         attack_display.add(Attack_Display(
                             x=self.rect.centerx, y=self.rect.centery,
@@ -3407,29 +3678,43 @@ class Player(pygame.sprite.Sprite):
                             continuous_dmg=False, per_end_dmg=(False, False),
                             disable_collide=True, stun=(False, 0),
                             sound=(False, None, None, None), kill_collide=False,
-                            follow=(False, True), follow_self=True, follow_offset=(0,30)
+                            follow=(False, True), follow_self=True, follow_offset=(0, 30)
                         ))
+
+            if 'elixir_restore_hp' in item.bonus_type or 'elixir_restore_mana' in item.bonus_type:
+                if current_time - item.last_used >= item.cooldown:
+                    item.last_used = current_time
+                    if not _is_lan_p2:
+                        hp_v = float(item.info.get('elixir_restore_hp', 0.0))
+                        mp_v = float(item.info.get('elixir_restore_mana', 0.0))
+                        if hp_v > 0.0:
+                            self.take_heal(hp_v)
+                        if mp_v > 0.0:
+                            self.mana = min(self.max_mana, self.mana + mp_v)
 
             if 'spawn_flame' in item.bonus_type:
                 if current_time - item.last_used >= item.cooldown:
                     item.last_used = current_time
-                    
-                    if item.attack_frames:
+                    if getattr(item, 'attack_frames', None):
                         from heroes import Attack_Display
+                        frame_cnt = max(1, len(item.attack_frames))
+                        per_frame_dmg = (10.0 / frame_cnt) * (1.0 + getattr(self, 'spell_power', 0.0))
+                        group_id = f"burning_fury_{id(self)}_{int(current_time_ticks)}"
                         for x in [-150, -50, 50, 150]:
                             attack_display.add(Attack_Display(
                                 x=self.rect.centerx + x, y=self.y_pos - 28,
                                 frames=item.attack_frames,
                                 frame_duration=item.attack_frame_duration,
                                 repeat_animation=item.attack_repeat,
-                                dmg=10/FPS, final_dmg=0,
+                                dmg=per_frame_dmg, final_dmg=0,
                                 who_attacks=self, who_attacked=self.enemy,
                                 speed=0, moving=False, heal=False,
                                 continuous_dmg=False, per_end_dmg=(False, False),
                                 disable_collide=False, stun=(False, 0),
                                 sound=(False, None, None, None), kill_collide=False,
-                                follow=(False, False), follow_self=False, follow_offset=(0,0),
-                                hitbox_scale_x=0.3, hitbox_scale_y=0.6
+                                follow=(False, False), follow_self=False, follow_offset=(0, 0),
+                                hitbox_scale_x=0.3, hitbox_scale_y=0.6,
+                                add_mana=True, damage_group_id=group_id
                             ))
 
         if not _is_lan_p2 and self.immortality_activated and current_time_ticks >= self.immortality_duration:

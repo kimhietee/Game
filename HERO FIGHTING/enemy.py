@@ -351,6 +351,11 @@ class Enemy(pygame.sprite.Sprite):
             effective_heal = heal * self.get_heal_multiplier()
             self.health = min(self.max_health, self.health + effective_heal)
 
+    def apply_grievous_wounds(self, duration_ms=4000, reduction=0.35, source=None):
+        """Inflict or refresh Grievous Wounds with a single non-duplicating VFX overlay."""
+        from player import apply_grievous_wounds_effect
+        apply_grievous_wounds_effect(self, duration_ms=duration_ms, reduction=reduction)
+
     def take_temp_hp(self, amount):
         if not self.is_dead() and amount > 0:
             self.temp_hp += amount

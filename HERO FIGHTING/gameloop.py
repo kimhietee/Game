@@ -817,6 +817,13 @@ def serialize_hero(h):
         if atk_hasted
         else 0
     )
+    now_unpaused_ms = now_ticks - paused_total
+    reviving = bool(getattr(h, 'reviving', False))
+    revive_dur = int(getattr(h, 'revive_duration_ms', 5000))
+    revive_rem = max(0, (int(getattr(h, 'revive_start_time', 0)) + revive_dur) - now_unpaused_ms) if reviving else 0
+    dmg_imm_rem = max(0, int(getattr(h, 'damage_immune_until', 0)) - now_unpaused_ms)
+    out_zero_rem = max(0, int(getattr(h, 'outgoing_damage_zero_until', 0)) - now_unpaused_ms)
+    gw_rem = max(0, int(getattr(h, 'grievous_wounds_until', 0)) - now_unpaused_ms)
     basic_interval = h.calculate_basic_attack_interval() if hasattr(h, 'calculate_basic_attack_interval') else 500
     basic_elapsed = now_ticks - getattr(h, 'last_basic_attack_time', -999999)
     basic_cd_rem = max(0, int(basic_interval - basic_elapsed))
@@ -905,6 +912,17 @@ def serialize_hero(h):
         'immortality_activated': h.immortality_activated,
         'immortality_duration': h.immortality_duration,
         'immortality_remaining_ms': imm_rem,
+        'reviving': reviving,
+        'revive_remaining_ms': revive_rem,
+        'revive_duration_ms': revive_dur,
+        'damage_immune_remaining_ms': dmg_imm_rem,
+        'outgoing_zero_remaining_ms': out_zero_rem,
+        'grievous_wounds_remaining_ms': gw_rem,
+        'grievous_wounds_reduction': getattr(h, 'grievous_wounds_reduction', 0.0) if gw_rem > 0 else 0.0,
+        'banner_temp_hp': getattr(h, 'banner_temp_hp', 0.0),
+        'wrench_temp_hp': getattr(h, 'wrench_temp_hp', 0.0),
+        'spell_barrier': getattr(h, 'spell_barrier', 0.0),
+        'physical_barrier': getattr(h, 'physical_barrier', 0.0),
         'items_cd': items_cd,
 
         # ─────────────────────────────
@@ -1067,6 +1085,33 @@ def _reconstruct_relative_timers(h, s, now_ticks, now_sec):
                     if rem_s == 0 and (now_sec - float(getattr(it, 'last_used', 0.0))) < 0.35:
                         continue
                     it.last_used = now_sec - max(0.0, cd_s - float(rem_s))
+
+    now_unpaused_ms = now_ticks - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+    if hasattr(h, 'reviving'):
+        rev = bool(s.get('reviving', False))
+        h.reviving = rev
+        if rev:
+            dur_ms = int(s.get('revive_duration_ms', getattr(h, 'revive_duration_ms', 5000)))
+            rem_ms = int(s.get('revive_remaining_ms', 0))
+            h.revive_duration_ms = max(1, dur_ms)
+            h.revive_start_time = now_unpaused_ms - max(0, dur_ms - rem_ms)
+            h._revive_last_tick_ms = now_unpaused_ms
+        else:
+            h.revive_start_time = 0
+
+    for attr, rem_key in (
+        ('damage_immune_until', 'damage_immune_remaining_ms'),
+        ('outgoing_damage_zero_until', 'outgoing_zero_remaining_ms'),
+        ('grievous_wounds_until', 'grievous_wounds_remaining_ms'),
+    ):
+        if rem_key in s:
+            rem = int(s[rem_key])
+            setattr(h, attr, (now_unpaused_ms + rem) if rem > 0 else 0)
+    if 'grievous_wounds_reduction' in s:
+        h.grievous_wounds_reduction = float(s['grievous_wounds_reduction'])
+    for pool in ('banner_temp_hp', 'wrench_temp_hp', 'spell_barrier', 'physical_barrier'):
+        if pool in s and hasattr(h, pool):
+            setattr(h, pool, float(s[pool]))
 
 
 def apply_hero_state(h, s, x=None, y=None):
@@ -4036,6 +4081,7 @@ def reset_all():
         hero.spell_barrier = getattr(hero, 'max_spell_barrier', 0.0)
         hero.physical_barrier = getattr(hero, 'max_physical_barrier', 0.0)
         hero.last_damage_taken_time = -999999.0
+        hero._banner_last_tick_s = None
         hero.grievous_wounds_until = 0
         hero.grievous_wounds_reduction = 0.0
         hero._grievous_vfx = None
@@ -4048,9 +4094,11 @@ def reset_all():
         if hasattr(hero, '_damage_group_hits'):
             hero._damage_group_hits.clear()
         # Reset item cooldowns (Wrench keeps its 5s initial delay)
+        now_sec = (pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)) / 1000.0
         for item in hero.items:
             if 'temp_hp_increase' in item.bonus_type:
-                item.last_used = -(item.cooldown - 5.0) if item.cooldown > 0 else 0
+                item.last_used = (now_sec - (item.cooldown - 5.0)) if item.cooldown > 0 else now_sec
+                item._wrench_init = True
             else:
                 item.last_used = -item.cooldown if item.cooldown > 0 else 0
         

@@ -2644,14 +2644,22 @@ class Player(pygame.sprite.Sprite):
         pygame.draw.rect(screen, 'Red', line_rect)
     
     def stun(self, stunned, x_pos, y_pos, adjust_y_pos, jump_force=DEFAULT_JUMP_FORCE, gravity=DEFAULT_GRAVITY):
-        # I give up stunned stops attacking from magician, i will just not make it not attack while jumping
+        """Highest lockdown: knock-up/airborne stun locks movement, basic attacks, and ALL skills until landing."""
         if self.is_dead():
             return
         if stunned:
             self.stunned = True
             self.jumping = True
+            self.on_platform = None
+            self.running = False
+            self.attacking1 = False
+            self.attacking2 = False
+            self.attacking3 = False
+            self.basic_attacking = False
+            self.y_velocity = 0
             self.y_pos = y_pos - adjust_y_pos
             self.x_pos = x_pos
+            self._sync_rect_to_pos()
             self._try_trigger_unbound_shackle()
             
         
@@ -3176,6 +3184,10 @@ class Player(pygame.sprite.Sprite):
     def is_silenced(self):
         '''return true if silenced'''
         return self.silenced
+
+    def is_stunned(self):
+        '''return true if stunned/knocked-up airborne'''
+        return self.stunned
     
     def can_move(self):
         """Return True if the player can move (not frozen, rooted, stunned, reviving, or dead)."""
@@ -3554,6 +3566,8 @@ class Player(pygame.sprite.Sprite):
             global_vars.PAUSED
             or getattr(global_vars, 'LAN_PAUSE_OPEN', False)
             or self.is_dead()
+            or getattr(self, 'stunned', False)
+            or getattr(self, 'reviving', False)
             or getattr(self, 'is_summon', False)
         ):
             return False

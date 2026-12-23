@@ -2705,13 +2705,13 @@ class Player(pygame.sprite.Sprite):
                 self.slow_speed = self.speed * self.speed_multiplier
                 if not self.slowed:
                     self.slowed = True
+            self._try_trigger_unbound_shackle()
 
-        if type == 4:  # Silence
+        if type == 4:  # Silence (does NOT restrict movement -> does not trigger Unbound Shackle)
             if source not in self._silence_sources:
                 self._silence_sources.append(source)
             if not getattr(self, "silenced", False):
                 self.silenced = True
-            self._try_trigger_unbound_shackle()
 
         # print(f"APPLY status {'freeze' if type == 1 else 'root' if type == 2 else 'slow'} from {source} in {self._freeze_sources if type == 1 else self._root_sources if type == 2 else self._slow_sources}")
     def remove_movement_status(self, type, source=None, slow_rate=1.0):
@@ -3018,7 +3018,7 @@ class Player(pygame.sprite.Sprite):
         return False
 
     def _try_trigger_unbound_shackle(self):
-        """Grant brief damage immunity & zero outgoing damage when hit by a hard disable."""
+        """Grant brief damage immunity & zero outgoing damage when hit by a movement-restricting disable (Freeze, Stun, Slow, Root)."""
         if not getattr(self, 'has_unbound_shackle', False) or self.is_dead() or getattr(self, 'reviving', False):
             return False
         _is_lan_p2 = (

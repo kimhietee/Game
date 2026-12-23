@@ -20,6 +20,24 @@ import global_vars
 import key
 
 #AS OF 4/23/25 (12:15 AM)
+
+def apply_soft_cap(raw: float, soft: float, hard: float, is_campaign: bool = False) -> float:
+    """Apply linear scaling up to `soft` and hyperbolic diminishing returns toward `hard`.
+
+    In Campaign mode caps are bypassed (up to a 0.80 safety ceiling so costs/timers stay valid).
+    """
+    if raw <= 0.0:
+        return raw
+    if is_campaign:
+        return min(raw, 0.80)
+    if raw <= soft:
+        return raw
+    excess = raw - soft
+    span = hard - soft
+    if span <= 0.0:
+        return hard
+    return soft + (span * excess) / (excess + span)
+
 '''SPECIAL LASTS 16-17 SECONDS
  if you don't do anything :))'''
 '''
@@ -101,6 +119,16 @@ class Player(pygame.sprite.Sprite):
         self.damage_reduce = 0
         self.damage_increase = 0
         self.campaign_damage_mult = 1.0  # Campaign outgoing damage buff (does not affect damage taken)
+        self.is_campaign = False
+        self.spell_power = 0.0
+        self.move_speed_flat = 0.0
+        self.outgoing_damage_per = 0.0
+        self.heal_received_per = 0.0
+        self.special_duration_per = 0.0
+        self.armor_per = 0.0
+        self.magic_resist_per = 0.0
+        self.cd_reduce_effective = 0.0
+        self.mana_reduce_effective = 0.0
         self.on_platform = None
         self.special_increase = 0 # how fast the special increases
         self.lifesteal = 0
@@ -130,10 +158,50 @@ class Player(pygame.sprite.Sprite):
         
         self.max_temp_hp = 0
         self.temp_hp = self.max_temp_hp
+        self.spell_barrier = 0.0
+        self.max_spell_barrier = 0.0
+        self.physical_barrier = 0.0
+        self.max_physical_barrier = 0.0
+        self.banner_static_temp_hp = 0.0
+        self.banner_temp_hp = 0.0
+        self.banner_temp_hp_cap = 0.0
+        self.wrench_temp_hp = 0.0
+        self.wrench_temp_hp_cap = 30.0
+        self.last_damage_taken_time = -999999.0
 
         self.immortality_activated = False
         self.immortality_duration = 0
         self.immortality_health_regen_multiplier = 2
+        self.reviving = False
+        self.revive_start_time = 0
+        self.revive_duration_ms = 5000
+        self.REVIVE_HP_RATIO = 0.45
+        self._revive_last_tick_ms = 0
+        self._revive_paused_total_start = 0
+
+        self._last_breath_active = False
+        self._last_breath_remaining_base = 0.0
+        self._last_breath_rate_base = 0.0
+        self._last_breath_end_time_s = 0.0
+        self._last_breath_last_tick_s = 0.0
+
+        self._mana_burn_icd = {}
+        self._damage_group_hits = {}
+        self.grievous_wounds_until = 0
+        self.grievous_wounds_reduction = 0.0
+        self.grievous_wounds_apply = 0.0
+        self._grievous_vfx = None
+        self.damage_immune_until = 0
+        self.outgoing_damage_zero_until = 0
+        self.has_venom_vial = False
+        self.shatter_cleaver_shielded = 0.0
+        self.shatter_cleaver_unshielded = 0.0
+        self.has_iron_bulwark = False
+        self.has_unbound_shackle = False
+        self.unbound_shackle_duration = 2.0
+        self.titans_fang_pct = 0.0
+        self.titans_fang_boss_cap = 5.0
+        self.mercy_flintlock_max = 0.0
 
         self.damage_return = 0
 
@@ -811,7 +879,7 @@ class Player(pygame.sprite.Sprite):
         # print(delta)
         if delta < 0:
             self.display_damage(-delta, interval=interval, health_modify=True)  # Normal damage (red)
-        elif delta > self.health_regen*10:  # Only show healing if it's significant (not just natural regen)
+        elif delta > max(self.health_regen, self.get_effective_health_regen()) * 10:  # Only show healing if it's significant (not just natural regen)
             self.display_damage(delta, interval=interval, color=(0, 255, 0), health_modify=True)  # Green heal
         # On P2 in LAN, take_damage() is skipped so temp_hp absorb popups are rendered via snapshot delta.
         nc = global_vars.active_net_client
@@ -878,305 +946,251 @@ class Player(pygame.sprite.Sprite):
                 return self.regen_per_second(base_regen + self.apply_stat_regen_rates(rate, stat))
         else:# only for adding bonuses (doesn't use base_regen) 
             if basic_attack:  # don't divide into fps (actual value)
-                self.apply_stat_regen_rates(rate, stat)
+                return self.apply_stat_regen_rates(rate, stat)
             else: # for hp and mana
                 return self.regen_per_second(self.apply_stat_regen_rates(rate, stat))
 
+    def _scale_spell_power(self, mult: float) -> None:
+        """Scale all hero skill damages/heals, DoTs/burns, and tooltip values by (1 + spell_power)."""
+        if mult == 1.0:
+            return
+
+        def _scale_val(v):
+            if isinstance(v, tuple):
+                return tuple(x * mult for x in v)
+            return v * mult
+
+        skill_attrs = (
+            'atk1_damage', 'atk2_damage', 'atk3_damage', 'sp_damage',
+            'atk1_damage_2nd', 'atk2_damage_2nd', 'atk3_damage_2nd',
+            'sp_damage_2nd', 'sp_damage_3rd',
+            'sp_atk1_damage', 'sp_atk2_damage', 'sp_atk3_damage', 'sp_atk4_damage',
+            'sp_atk1_damage_2nd', 'sp_atk2_damage_2nd', 'sp_atk2_damage_3rd',
+            'sp_atk3_damage_2nd', 'sp_atk4_damage_2nd',
+            'special_sp_damage1', 'special_sp_damage2',
+            'burn_damage', 'basic_attack_burn_damage',
+            'atk1_burn_damage', 'atk2_burn_damage', 'atk3_burn_damage', 'atk4_burn_damage',
+        )
+        for attr in skill_attrs:
+            if hasattr(self, attr):
+                setattr(self, attr, _scale_val(getattr(self, attr)))
+
+        skill_count = min(4, len(self.attacks), len(self.attacks_special))
+        for i in range(skill_count):
+            self.attacks[i].damage = round(self.attacks[i].damage * mult, 2)
+            self.attacks_special[i].damage = round(self.attacks_special[i].damage * mult, 2)
+            self.attacks[i].mana_refund = round(self.attacks[i].mana_refund * mult, 2)
+            self.attacks_special[i].mana_refund = round(self.attacks_special[i].mana_refund * mult, 2)
+
     def apply_item_bonuses(self):
-        '''misc - apply item bonuses (avoid noisy prints for performance)
-        self.items is a list of item classes'''
-        # First, collect all bonuses by type for efficient application
-        bonuses = {typ: 0.0 for typ in set(t for item in self.items for t in item.bonus_type)}  # Unique types
+        '''Apply item bonuses in deterministic pipeline order:
+        Base -> Primary Flat -> Primary % -> Delta-derived -> Derived Flat -> Derived % -> Caps & Sync.
+        '''
+        bonuses = {typ: 0.0 for typ in set(t for item in self.items for t in item.bonus_type)}
         for item in self.items:
             for typ, val in item.info.items():
                 bonuses[typ] += val
 
-        # Apply flats first
-        for typ, val in bonuses.items():
-            # print(typ, "hp_regen_flat")
-            # print(bonuses)
-            if "_flat" in typ:
-                # print(typ)
-                base_stat = typ.replace("_flat", "")
-                if base_stat == "all_stats":
-                    self.strength += val
-                    self.max_health = self.str_mult * self.strength
-                    self.health_regen += self.calculate_regen(rate=self.hp_regen_per_str, stat=val)
-                    self.intelligence += val
-                    self.max_mana = self.int_mult * self.intelligence
-                    self.mana_regen += self.calculate_regen(rate=self.mana_regen_per_int, stat=val)
-                    self.agility += val # update atk with bonus agi
-                    self.basic_attack_damage += self.calculate_regen(rate=self.agi_mult, stat=self.agility * val)
+        is_campaign = bool(getattr(self, 'is_campaign', False))
+        prev_max_health = self.max_health
+        prev_max_mana = self.max_mana
+        was_full_hp = abs(self.health - prev_max_health) < 1e-6
+        was_full_mana = abs(self.mana - prev_max_mana) < 1e-6
 
+        # ── Stage 1: Primary Flat ───────────────────────────────────────────
+        all_flat = bonuses.get('all_stats_flat', 0.0)
+        d_str_flat = all_flat + bonuses.get('str_flat', 0.0)
+        d_int_flat = all_flat + bonuses.get('int_flat', 0.0)
+        d_agi_flat = all_flat + bonuses.get('agi_flat', 0.0)
 
-                elif base_stat == "str":
-                    self.strength += val
-                    self.max_health = self.str_mult * self.strength
-                    self.health_regen += self.calculate_regen(rate=self.hp_regen_per_str, stat=val)
+        self.strength += d_str_flat
+        self.intelligence += d_int_flat
+        self.agility += d_agi_flat
 
-                elif base_stat == "int":
-                    self.intelligence += val
-                    self.max_mana = self.int_mult * self.intelligence
-                    self.mana_regen += self.calculate_regen(rate=self.mana_regen_per_int, stat=val)
+        # ── Stage 2: Primary Percentage ─────────────────────────────────────
+        all_per = bonuses.get('all_stats_per', 0.0)
+        d_str_per = self.strength * (all_per + bonuses.get('str_per', 0.0))
+        d_int_per = self.intelligence * (all_per + bonuses.get('int_per', 0.0))
+        d_agi_per = self.agility * (all_per + bonuses.get('agi_per', 0.0))
 
+        self.strength += d_str_per
+        self.intelligence += d_int_per
+        self.agility += d_agi_per
 
-                elif base_stat == "agi":
-                    self.agility += val # update atk with bonus agi
-                    self.basic_attack_damage += self.calculate_regen(rate=self.agi_mult, stat=self.agility * val)
+        # ── Stage 3: Delta Derived Updates (never overwrite hero bonuses) ───
+        d_str_total = d_str_flat + d_str_per
+        d_int_total = d_int_flat + d_int_per
+        d_agi_total = d_agi_flat + d_agi_per
 
+        if d_str_total != 0.0:
+            self.max_health += d_str_total * self.str_mult
+            self.health_regen += self.calculate_regen(rate=self.hp_regen_per_str, stat=d_str_total)
+        if d_int_total != 0.0:
+            self.max_mana += d_int_total * self.int_mult
+            self.mana_regen += self.calculate_regen(rate=self.mana_regen_per_int, stat=d_int_total)
+        if d_agi_total != 0.0:
+            self.basic_attack_damage += d_agi_total * self.agi_mult
 
+        # ── Stage 4: Derived Flat ───────────────────────────────────────────
+        self.max_health += bonuses.get('hp_flat', 0.0)
+        self.max_mana += bonuses.get('mana_flat', 0.0)
+        self.basic_attack_damage += bonuses.get('atk_flat', 0.0)
+        if 'hp_regen_flat' in bonuses:
+            self.health_regen += self.regen_per_second(bonuses['hp_regen_flat'])
+        if 'mana_regen_flat' in bonuses:
+            self.mana_regen += self.regen_per_second(bonuses['mana_regen_flat'])
+        if 'atk_speed_flat' in bonuses:
+            self.bonus_attack_speed_flat += bonuses['atk_speed_flat']
+        if 'move_speed_flat' in bonuses:
+            ms_flat = bonuses['move_speed_flat']
+            self.move_speed_flat += ms_flat
+            self.speed += ms_flat
 
-                elif base_stat == "hp":
-                    self.max_health += val
-                elif base_stat == "mana":
-                    self.max_mana += val
-                elif base_stat == "atk":
-                    self.basic_attack_damage += val
-                
-                elif base_stat == "hp_regen":
-                    self.health_regen += self.regen_per_second(val)
-                    pass
-                    # print(val, self.regen_per_second(val) * 60, self.health_regen * 60, 'total:', (self.health_regen + self.regen_per_second(val)) * 60)
-                    # self.health_regen = self.health_regen + val / 60
-                    # print('added hp regen to:', self.__class__.__name__)
-                elif base_stat == "mana_regen":
-                    self.mana_regen += self.regen_per_second(val)
-                elif base_stat == "atk_speed":
-                    self.bonus_attack_speed_flat += val
-                    self.attack_speed = self.calculate_effective_as()
-                    self.basic_attack_cooldown = self.calculate_basic_attack_interval()
-                    self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
+        if 'mana_burn_flat' in bonuses:
+            self.mana_burn_flat[0] += bonuses['mana_burn_flat']
+        if 'mana_burn_flat_dmg_per' in bonuses:
+            self.mana_burn_flat[1] += bonuses['mana_burn_flat_dmg_per']
 
-                    self.attacks[4].cooldown = self.basic_attack_cooldown
-                    self.attacks_special[4].cooldown = self.basic_attack_cooldown
+        if 'extra_temp_hp' in bonuses:
+            self.temp_hp += bonuses['extra_temp_hp']
+            self.banner_static_temp_hp += bonuses['extra_temp_hp']
+            self.max_temp_hp = self.temp_hp
+        if 'banner_temp_hp' in bonuses:
+            b_val = bonuses['banner_temp_hp']
+            self.banner_temp_hp_cap += b_val
+            self.banner_temp_hp += b_val
+            self.temp_hp += b_val
+            self.max_temp_hp = self.temp_hp
+        if 'spell_barrier_flat' in bonuses:
+            self.spell_barrier += bonuses['spell_barrier_flat']
+            self.max_spell_barrier += bonuses['spell_barrier_flat']
+        if 'physical_barrier_flat' in bonuses:
+            self.physical_barrier += bonuses['physical_barrier_flat']
+            self.max_physical_barrier += bonuses['physical_barrier_flat']
 
-                elif typ == "mana_burn_flat":
-                    self.mana_burn_flat[0] = val
-                elif typ == "mana_burn_flat_dmg_per":
-                    self.mana_burn_flat[1] = val
+        # ── Stage 5: Derived Percentage & Combat Modifiers ──────────────────
+        if 'hp_per' in bonuses:
+            self.max_health = max(1.0, self.max_health * (1.0 + bonuses['hp_per']))
+        if 'mana_per' in bonuses:
+            self.max_mana = max(1.0, self.max_mana * (1.0 + bonuses['mana_per']))
+        if 'atk_per' in bonuses:
+            self.basic_attack_damage = max(0.0, self.basic_attack_damage * (1.0 + bonuses['atk_per']))
+        if 'hp_regen_per' in bonuses:
+            self.health_regen *= (1.0 + bonuses['hp_regen_per'])
+        if 'mana_regen_per' in bonuses:
+            self.mana_regen *= (1.0 + bonuses['mana_regen_per'])
+        if 'move_speed_per' in bonuses:
+            ms_per = bonuses['move_speed_per']
+            self.speed *= (1.0 + ms_per)
+            self.running_animation_speed += 10 * ms_per
+        if 'atk_speed_per' in bonuses:
+            self.bonus_attack_speed_per += bonuses['atk_speed_per']
 
-            # Abilities
-            if typ == "extra_temp_hp":
-                # print('addeddd')
-                self.temp_hp += val
-                self.max_temp_hp = self.temp_hp
-            if typ == "immortality":
-                pass
-                # self.has_immortality = val
-                # self.immortality_duration += val * 1000
-                # print('temp hp:', self.temp_hp)
-        # Apply percentages (multiplicative)
+        if 'mana_burn_per' in bonuses:
+            self.mana_burn_per[0] += bonuses['mana_burn_per']
+        if 'mana_burn_per_dmg' in bonuses:
+            self.mana_burn_per[1] += bonuses['mana_burn_per_dmg']
 
-            if "_per" in typ:
-                base_stat = typ.replace("_per", "")
-                if base_stat == "all_stats":
-                    self.strength *= (1 + val)
-                    self.max_health = self.str_mult * self.strength
-                    self.health_regen += self.calculate_regen(rate=self.hp_regen_per_str, stat=self.strength * val)
-                    self.intelligence *= (1 + val)
-                    self.max_mana = self.int_mult * self.intelligence
-                    self.mana_regen += self.calculate_regen(rate=self.mana_regen_per_int, stat=self.intelligence * val)
-                    self.agility *= (1 + val)
-                    self.basic_attack_damage = self.agi_mult * self.agility
+        self.lifesteal += bonuses.get('lifesteal_per', 0.0)
+        self.spell_lifesteal += bonuses.get('spell_lifesteal_per', 0.0)
+        self.health_cost += bonuses.get('health_cost_per', 0.0)
+        self.damage_increase += bonuses.get('dmg_increase_per', 0.0)
+        self.special_increase += bonuses.get('sp_increase_per', 0.0)
+        self.special_duration_per += bonuses.get('sp_duration_per', 0.0)
+        self.mana_refund += bonuses.get('mana_refund_per', 0.0)
+        self.crit_chance += bonuses.get('crit_chance_per', 0.0)
+        self.crit_damage += bonuses.get('crit_dmg_per', 0.0)
+        self.damage_return += bonuses.get('dmg_return_per', 0.0)
+        self.outgoing_damage_per += bonuses.get('outgoing_damage_per', 0.0)
+        self.heal_received_per += bonuses.get('heal_received_per', 0.0)
 
+        # Spell Power (uncapped; accepts both spell_power_per and legacy spell_dmg_per)
+        sp_bonus = bonuses.get('spell_power_per', 0.0) + bonuses.get('spell_dmg_per', 0.0)
+        if sp_bonus != 0.0:
+            self.spell_power += sp_bonus
+            self._scale_spell_power(1.0 + sp_bonus)
 
-                elif base_stat == "str":
-                    self.strength *= (1 + val)
-                    self.max_health = self.str_mult * self.strength
-                    self.health_regen += self.calculate_regen(rate=self.hp_regen_per_str, stat=self.strength * val)
+        # Counterplay passives
+        if 'grievous_wounds' in bonuses:
+            self.has_venom_vial = True
+            self.grievous_wounds_apply = max(self.grievous_wounds_apply, bonuses['grievous_wounds'])
+        if 'shatter_cleaver' in bonuses:
+            self.shatter_cleaver_shielded += bonuses['shatter_cleaver']
+        if 'shatter_cleaver_base' in bonuses:
+            self.shatter_cleaver_unshielded += bonuses['shatter_cleaver_base']
+        if 'disable_guard' in bonuses:
+            self.has_iron_bulwark = True
+        if 'unbound_shackle' in bonuses:
+            self.has_unbound_shackle = True
+            self.unbound_shackle_duration = max(self.unbound_shackle_duration, bonuses['unbound_shackle'])
+        if 'max_hp_on_hit' in bonuses:
+            self.titans_fang_pct += bonuses['max_hp_on_hit']
+        if 'execute_basic_atk' in bonuses:
+            self.mercy_flintlock_max += bonuses['execute_basic_atk']
 
-                elif base_stat == "int":
-                    self.intelligence *= (1 + val)
-                    self.max_mana = self.int_mult * self.intelligence
-                    self.mana_regen += self.calculate_regen(rate=self.mana_regen_per_int, stat=self.intelligence * val)
+        # ── Stage 6: Soft/Hard Caps & Derived Engine Sync ───────────────────
+        skill_count = min(4, len(self.attacks), len(self.attacks_special))
 
-                elif base_stat == "agi":
-                    self.agility *= (1 + val)
-                    self.basic_attack_damage = self.agi_mult * self.agility
-                    
-                elif base_stat == "hp":
-                    self.max_health *= (1 + val)
-                elif base_stat == "mana":
-                    self.max_mana *= (1 + val)
-                elif base_stat == "atk":
-                    self.basic_attack_damage *= (1 + val)
-                elif base_stat == "move_speed":
-                    self.speed *= (1 + val)
-                    self.running_animation_speed += 10 * val  # Legacy scaling; consider *= (1 + val) for consistency
-                    self.default_speed = self.speed
-                elif base_stat == "atk_speed":
-                    self.bonus_attack_speed_per += val
-                    self.attack_speed = self.calculate_effective_as()
-                    self.basic_attack_cooldown = self.calculate_basic_attack_interval()
-                    self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
+        raw_mcr = bonuses.get('mana_reduce_per', 0.0)
+        if raw_mcr > 0.0:
+            eff_mcr = apply_soft_cap(raw_mcr, 0.30, 0.50, is_campaign=is_campaign)
+            self.mana_reduce_effective = eff_mcr
+            for i in range(skill_count):
+                self.attacks[i].mana_cost = int(self.attacks[i].mana_cost * (1.0 - eff_mcr))
+                self.attacks_special[i].mana_cost = int(self.attacks_special[i].mana_cost * (1.0 - eff_mcr))
 
-                    self.attacks[4].cooldown = self.basic_attack_cooldown
-                    self.attacks_special[4].cooldown = self.basic_attack_cooldown
+        raw_cdr = bonuses.get('cd_reduce_per', 0.0)
+        if raw_cdr > 0.0:
+            eff_cdr = apply_soft_cap(raw_cdr, 0.30, 0.50, is_campaign=is_campaign)
+            self.cd_reduce_effective = eff_cdr
+            for i in range(skill_count):
+                self.attacks[i].cooldown = int(self.attacks[i].cooldown * (1.0 - eff_cdr))
+                self.attacks_special[i].cooldown = int(self.attacks_special[i].cooldown * (1.0 - eff_cdr))
 
+        self.damage_reduce = apply_soft_cap(
+            self.damage_reduce + bonuses.get('dmg_reduce_per', 0.0),
+            0.25, 0.50, is_campaign=is_campaign,
+        )
+        self.armor_per = apply_soft_cap(
+            self.armor_per + bonuses.get('armor_per', 0.0),
+            0.25, 0.50, is_campaign=is_campaign,
+        )
+        self.magic_resist_per = apply_soft_cap(
+            self.magic_resist_per + bonuses.get('magic_resist_per', 0.0),
+            0.25, 0.50, is_campaign=is_campaign,
+        )
 
-                elif typ == "mana_burn_per":
-                    self.mana_burn_per[0] = val
-                elif typ == "mana_burn_per_dmg":
-                    self.mana_burn_per[1] = val
+        self.speed = max(0.5, self.speed)
+        self.default_speed = self.speed
 
-                
-
-
-                    # Percentage: Reduce anim speed and cd by %
-                    # self.basic_attack_animation_speed *= (1 - val)  # Lower = faster
-                    # self.basic_attack_cooldown *= (1 - val)
-                elif typ == "mana_reduce_per":
-                    num_skills = len(self.attacks) - 1  # 4 skills, skip basic (assumes basic is last)
-                    for i in range(num_skills):
-                        self.attacks[i].mana_cost = int(self.attacks[i].mana_cost * (1 - val))
-                        self.attacks_special[i].mana_cost = int(self.attacks_special[i].mana_cost * (1 - val))
-                elif typ == "cd_reduce_per":
-                    num_skills = len(self.attacks) - 1  # Now 4: Skills only, exclude basic attack
-                    for i in range(num_skills):
-                        self.attacks[i].cooldown = int(self.attacks[i].cooldown * (1 - val))
-                        self.attacks_special[i].cooldown = int(self.attacks_special[i].cooldown * (1 - val))
-                # CENTRALIZED BONUSES BEFORE APPLYING
-                elif typ == "lifesteal_per":
-                    self.lifesteal += val # must be higher than 1 or else damages self
-                elif typ == "health_cost_per":
-                    self.health_cost += val  # Health penalty
-                elif typ == "dmg_reduce_per":
-                    self.damage_reduce += val
-                elif typ == "dmg_increase_per":
-                    self.damage_increase += val
-                elif typ == "sp_increase_per":
-                    self.special_increase += val
-                elif typ == "mana_refund_per":
-                    self.mana_refund += val
-                elif typ == "crit_chance_per":
-                    self.crit_chance += val
-                elif typ == "crit_dmg_per":
-                    self.crit_damage += val
-                elif typ == "dmg_return_per": # negative value for enemy
-                    self.damage_return += val
-                elif typ == "mana_regen_per":
-                    self.mana_regen *= (1 + val)
-                elif typ == "hp_regen_per":
-                    self.health_regen *= (1 + val)
-
-                elif typ == "spell_lifesteal_per":
-                    self.spell_lifesteal += val
-                
-                # For spell damage vvv -----------------------------------------------------
-                elif typ == "spell_dmg_per":
-                    # Apply bonus spell damage to each skill
-                    self.atk1_damage = (self.atk1_damage[0] * (1 + val), self.atk1_damage[1] * (1 + val))
-                    self.atk2_damage = (self.atk2_damage[0] * (1 + val), self.atk2_damage[1] * (1 + val))
-                    self.atk3_damage = (self.atk3_damage[0] * (1 + val), self.atk3_damage[1] * (1 + val))
-                    self.sp_damage = (self.sp_damage[0] * (1 + val), self.sp_damage[1] * (1 + val))
-
-                    if hasattr(self, 'atk2_damage_2nd'): # For wind hashahin, or any heroes that needs attribute
-                        self.atk2_damage_2nd = (self.atk2_damage_2nd[0] * (1 + val), self.atk2_damage_2nd[1] * (1 + val)) #reused by water princess
-                    if hasattr(self, 'sp_damage_2nd'):
-                        self.sp_damage_2nd = (self.sp_damage_2nd[0] * (1 + val), self.sp_damage_2nd[1] * (1 + val))
-
-
-                    #some of these from water princess, will reuse some variable
-                    if hasattr(self, 'atk3_damage_2nd'):
-                        if isinstance(self.atk3_damage_2nd, tuple):
-                            self.atk3_damage_2nd = (self.atk3_damage_2nd[0] * (1 + val), self.atk3_damage_2nd[1] * (1 + val))
-                        else:
-                            self.atk3_damage_2nd *= (1 + val)
-                    if hasattr(self, 'atk1_damage_2nd'):
-                        self.atk1_damage_2nd *= (1 + val)
-                    if hasattr(self, 'sp_damage_3rd'): # For water princess
-                        self.sp_damage_3rd = (self.sp_damage_3rd[0] * (1 + val), self.sp_damage_3rd[1] * (1 + val))
-                    # can handle single, or tuple
-                    if hasattr(self, 'sp_atk1_damage'):
-                        if isinstance(self.sp_atk1_damage, tuple):
-                            self.sp_atk1_damage = (self.sp_atk1_damage[0] * (1 + val), self.sp_atk1_damage[1] * (1 + val))
-                        else:
-                            self.sp_atk1_damage *= (1 + val)
-                    if hasattr(self, 'sp_atk2_damage'):
-                        if isinstance(self.sp_atk2_damage, tuple):
-                            self.sp_atk2_damage = (self.sp_atk2_damage[0] * (1 + val), self.sp_atk2_damage[1] * (1 + val))
-                        else:
-                            self.sp_atk2_damage *= (1 + val)
-
-                    if hasattr(self, 'sp_atk3_damage'):
-                        if isinstance(self.sp_atk3_damage, tuple):
-                            self.sp_atk3_damage = (self.sp_atk3_damage[0] * (1 + val), self.sp_atk3_damage[1] * (1 + val))
-                        else:
-                            self.sp_atk3_damage *= (1 + val)
-
-                    if hasattr(self, 'sp_atk4_damage'):
-                        if isinstance(self.sp_atk4_damage, tuple):
-                            self.sp_atk4_damage = (self.sp_atk4_damage[0] * (1 + val), self.sp_atk4_damage[1] * (1 + val))
-                        else:
-                            self.sp_atk4_damage *= (1 + val)
-
-                    if hasattr(self, 'sp_atk1_damage_2nd'):
-                        if isinstance(self.sp_atk1_damage_2nd, tuple):
-                            self.sp_atk1_damage_2nd = (self.sp_atk1_damage_2nd[0] * (1 + val), self.sp_atk1_damage_2nd[1] * (1 + val))
-                        else:
-                            self.sp_atk1_damage_2nd *= (1 + val)
-
-                    if hasattr(self, 'sp_atk2_damage_2nd'): # For water princess
-                        self.sp_atk2_damage_2nd = (self.sp_atk2_damage_2nd[0] * (1 + val), self.sp_atk2_damage_2nd[1] * (1 + val))
-                    if hasattr(self, 'sp_atk2_damage_3rd'): # For water princess
-                        self.sp_atk2_damage_3rd = (self.sp_atk2_damage_3rd[0] * (1 + val), self.sp_atk2_damage_3rd[1] * (1 + val))
-
-                    if hasattr(self, 'sp_atk3_damage_2nd'):
-                        if isinstance(self.sp_atk3_damage_2nd, tuple):
-                            self.sp_atk3_damage_2nd = (self.sp_atk3_damage_2nd[0] * (1 + val), self.sp_atk3_damage_2nd[1] * (1 + val))
-                        else:
-                            self.sp_atk3_damage_2nd *= (1 + val)
-
-                    if hasattr(self, 'sp_atk4_damage_2nd'):
-                        if isinstance(self.sp_atk4_damage_2nd, tuple):
-                            self.sp_atk4_damage_2nd = (self.sp_atk4_damage_2nd[0] * (1 + val), self.sp_atk4_damage_2nd[1] * (1 + val))
-                        else:
-                            self.sp_atk4_damage_2nd *= (1 + val)
-
-                    if hasattr(self, 'special_sp_damage1'):
-                        if isinstance(self.special_sp_damage1, tuple):
-                            self.special_sp_damage1 = (self.special_sp_damage1[0] * (1 + val), self.special_sp_damage1[1] * (1 + val))
-                        else:
-                            self.special_sp_damage1 *= (1 + val)
-                    
-                    if hasattr(self, 'special_sp_damage2'):
-                        if isinstance(self.special_sp_damage2, tuple):
-                            self.special_sp_damage2 = (self.special_sp_damage2[0] * (1 + val), self.special_sp_damage2[1] * (1 + val))
-                        else:
-                            self.special_sp_damage2 *= (1 + val)
-                    # -----------------------------------------------
-                    
-                    
-                    # apply damage buff for skill info
-                    num_skills = len(self.attacks) - 1  # 4 skills, skip basic (assumes basic is last)
-                    for i in range(num_skills):
-                        self.attacks[i].damage = float(f'{(self.attacks[i].damage * (1 + val)):.2f}')
-                        self.attacks_special[i].damage = float(f'{self.attacks_special[i].damage * (1 + val):.2}')
-
-                        # For forest ranger mana trait, or if any has this.
-                        self.attacks[i].mana_refund = float(f'{(self.attacks[i].mana_refund * (1 + val)):.2f}')
-                        self.attacks_special[i].mana_refund = float(f'{self.attacks_special[i].mana_refund * (1 + val):.2}')
-                # For spell damage ^^^ -----------------------------------------------------
-
-        # Caps and safety
         self.attack_speed = self.calculate_effective_as()
-        self.basic_attack_cooldown = self.calculate_basic_attack_interval()
+        self.basic_attack_cooldown = max(0.2, self.calculate_basic_attack_interval())
+        self.basic_attack_animation_speed = max(20, self.calculate_attack_animation_speed())
+        if len(self.attacks) > 4:
+            self.attacks[4].cooldown = self.basic_attack_cooldown
+        if len(self.attacks_special) > 4:
+            self.attacks_special[4].cooldown = self.basic_attack_cooldown
 
-        self.basic_attack_cooldown = max(0.2, self.basic_attack_cooldown)
-        self.attacks[4].cooldown = self.basic_attack_cooldown
-        self.attacks_special[4].cooldown = self.basic_attack_cooldown
+        # Sync health / mana safely after max changes
+        self.health = self.max_health if was_full_hp else min(self.health, self.max_health)
+        self.mana = self.max_mana if was_full_mana else min(self.mana, self.max_mana)
+        self.last_health = self.health
+        self.last_mana = self.mana
+        self.last_temp_hp = self.temp_hp
+        self.white_health_p1 = self.health
+        self.white_health_p2 = self.health
+        self.white_mana_p1 = self.mana
+        self.white_mana_p2 = self.mana
 
-        # Clamp current values
-        self.health = min(self.health, self.max_health)
-        self.mana = min(self.mana, self.max_mana)
-        self.basic_attack_animation_speed = max(20, self.basic_attack_animation_speed)
-        # Reapply hero-specific (e.g., arrow_stuck)
+        # Sync hero-specific derived attributes
         if hasattr(self, 'arrow_stuck_damage'):
-            # reapply bonus
-            self.arrow_stuck_damage = (self.basic_attack_damage * 0.3) - 0.05  # total dmg=1
+            self.arrow_stuck_damage = (self.basic_attack_damage * 0.3) - 0.05
+        if hasattr(self, 'base_max_mana'):
+            self.base_max_mana = self.max_mana
+        if hasattr(self, 'special_bonus_mana'):
+            self.special_bonus_mana = self.max_mana + 60
 
-
-        # get final attack speed with bonuses
+        self.last_health_regen = self.health_regen
         self.get_current_atk_speed = self.basic_attack_animation_speed
         
     def get_atk_speed(self): # pls dont change this variable
@@ -2277,81 +2291,125 @@ class Player(pygame.sprite.Sprite):
     def can_die(self, damage):
         '''returns true if the damage taken can kill the player.'''
         return damage >= self.health
-    
-    def take_damage(self, damage, add_mana_to_self=False, enemy:object=None, add_mana_to_enemy=False, mana_multiplier=1):
-        # immune to damage
-        if self.immortality_activated:
-            self.display_damage(damage, interval=30, color=gold, size=30)  # Optional feedback
-            return
-        
-        current_time = pygame.time.get_ticks() / 1000 - global_vars.PAUSED_TOTAL_DURATION / 1000
-        
-        if self.can_die(damage) and not self.immortality_activated:
-            for item in self.items:
-                if 'immortality' in item.bonus_type and current_time - item.last_used >= item.cooldown: # check if dmg can kill hero
-                    self.immortality_activated = True
-                    self.immortality_duration = (current_time * 1000) + 10000
-                    item.last_used = current_time
 
-                    self.last_health_regen = self.health_regen
-                    self.health_regen = self.health_regen * self.immortality_health_regen_multiplier
-                
-                    if item.attack_frames:
-                        from heroes import Attack_Display
-                        attack_display.add(Attack_Display(
-                            x=self.rect.centerx, y=self.rect.top,
-                            frames=item.attack_frames,
-                            frame_duration=item.attack_frame_duration,
-                            repeat_animation=item.attack_repeat,
-                            dmg=0, final_dmg=0,
-                            who_attacks=self, who_attacked=self.enemy,
-                            speed=0, moving=False, heal=False,
-                            continuous_dmg=False, per_end_dmg=(False, False),
-                            disable_collide=True, stun=(False, 0),
-                            sound=(False, None, None, None), kill_collide=False,
-                            follow=(False, True), follow_self=True, follow_offset=(0,50)
-                        ))
-                    self.health = 1
-                    return
-            
+    def get_heal_multiplier(self) -> float:
+        """Return effective heal multiplier including Healing Received and Grievous Wounds."""
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        grievous = (1.0 - self.grievous_wounds_reduction) if now_ms < getattr(self, 'grievous_wounds_until', 0) else 1.0
+        return max(0.0, 1.0 + getattr(self, 'heal_received_per', 0.0)) * max(0.0, grievous)
 
-        if self.is_dead():
+    def get_effective_health_regen(self) -> float:
+        """Return per-frame HP regen scaled by heal modifiers (0 while reviving)."""
+        if getattr(self, 'reviving', False):
+            return 0.0
+        return self.health_regen * self.get_heal_multiplier()
+
+    def get_special_drain(self) -> float:
+        """Return per-frame Special drain scaled by sp_duration_per (0 while reviving)."""
+        if getattr(self, 'reviving', False):
+            return 0.0
+        return global_vars.SPECIAL_DURATION / (1.0 + max(0.0, getattr(self, 'special_duration_per', 0.0)))
+
+    def _get_disable_guard_dr(self) -> float:
+        """Return Iron Bulwark's highest active disable damage reduction."""
+        if not getattr(self, 'has_iron_bulwark', False):
+            return 0.0
+        if getattr(self, 'frozen', False) or getattr(self, 'stunned', False):
+            return 0.35
+        if getattr(self, 'rooted', False):
+            return 0.25
+        if getattr(self, 'slowed', False):
+            return 0.20
+        if getattr(self, 'silenced', False):
+            return 0.15
+        return 0.0
+
+    def _consume_temp_hp(self, amount: float) -> float:
+        """Consume universal temp_hp while keeping tracked banner/wrench sub-pools in sync."""
+        absorbed = min(amount, max(0.0, self.temp_hp))
+        if absorbed <= 0.0:
+            return 0.0
+        self.temp_hp -= absorbed
+        rem = absorbed
+        if self.banner_temp_hp > 0.0:
+            take = min(rem, self.banner_temp_hp)
+            self.banner_temp_hp -= take
+            rem -= take
+        if rem > 0.0 and self.wrench_temp_hp > 0.0:
+            take = min(rem, self.wrench_temp_hp)
+            self.wrench_temp_hp -= take
+            rem -= take
+        if rem > 0.0 and self.banner_static_temp_hp > 0.0:
+            take = min(rem, self.banner_static_temp_hp)
+            self.banner_static_temp_hp -= take
+        return absorbed
+
+    def take_damage(self, damage, add_mana_to_self=False, enemy:object=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
+        if self.is_dead() or damage is None or damage <= 0:
             return
+
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        if getattr(self, 'reviving', False) or self.immortality_activated or now_ms < getattr(self, 'damage_immune_until', 0):
+            self.display_damage(damage, interval=30, color=gold, size=30)
+            return
+
+        current_time = now_ms / 1000.0
+        self.last_damage_taken_time = current_time
+
         if self.damage_reduce > 0:
-            damage -= (damage * self.damage_reduce)
+            damage *= max(0.0, 1.0 - self.damage_reduce)
+        disable_dr = self._get_disable_guard_dr()
+        if disable_dr > 0.0:
+            damage *= (1.0 - disable_dr)
+        if is_basic_attack and getattr(self, 'armor_per', 0.0) > 0:
+            damage *= max(0.0, 1.0 - self.armor_per)
+        elif (not is_basic_attack) and getattr(self, 'magic_resist_per', 0.0) > 0:
+            damage *= max(0.0, 1.0 - self.magic_resist_per)
         if self.damage_increase > 0:
             damage += (damage * self.damage_increase)
 
-        # damages attacker if has damage return value
-        if self.damage_return > 0 and enemy is not None:
-            # print(damage * self.damage_return,damage,'*',self.damage_return)
-            enemy.take_damage(damage * self.damage_return)
-        
-        # Absorb damage with temp_hp first
-        if self.temp_hp > 0:
-            temp_absorb = min(damage, self.temp_hp)
-            self.temp_hp -= temp_absorb
-            self.display_damage(damage)
-            damage -= temp_absorb
+        # Reflect damage back to attacker (guarded against recursive return loops)
+        if damage_source != 'return' and self.damage_return > 0 and enemy is not None and hasattr(enemy, 'take_damage'):
+            enemy.take_damage(damage * self.damage_return, damage_source='return')
+
+        # Absorb with attack-type-specific barrier first, then universal temp_hp
+        if is_basic_attack and getattr(self, 'physical_barrier', 0.0) > 0:
+            pb_absorb = min(damage, self.physical_barrier)
+            self.physical_barrier -= pb_absorb
+            damage -= pb_absorb
+        elif (not is_basic_attack) and getattr(self, 'spell_barrier', 0.0) > 0:
+            sb_absorb = min(damage, self.spell_barrier)
+            self.spell_barrier -= sb_absorb
+            damage -= sb_absorb
+
+        if self.temp_hp > 0 and damage > 0:
+            temp_absorb = self._consume_temp_hp(damage)
+            if temp_absorb > 0:
+                self.display_damage(temp_absorb, color=gold)
+                damage -= temp_absorb
 
         # adds mana to the attacker
         if add_mana_to_self and enemy is not None:
             self.add_mana(damage, enemy, mana_mult=mana_multiplier)
-        
+
         # adds mana to the attacked player (which is self)
         if add_mana_to_enemy:
             self.add_mana(damage, mana_mult=mana_multiplier)
-        
-        # if enemy is not None:
-        #     if enemy.mana_burn > 0:
-        #         self.take_mana(damage * enemy.mana_burn, mana_burn=True)
-                
-        
-        self.health = max(0, self.health - damage)  # Ensure health doesn't go below 0
-        # print(f"THIS PLAYER took {damage} damage. Current health: {self.health}")
 
-        
-        
+        projected_hp = self.health - damage
+
+        # Last Breath check Hook (Phase 2 wires full smooth 5s heal; Phase 1/2 compatible)
+        if hasattr(self, '_try_trigger_last_breath') and self._try_trigger_last_breath(projected_hp, current_time):
+            self.health = max(1.0, projected_hp)
+            return
+
+        # Ancient Elixir lethality check AFTER DR, barriers & temp_hp
+        if projected_hp <= 0:
+            if hasattr(self, '_try_trigger_ancient_elixir') and self._try_trigger_ancient_elixir(current_time, now_ms):
+                return
+
+        self.health = max(0, projected_hp)
+
         if self.health <= 0:
             self.die()  # Trigger the death process
             self.play_death_animation()  # Play death animation
@@ -2360,32 +2418,30 @@ class Player(pygame.sprite.Sprite):
         if self.is_dead():
             return
         self.mana = max(0, self.mana - mana)  # Ensure health doesn't go below 0
-        # print(f"THIS PLAYER took {damage} damage. Current health: {self.health}")
 
     def take_mana_burn(self, enemy, amount, burn_per:int=0):
-        'burns mana based on amount or damage dealt. deals damage based on mana burnt.'
-        if self.is_dead():
-            return
-        # Already calculated at Attack_Display class
-        self.mana = max(0, self.mana - amount)
-        mana_to_damage = amount * burn_per
-        enemy.take_damage(mana_to_damage, enemy=None)
-
-
-            
-
-    
+        """Burn up to available mana and deal damage strictly from actual mana burned."""
+        if self.is_dead() or amount <= 0:
+            return 0.0
+        actual_burned = min(max(0.0, self.mana), amount)
+        if actual_burned <= 0.0:
+            return 0.0
+        self.mana = max(0.0, self.mana - actual_burned)
+        mana_to_damage = actual_burned * burn_per
+        if mana_to_damage > 0 and enemy is not None and hasattr(enemy, 'take_damage'):
+            enemy.take_damage(mana_to_damage, enemy=None, damage_source='mana_burn')
+        return actual_burned
 
     def is_dead(self):
         return hasattr(self, "health") and self.health <= LITERAL_HEALTH_DEAD
     
-    def take_heal(self,heal): # add health
-        if self.is_dead():
+    def take_heal(self, heal): # add health
+        if self.is_dead() or heal <= 0:
             return
-        self.health = max(0, self.health + heal)
-
-        # no need to display, auto detects it anyways
-        # self.display_damage(heal, color=green, health_modify=True)
+        effective_heal = heal * self.get_heal_multiplier()
+        if effective_heal <= 0:
+            return
+        self.health = min(self.max_health, max(0, self.health + effective_heal))
 
     def take_temp_hp(self, temp_heal): # add health
         if self.is_dead():
@@ -2395,23 +2451,16 @@ class Player(pygame.sprite.Sprite):
 
     def add_mana(self, mana, enemy:object=None, mana_mult=1): # add mana
         if enemy is not None: #called by take damage, adds mana to attacker if enemy is not None
-            enemy.mana = max(0, enemy.mana + (mana*mana_mult))
-            # enemy.display_damage(mana*mana_mult, color=cyan2, mana_modify=True)
-        else: #add mana to the attacked player, called by take_special?
-            self.mana = max(0, self.mana + (mana*mana_mult)) # add mana to hero
-            # enemy.display_damage(mana*mana_mult, color=cyan2, mana_modify=True)
+            enemy.mana = max(0, min(enemy.max_mana, enemy.mana + (mana * mana_mult)))
+        else:
+            self.mana = max(0, min(self.max_mana, self.mana + (mana * mana_mult))) # add mana to hero
 
     def take_special(self, amount):
-        if self.is_dead():
+        if self.is_dead() or getattr(self, 'reviving', False):
             return
         if self.special_increase > 0:
             amount += (amount * self.special_increase)
-        self.special = max(0, self.special + amount)
-
-        # adds mana to attacker using mana refund item bonus (multiplier < 1 or more)
-        if self.mana_refund > 0:
-            self.add_mana(amount, self, mana_mult=self.mana_refund)
-            # print('mana added')
+        self.special = max(0, min(self.max_special, self.special + amount))
 
     def draw_distance(self, enemy): # self.enemy_distance = int(abs(self.player.x_pos - self.x_pos))
         # Accept either a single enemy object or a list of enemies
@@ -2637,6 +2686,10 @@ class Player(pygame.sprite.Sprite):
         else:
             self.speed = self.default_speed
             
+    def update_revive(self):
+        """Animate Ancient Elixir 5.0s revive state and pause action/regens."""
+        pass
+
     def die(self):
         if not self.is_dead():  # Check if the player is already dead
             self.health = 0  # Ensure the health is set to 0 when dying
@@ -2689,7 +2742,9 @@ class Player(pygame.sprite.Sprite):
         return self.base_attack_time / (effective_as / 100)
 
     def can_basic_attack(self):
-        """Check if interval has passed."""
+        """Check if interval has passed and player is able to basic attack."""
+        if self.is_dead() or self.frozen or self.stunned or getattr(self, 'reviving', False):
+            return False
         current_time = pygame.time.get_ticks()
         return current_time - self.last_basic_attack_time >= self.calculate_basic_attack_interval()
 
@@ -2748,12 +2803,12 @@ class Player(pygame.sprite.Sprite):
         return self.silenced
     
     def can_move(self):
-        """Return True if the player can move (not frozen or rooted or dead)."""
-        return not (self.is_dead() or self.frozen or self.rooted)
+        """Return True if the player can move (not frozen, rooted, stunned, reviving, or dead)."""
+        return not (self.is_dead() or self.frozen or self.rooted or self.stunned or getattr(self, 'reviving', False))
 
     def can_cast(self):
-        """Return True if the player can use skills (not frozen or dead)."""
-        return not (self.is_dead() or self.frozen or self.silenced)
+        """Return True if the player can use skills (not frozen, silenced, stunned, reviving, or dead)."""
+        return not (self.is_dead() or self.frozen or self.silenced or self.stunned or getattr(self, 'reviving', False))
     
     def draw_hp(self):
         pass
@@ -2781,9 +2836,9 @@ class Player(pygame.sprite.Sprite):
     def can_cast_skill(self):
         """
         Returns True if the player is able to cast a skill.
-        Handles silenced/frozen states automatically.
+        Handles silenced/frozen/stunned/reviving states automatically.
         """
-        if self.frozen or self.silenced:
+        if self.is_dead() or self.frozen or self.silenced or self.stunned or getattr(self, 'reviving', False):
             return False
         return True
 
@@ -3182,6 +3237,9 @@ class Player(pygame.sprite.Sprite):
     def inputs(self,):
         """Base user input collection from saved hotkeys on controls.
         \nHandles input for all heroes"""
+        if self.is_dead() or self.stunned or getattr(self, 'reviving', False):
+            self.running = False
+            return
         fid = global_vars.FRAME_COUNTER if getattr(global_vars, 'FRAME_COUNTER', 0) > 0 else None
         # ── NETWORK MULTIPLAYER OVERRIDE ──────────────────────────
         nc = global_vars.active_net_client

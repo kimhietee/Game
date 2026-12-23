@@ -278,6 +278,7 @@ class Wind_Hashashin(Player):
         self.mana = self.max_mana
 
         self.health_regen = self.calculate_regen(self.base_health_regen, self.hp_regen_per_str, self.strength)
+        self.last_health_regen = self.health_regen
         self.mana_regen = self.calculate_regen(self.base_mana_regen, self.mana_regen_per_int, self.intelligence)
         self.basic_attack_damage = self.calculate_regen(self.base_attack_damage, self.agi_mult, self.agility, basic_attack=True)
 
@@ -543,7 +544,8 @@ class Wind_Hashashin(Player):
         self.keys = pygame.key.get_pressed()
         current_time = pygame.time.get_ticks()
 
-        if self.is_dead():
+        if self.is_dead() or self.stunned or getattr(self, 'reviving', False):
+            self.running = False
             return
 
         # ---------- Moving ----------
@@ -882,12 +884,14 @@ class Wind_Hashashin(Player):
                 self.special_sound.play()
 
     def update(self):
-        if not self.is_dead():
+        if not self.is_dead() and not getattr(self, 'reviving', False):
             self.player_death_index = 0
             self.player_death_index_flipped = 0
 
         if self.is_dead():
             self.play_death_animation()
+        elif getattr(self, 'reviving', False):
+            self.update_revive()
         elif self.running and not self.jumping:
             self.run_animation(self.running_animation_speed + 3)
             self.atk1_move_speed, self.atk2_move_speed = 1, 1
@@ -929,19 +933,20 @@ class Wind_Hashashin(Player):
         # Update the player's position
         self.rect.midbottom = (self.x_pos, self.y_pos)
 
-        # Update the health and mana bars
-        if self.health != 0:
-            if not DISABLE_MANA_REGEN:
-                self.mana += self.mana_regen
-            if not DISABLE_HEAL_REGEN:
-                self.health += self.health_regen
-        else:
-            self.health = 0
+        # Update the health and mana bars (paused while reviving)
+        if not getattr(self, 'reviving', False):
+            if self.health != 0:
+                if not DISABLE_MANA_REGEN:
+                    self.mana += self.mana_regen
+                if not DISABLE_HEAL_REGEN:
+                    self.health += self.get_effective_health_regen()
+            else:
+                self.health = 0
 
-        if not global_vars.DISABLE_SPECIAL_REDUCE:
-            if self.special_active:
-                self.special -= SPECIAL_DURATION
-                if self.special <= 0:
-                    self.special_active = False
+            if not global_vars.DISABLE_SPECIAL_REDUCE:
+                if self.special_active:
+                    self.special -= self.get_special_drain()
+                    if self.special <= 0:
+                        self.special_active = False
 
         super().update()

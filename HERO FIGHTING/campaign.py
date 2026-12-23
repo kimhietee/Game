@@ -889,6 +889,7 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
 
     # Build fresh hero instance
     hero1 = hero_class(PLAYER_1, [])
+    hero1.is_campaign = True
     hero1.items = []
     for item_sel in equipped_items_list:
         try:

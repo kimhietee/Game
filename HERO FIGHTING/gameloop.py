@@ -1302,6 +1302,8 @@ def consume_skill_events_for_p2(net_client, hero1, hero2):
         saved_special_active = hero1.special_active
         saved_frozen = hero1.frozen
         saved_silenced = hero1.silenced
+        saved_stunned = hero1.stunned
+        saved_reviving = getattr(hero1, 'reviving', False)
         saved_basic_t = getattr(hero1, 'last_basic_attack_time', 0)
 
         try:
@@ -1323,6 +1325,8 @@ def consume_skill_events_for_p2(net_client, hero1, hero2):
 
             hero1.frozen = False
             hero1.silenced = False
+            hero1.stunned = False
+            hero1.reviving = False
             hero1.attacking1 = hero1.attacking2 = hero1.attacking3 = False
             hero1.sp_attacking = False
             hero1.basic_attacking = False
@@ -1371,6 +1375,8 @@ def consume_skill_events_for_p2(net_client, hero1, hero2):
                 hero1.special_active = saved_special_active
             hero1.frozen = saved_frozen
             hero1.silenced = saved_silenced
+            hero1.stunned = saved_stunned
+            hero1.reviving = saved_reviving
             if skill != 5:
                 hero1.last_basic_attack_time = saved_basic_t
 
@@ -4022,9 +4028,31 @@ def reset_all():
         
         hero.immortality_activated = False
         hero.immortality_duration = 0
-        # Reset item cooldowns
+        hero.reviving = False
+        hero.revive_start_time = 0
+        hero._revive_last_tick_ms = 0
+        hero.banner_temp_hp = getattr(hero, 'banner_temp_hp_cap', 0.0)
+        hero.wrench_temp_hp = 0.0
+        hero.spell_barrier = getattr(hero, 'max_spell_barrier', 0.0)
+        hero.physical_barrier = getattr(hero, 'max_physical_barrier', 0.0)
+        hero.last_damage_taken_time = -999999.0
+        hero.grievous_wounds_until = 0
+        hero.grievous_wounds_reduction = 0.0
+        hero._grievous_vfx = None
+        hero.damage_immune_until = 0
+        hero.outgoing_damage_zero_until = 0
+        hero._last_breath_active = False
+        hero._last_breath_remaining_base = 0.0
+        if hasattr(hero, '_mana_burn_icd'):
+            hero._mana_burn_icd.clear()
+        if hasattr(hero, '_damage_group_hits'):
+            hero._damage_group_hits.clear()
+        # Reset item cooldowns (Wrench keeps its 5s initial delay)
         for item in hero.items:
-            item.last_used = -item.cooldown if item.cooldown > 0 else 0
+            if 'temp_hp_increase' in item.bonus_type:
+                item.last_used = -(item.cooldown - 5.0) if item.cooldown > 0 else 0
+            else:
+                item.last_used = -item.cooldown if item.cooldown > 0 else 0
         
         # Reset bot-specific attributes to ensure proper restart
         if hasattr(hero, 'target'):

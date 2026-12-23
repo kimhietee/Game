@@ -317,7 +317,8 @@ class Summon(Player):
     def take_heal(self, heal):
         if self.is_dead():
             return
-        self.health = min(self.max_health, max(0.0, self.health + heal))
+        effective_heal = heal * self.get_heal_multiplier()
+        self.health = min(self.max_health, max(0.0, self.health + effective_heal))
 
     def take_special(self, amount):
         if self.is_dead():
@@ -327,7 +328,7 @@ class Summon(Player):
             self.owner.take_special(amount * ratio)
         self.special = max(0.0, self.special + amount)
 
-    def take_damage(self, damage, add_mana_to_self=False, enemy=None, add_mana_to_enemy=False, mana_multiplier=1):
+    def take_damage(self, damage, add_mana_to_self=False, enemy=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
         if self.is_dead() or self._despawned:
             return
         super().take_damage(
@@ -336,6 +337,8 @@ class Summon(Player):
             enemy=enemy,
             add_mana_to_enemy=add_mana_to_enemy,
             mana_multiplier=mana_multiplier,
+            is_basic_attack=is_basic_attack,
+            damage_source=damage_source,
         )
         # Summons never end a match
         self.winner = None

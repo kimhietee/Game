@@ -298,6 +298,7 @@ class Wanderer_Magician(Player):
         self.mana = self.max_mana
 
         self.health_regen = self.calculate_regen(self.base_health_regen, self.hp_regen_per_str, self.strength)
+        self.last_health_regen = self.health_regen
         self.mana_regen = self.calculate_regen(self.base_mana_regen, self.mana_regen_per_int, self.intelligence)
         self.basic_attack_damage = self.calculate_regen(self.base_attack_damage, self.agi_mult, self.agility, basic_attack=True)
 
@@ -509,7 +510,8 @@ class Wanderer_Magician(Player):
         self.keys = pygame.key.get_pressed()
         current_time = pygame.time.get_ticks()
 
-        if self.is_dead():
+        if self.is_dead() or self.stunned or getattr(self, 'reviving', False):
+            self.running = False
             return
 
         # ---------- Moving ----------
@@ -789,12 +791,14 @@ class Wanderer_Magician(Player):
                     self.basic_sound.play()
 
     def update(self):
-        if not self.is_dead():
+        if not self.is_dead() and not getattr(self, 'reviving', False):
             self.player_death_index = 0
             self.player_death_index_flipped = 0
 
         if self.is_dead():
             self.play_death_animation()
+        elif getattr(self, 'reviving', False):
+            self.update_revive()
         elif self.attacking1:
             self.atk1_animation()
         elif self.attacking3:
@@ -817,21 +821,22 @@ class Wanderer_Magician(Player):
         # Update the player's position
         self.rect.midbottom = (self.x_pos, self.y_pos)
 
-        # Update the health and mana bars
-        if self.health != 0:
-            if not DISABLE_MANA_REGEN:
-                self.mana += self.mana_regen
-            if not DISABLE_HEAL_REGEN:
-                self.health += self.health_regen
-        else:
-            self.health = 0
+        # Update the health and mana bars (paused while reviving)
+        if not getattr(self, 'reviving', False):
+            if self.health != 0:
+                if not DISABLE_MANA_REGEN:
+                    self.mana += self.mana_regen
+                if not DISABLE_HEAL_REGEN:
+                    self.health += self.get_effective_health_regen()
+            else:
+                self.health = 0
 
-        if not global_vars.DISABLE_SPECIAL_REDUCE:
-            if self.special_active:
-                self.special -= SPECIAL_DURATION
-                self.max_mana = min(self.special_bonus_mana, self.max_mana + 10)
-                if self.special <= 0:
-                    self.special_active = False
-                    self.max_mana = min(self.base_max_mana, self.max_mana + 10)
+            if not global_vars.DISABLE_SPECIAL_REDUCE:
+                if self.special_active:
+                    self.special -= self.get_special_drain()
+                    self.max_mana = min(self.special_bonus_mana, self.max_mana + 10)
+                    if self.special <= 0:
+                        self.special_active = False
+                        self.max_mana = min(self.base_max_mana, self.max_mana + 10)
 
         super().update()

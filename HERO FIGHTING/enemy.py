@@ -161,6 +161,7 @@ class Enemy(pygame.sprite.Sprite):
         self._prev_y_pos = self.y_pos
 
         self.name = self.NAME
+        self.is_enemy = True
         self.is_elite = False
 
         # ── Stats ──
@@ -182,14 +183,24 @@ class Enemy(pygame.sprite.Sprite):
         self.temp_hp = 0.0
         self.max_temp_hp = 0.0
         self.damage_reduce = 0.0
+        self.armor_per = 0.0
+        self.magic_resist_per = 0.0
+        self.spell_barrier = 0.0
+        self.physical_barrier = 0.0
         self.damage_increase = 0.0   # NOTE: "damage taken" multiplier (same as Player)
         self.damage_return = 0.0
         self.health_cost = 0.0
         self.lifesteal = 0.0
         self.spell_lifesteal = 0.0
+        self.heal_received_per = 0.0
         self.crit_chance = 0.0
         self.crit_damage = 0.0
         self.immortality_activated = False
+        self.grievous_wounds_until = 0
+        self.grievous_wounds_reduction = 0.0
+        self._grievous_vfx = None
+        self._damage_group_hits = {}
+        self._mana_burn_icd = {}
         self.mana_burn_per = [0, 0]
         self.mana_burn_flat = [0, 0]
         self.items = []
@@ -281,7 +292,8 @@ class Enemy(pygame.sprite.Sprite):
     #  COMBAT INTERFACE (Attack_Display / heroes call these)
     # ─────────────────────────────────────────────
     def take_damage(self, damage, add_mana_to_self=False, enemy=None,
-                    add_mana_to_enemy=False, mana_multiplier=1):
+                    add_mana_to_enemy=False, mana_multiplier=1,
+                    is_basic_attack=False, damage_source='other'):
         if self.is_dead() or self.immortality_activated or damage is None:
             return
         if damage <= 0:
@@ -289,14 +301,27 @@ class Enemy(pygame.sprite.Sprite):
 
         if self.damage_reduce > 0:
             damage -= damage * self.damage_reduce
+        if is_basic_attack and getattr(self, 'armor_per', 0.0) > 0:
+            damage *= max(0.0, 1.0 - self.armor_per)
+        elif (not is_basic_attack) and getattr(self, 'magic_resist_per', 0.0) > 0:
+            damage *= max(0.0, 1.0 - self.magic_resist_per)
         if self.damage_increase > 0:
             damage += damage * self.damage_increase
 
-        # Reflect damage back to the attacker
-        if self.damage_return > 0 and enemy is not None and hasattr(enemy, 'take_damage'):
-            enemy.take_damage(damage * self.damage_return)
+        # Reflect damage back to the attacker (guarded against reflect loops)
+        if damage_source != 'return' and self.damage_return > 0 and enemy is not None and hasattr(enemy, 'take_damage'):
+            enemy.take_damage(damage * self.damage_return, damage_source='return')
 
-        # Temp HP absorbs first
+        # Typed barriers absorb first, then Temp HP
+        if is_basic_attack and getattr(self, 'physical_barrier', 0.0) > 0:
+            absorbed = min(damage, self.physical_barrier)
+            self.physical_barrier -= absorbed
+            damage -= absorbed
+        elif (not is_basic_attack) and getattr(self, 'spell_barrier', 0.0) > 0:
+            absorbed = min(damage, self.spell_barrier)
+            self.spell_barrier -= absorbed
+            damage -= absorbed
+
         if self.temp_hp > 0:
             absorbed = min(damage, self.temp_hp)
             self.temp_hp -= absorbed
@@ -315,9 +340,16 @@ class Enemy(pygame.sprite.Sprite):
         else:
             self._try_stagger(damage)
 
+    def get_heal_multiplier(self) -> float:
+        """Return effective healing multiplier accounting for Grievous Wounds."""
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        grievous = (1.0 - self.grievous_wounds_reduction) if now_ms < getattr(self, 'grievous_wounds_until', 0) else 1.0
+        return max(0.0, 1.0 + getattr(self, 'heal_received_per', 0.0)) * max(0.0, grievous)
+
     def take_heal(self, heal):
         if not self.is_dead() and heal > 0:
-            self.health = min(self.max_health, self.health + heal)
+            effective_heal = heal * self.get_heal_multiplier()
+            self.health = min(self.max_health, self.health + effective_heal)
 
     def take_temp_hp(self, amount):
         if not self.is_dead() and amount > 0:

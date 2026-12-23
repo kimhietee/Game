@@ -791,6 +791,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 reduce_mana=0,
                 damage_mode='single'#no use for now
                 ,is_basic_attack=False#used to identify basic attacks for crit
+                ,damage_group_id=None
                 ):
         super().__init__()
         self.x = x
@@ -853,6 +854,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         self.add_mana_to_enemy = add_mana_to_enemy
         self.mana_mult = mana_mult
         self.is_basic_attack = is_basic_attack
+        self.damage_group_id = damage_group_id
 
         self.reduce_mana = reduce_mana
 
@@ -947,58 +949,141 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         if enemy is None:
             return
 
+        attacker = self.who_attacks
+        is_summon_attacker = bool(attacker is not None and getattr(attacker, 'is_summon', False))
+        is_non_hero_target = bool(
+            getattr(enemy, 'is_enemy', False)
+            or getattr(enemy, 'is_summon', False)
+            or not isinstance(enemy, Player)
+        )
+        non_hero_scale = 0.20 if is_non_hero_target else 1.0
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+
+        # Shared attack damage_group_id guard (e.g., Burning Fury overlapping flames)
+        if getattr(self, 'damage_group_id', None) is not None:
+            hits_map = getattr(enemy, '_damage_group_hits', None)
+            if hits_map is None:
+                hits_map = {}
+                enemy._damage_group_hits = hits_map
+            tick_key = (getattr(global_vars, 'FRAME_COUNTER', 0), pygame.time.get_ticks() // 15)
+            if hits_map.get(self.damage_group_id) == tick_key:
+                return
+            hits_map[self.damage_group_id] = tick_key
+
+        # Unbound Shackle outgoing lock (0% outgoing damage during immunity window)
+        if attacker is not None and now_ms < getattr(attacker, 'outgoing_damage_zero_until', 0):
+            damage_amount = 0.0
+
         # Campaign wave reward outgoing damage multiplier (1.0 in standard modes)
-        outgoing_mult = getattr(self.who_attacks, 'campaign_damage_mult', 1.0)
+        outgoing_mult = getattr(attacker, 'campaign_damage_mult', 1.0)
         if outgoing_mult != 1.0:
             damage_amount *= outgoing_mult
-        
-        # Apply crit for basic attacks only
-        if self.is_basic_attack:
-            if hasattr(self.who_attacks, 'crit_chance') and hasattr(self.who_attacks, 'crit_damage'):
+
+        # Hero outgoing damage multiplier & Shatter Cleaver (never for summons)
+        if attacker is not None and not is_summon_attacker and damage_amount > 0:
+            out_per = getattr(attacker, 'outgoing_damage_per', 0.0)
+            if out_per != 0.0:
+                damage_amount *= max(0.0, 1.0 + out_per)
+            shatter_s = getattr(attacker, 'shatter_cleaver_shielded', 0.0)
+            shatter_u = getattr(attacker, 'shatter_cleaver_unshielded', 0.0)
+            if shatter_s > 0.0 or shatter_u > 0.0:
+                has_shield = (
+                    getattr(enemy, 'temp_hp', 0.0) > 0.0
+                    or getattr(enemy, 'spell_barrier', 0.0) > 0.0
+                    or getattr(enemy, 'physical_barrier', 0.0) > 0.0
+                )
+                damage_amount *= (1.0 + (shatter_s if has_shield else shatter_u))
+
+        # Basic-attack-only modifiers (Execute, Titan's Fang, Crit, Venom Vial, Mana Leech, Lifesteal)
+        if self.is_basic_attack and attacker is not None:
+            # Mercy Flintlock: ramps UP 0% -> +30% as enemy HP falls 50% -> 10%
+            execute_max = getattr(attacker, 'mercy_flintlock_max', 0.0)
+            if execute_max > 0.0 and getattr(enemy, 'max_health', 0.0) > 0.0 and damage_amount > 0:
+                hp_ratio = max(0.0, min(1.0, getattr(enemy, 'health', 0.0) / enemy.max_health))
+                if hp_ratio < 0.50:
+                    t = min(1.0, (0.50 - hp_ratio) / 0.40)
+                    damage_amount *= (1.0 + execute_max * t)
+
+            # Titan's Fang: +1.2% of target's Max HP (capped vs non-heroes/bosses)
+            tf_pct = getattr(attacker, 'titans_fang_pct', 0.0)
+            if tf_pct > 0.0 and getattr(enemy, 'max_health', 0.0) > 0.0 and damage_amount > 0:
+                bonus_hp_dmg = enemy.max_health * tf_pct
+                if is_non_hero_target:
+                    bonus_hp_dmg = min(bonus_hp_dmg, getattr(attacker, 'titans_fang_boss_cap', 5.0))
+                damage_amount += bonus_hp_dmg
+
+            if hasattr(attacker, 'crit_chance') and hasattr(attacker, 'crit_damage'):
                 crit_roll = random.random()
-                if crit_roll < self.who_attacks.crit_chance:
-                    damage_amount += damage_amount * self.who_attacks.crit_damage
+                if crit_roll < attacker.crit_chance:
+                    damage_amount += damage_amount * attacker.crit_damage
 
+            if damage_amount > 0:
+                # Mana Leech with 0.25s (250ms) per-target ICD
+                burn_flat = attacker.mana_burn_flat[0]
+                burn_per_amt = damage_amount * attacker.mana_burn_per[0] if attacker.mana_burn_per[0] > 0 else 0.0
+                if burn_flat > 0 or burn_per_amt > 0:
+                    icd_map = getattr(attacker, '_mana_burn_icd', None)
+                    if icd_map is None:
+                        icd_map = {}
+                        attacker._mana_burn_icd = icd_map
+                    eid = id(enemy)
+                    if (now_ms - icd_map.get(eid, -999999)) >= 250:
+                        icd_map[eid] = now_ms
+                        if burn_flat > 0:
+                            enemy.take_mana_burn(enemy, burn_flat, attacker.mana_burn_flat[1])
+                        if attacker.mana_burn_per[0] > 0:
+                            enemy.take_mana_burn(enemy, burn_per_amt, attacker.mana_burn_per[1])
 
-            if damage_amount > 0: # bug fix: only burn if damage > 0
-                if self.who_attacks.mana_burn_flat[0] > 0: # burns mana at provided amount 
-                        enemy.take_mana_burn(enemy, self.who_attacks.mana_burn_flat[0], self.who_attacks.mana_burn_flat[1])
-                
-                if self.who_attacks.mana_burn_per[0] > 0: # burns mana based on percentage of damage dealt (ex. dmg 5 -> 50% - 2.5 burn mana)
-                    enemy.take_mana_burn(enemy, damage_amount * self.who_attacks.mana_burn_per[0], self.who_attacks.mana_burn_per[1])
-        
-            if self.who_attacks.lifesteal > 0 and not self.who_attacks.is_dead():
-                lifesteal_amount = damage_amount * self.who_attacks.lifesteal
-                self.who_attacks.take_heal(abs(lifesteal_amount))
+                # Venom Vial Grievous Wounds
+                if getattr(attacker, 'has_venom_vial', False) and hasattr(enemy, 'apply_grievous_wounds'):
+                    enemy.apply_grievous_wounds(4000, getattr(attacker, 'grievous_wounds_apply', 0.35), attacker)
 
-            elif self.who_attacks.lifesteal < 0 and not self.who_attacks.is_dead():
-                # damages the attacker if lifesteal is less than 0
-                lifesteal_amount = damage_amount * self.who_attacks.lifesteal
-                self.who_attacks.take_damage(abs(lifesteal_amount))
-                
-        enemy.take_damage(
-            damage_amount,
-            add_mana_to_self=True if self.add_mana else False,
-            enemy=self.who_attacks,
-            add_mana_to_enemy=self.add_mana_to_enemy,
-            mana_multiplier=self.mana_mult
-        )
-        self.who_attacks.take_special(damage_amount * SPECIAL_MULTIPLIER)
-        # damages self 
-        if self.who_attacks.health_cost > 0 and not self.who_attacks.is_dead():
-            # damages the attacker if lifesteal is less than 0
-            health_cost_amount = damage_amount * self.who_attacks.health_cost
-            self.who_attacks.take_damage(abs(health_cost_amount))
+            if attacker.lifesteal > 0 and not attacker.is_dead():
+                lifesteal_amount = damage_amount * attacker.lifesteal * non_hero_scale
+                attacker.take_heal(abs(lifesteal_amount))
 
-        # spell lifesteal, heals attacker only on spells
-        if not self.is_basic_attack:
-            if self.who_attacks.spell_lifesteal > 0 and not self.who_attacks.is_dead():
-                spell_lifesteal_amount = damage_amount * self.who_attacks.spell_lifesteal
-                self.who_attacks.take_heal(abs(spell_lifesteal_amount))
-            elif self.who_attacks.spell_lifesteal < 0 and not self.who_attacks.is_dead():
-                # damages the attacker if spell lifesteal is less than 0
-                spell_lifesteal_amount = damage_amount * self.who_attacks.spell_lifesteal
-                self.who_attacks.take_damage(abs(spell_lifesteal_amount))
+            elif attacker.lifesteal < 0 and not attacker.is_dead():
+                lifesteal_amount = damage_amount * attacker.lifesteal
+                attacker.take_damage(abs(lifesteal_amount), damage_source='self_cost')
+
+        try:
+            enemy.take_damage(
+                damage_amount,
+                add_mana_to_self=True if self.add_mana else False,
+                enemy=attacker,
+                add_mana_to_enemy=self.add_mana_to_enemy,
+                mana_multiplier=self.mana_mult,
+                is_basic_attack=self.is_basic_attack,
+            )
+        except TypeError:
+            enemy.take_damage(
+                damage_amount,
+                add_mana_to_self=True if self.add_mana else False,
+                enemy=attacker,
+                add_mana_to_enemy=self.add_mana_to_enemy,
+                mana_multiplier=self.mana_mult,
+            )
+
+        if attacker is not None:
+            attacker.take_special(damage_amount * SPECIAL_MULTIPLIER)
+
+            # Mana Essence: triggers ONLY on hero's own damage dealt (no self-heals, no Cheese, no summons)
+            if (not is_summon_attacker) and damage_amount > 0 and getattr(attacker, 'mana_refund', 0) > 0 and not attacker.is_dead():
+                attacker.add_mana(damage_amount * non_hero_scale, attacker, mana_mult=attacker.mana_refund)
+
+            # Self health cost
+            if attacker.health_cost > 0 and not attacker.is_dead():
+                health_cost_amount = damage_amount * attacker.health_cost
+                attacker.take_damage(abs(health_cost_amount), damage_source='self_cost')
+
+            # Spell lifesteal: heals hero attacker only on non-basic attacks (not summons)
+            if (not self.is_basic_attack) and (not is_summon_attacker):
+                if attacker.spell_lifesteal > 0 and not attacker.is_dead():
+                    spell_lifesteal_amount = damage_amount * attacker.spell_lifesteal * non_hero_scale
+                    attacker.take_heal(abs(spell_lifesteal_amount))
+                elif attacker.spell_lifesteal < 0 and not attacker.is_dead():
+                    spell_lifesteal_amount = damage_amount * attacker.spell_lifesteal
+                    attacker.take_damage(abs(spell_lifesteal_amount), damage_source='self_cost')
         
         
     def _apply_heal(self, heal_amount):
@@ -1877,7 +1962,12 @@ class Item:
             "atk_flat": "Attack Damage",
             "atk_speed_flat": "Attack Speed",   # Flat
             "atk_speed_per": "Attack Speed",    # Percentage
-            "spell_dmg_per": "Spell Damage",
+            "spell_power_per": "Spell Power",
+            "spell_dmg_per": "Spell Power",
+            "outgoing_damage_per": "Outgoing Damage",
+            "heal_received_per": "Healing Received",
+            "sp_duration_per": "Special Duration",
+            "move_speed_flat": "Move Speed",
             "crit_chance_per": "Critical Chance",
             "crit_dmg_per": "Critical Damage",
 
@@ -1926,8 +2016,8 @@ class Item:
         if val < 0 or typ in ("dmg_increase_per", "health_cost_per"):
             return 'red'
         if typ in ("mana_per", "mana_flat", "mana_regen_per", "mana_regen_flat", "mana_refund_per",
-                   "mana_reduce_per", "int_per", "int_flat", "spell_dmg_per", "cd_reduce_per",
-                   "sp_increase_per", "spell_lifesteal_per"):
+                   "mana_reduce_per", "int_per", "int_flat", "spell_power_per", "spell_dmg_per", "cd_reduce_per",
+                   "sp_increase_per", "sp_duration_per", "spell_lifesteal_per"):
             return 'cyan'
         if typ in ("crit_chance_per", "crit_dmg_per"):
             return 'orange'
@@ -1965,7 +2055,12 @@ class Item:
             "atk_flat": "Attack Damage",
             "atk_speed_flat": "Attack Speed",
             "atk_speed_per": "Attack Speed",
-            "spell_dmg_per": "Spell Damage",
+            "spell_power_per": "Spell Power",
+            "spell_dmg_per": "Spell Power",
+            "outgoing_damage_per": "Outgoing Damage",
+            "heal_received_per": "Healing Received",
+            "sp_duration_per": "Special Duration",
+            "move_speed_flat": "Move Speed",
             "crit_chance_per": "Critical Chance",
             "crit_dmg_per": "Critical Damage",
             "dmg_reduce_per": "Damage Reduction",
@@ -2350,7 +2445,7 @@ def get_hero_display_info(hero_class):
 
 
 HERO_INFO = { # Agility on display based on total damage around 5-6 seconds, compared with data is above forest ranger class
-    "Fire Wizard": f"Strength: 40, Intelligence: 40, Agility: 26, , Trait: 10% Spell Damage",
+    "Fire Wizard": f"Strength: 40, Intelligence: 40, Agility: 26, , Trait: 10% Spell Power",
     "Wanderer Magician": f"Strength: 40, Intelligence: 36, Agility: 35, , Trait: 20%->30% Mana Regen",
     "Fire Knight": f"Strength: 42, Intelligence: 36, Agility: 33, , Trait: 15% Base Health Regen",
     "Wind Hashashin": f"Strength: 38, Intelligence: 40, Agility: 24, , Trait: 15% Mana@Reduction",

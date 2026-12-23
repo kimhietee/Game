@@ -4011,9 +4011,11 @@ def player_selection(net_client=None):
         mouse_press = pygame.mouse.get_pressed()
 
         screen.fill((0, 0, 0))
-        _in_draft = not map_choose
+        _in_draft = (_nc is not None and not map_choose)
         _draft_rem_sec = max(0, DRAFT_TIMER_SEC - int((pygame.time.get_ticks() - draft_start_ms) // 1000)) if _in_draft else 0
         _locked_self = (_nc is not None and _lan_draft_ready_sent)
+        mouse_click_down = False
+        space_pressed_down = False
         
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -4021,12 +4023,16 @@ def player_selection(net_client=None):
                     _nc.disconnect()
                 pygame.quit()
                 exit()   
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+                space_pressed_down = True
             if keys[pygame.K_ESCAPE]:
                 if _nc is not None and _nc.opponent_left:
                     return 'opponent_left'
                 else:
                     return 'back_to_menu'
             if event.type == pygame.MOUSEBUTTONDOWN:
+                if getattr(event, 'button', 1) == 1:
+                    mouse_click_down = True
                 if menu_button.is_clicked(event.pos):
                     if _nc is not None and _nc.opponent_left:
                         return 'opponent_left'
@@ -4154,7 +4160,7 @@ def player_selection(net_client=None):
                     _nc.send_draft_pick(cur_hero_nm, bool(global_vars.random_pick_p1))
                     _last_sent_draft = cur_sig
 
-            if not go and _draft_rem_sec == 0:
+            if _in_draft and not go and _draft_rem_sec == 0:
                 global_vars.random_pick_p1 = True
                 _clear_selectors(p1_select)
                 PLAYER_1_SELECTED_HERO = None
@@ -4170,23 +4176,18 @@ def player_selection(net_client=None):
                         edit_pick_btn.draw(screen, global_vars.TEXT_ANTI_ALIASING)
                     else:
                         done.draw(screen, mouse_pos)
-                        if (mouse_press[0] and done.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or _draft_rem_sec == 0:
+                        if (mouse_click_down and done.is_clicked(mouse_pos)) or space_pressed_down or (_in_draft and _draft_rem_sec == 0):
                             _lan_draft_ready_sent = True
                             _nc.send_draft_ready(True)
                 else:
                     done.draw(screen, mouse_pos)
-                    if (mouse_press[0] and done.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or _draft_rem_sec == 0:
-                        loading.draw(screen, mouse_pos)
-                        pygame.display.update()
-                        pygame.time.delay(100)
-
+                    if (mouse_click_down and done.is_clicked(mouse_pos)) or space_pressed_down:
                         player_1_choose = False
                         player_2_choose = True
                         go = False
-                        draft_start_ms = pygame.time.get_ticks()
 
 
-        if player_2_choose and (_nc is None or _nc.my_player_type == 2):
+        elif player_2_choose and (_nc is None or _nc.my_player_type == 2):
             if global_vars.random_pick_p2:
                 create_title('RANDOM HERO', font, default_size, height * 0.1, modify_xpos=width*0.5)
             elif not go or PLAYER_2_SELECTED_HERO is None:
@@ -4262,7 +4263,7 @@ def player_selection(net_client=None):
                     _nc.send_draft_pick(cur_hero_nm, bool(global_vars.random_pick_p2))
                     _last_sent_draft = cur_sig
 
-            if not go and _draft_rem_sec == 0:
+            if _in_draft and not go and _draft_rem_sec == 0:
                 global_vars.random_pick_p2 = True
                 _clear_selectors(p2_select)
                 PLAYER_2_SELECTED_HERO = None
@@ -4278,16 +4279,12 @@ def player_selection(net_client=None):
                         edit_pick_btn.draw(screen, global_vars.TEXT_ANTI_ALIASING)
                     else:
                         done.draw(screen, mouse_pos)
-                        if (mouse_press[0] and done.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or _draft_rem_sec == 0:
+                        if (mouse_click_down and done.is_clicked(mouse_pos)) or space_pressed_down or (_in_draft and _draft_rem_sec == 0):
                             _lan_draft_ready_sent = True
                             _nc.send_draft_ready(True)
                 else:
                     done.draw(screen, mouse_pos)
-                    if (mouse_press[0] and done.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or _draft_rem_sec == 0:
-                        loading.draw(screen, mouse_pos)
-                        pygame.display.update()
-                        pygame.time.delay(100)
-
+                    if (mouse_click_down and done.is_clicked(mouse_pos)) or space_pressed_down:
                         player_2_choose = False
                         map_choose = True
                         go = False

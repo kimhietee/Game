@@ -643,6 +643,443 @@ class BaselineVerificationTests(unittest.TestCase):
         self.assertEqual(paged_view.handle_click(prev_pos), "page_changed")
         self.assertEqual(paged_view.page, 0)
 
+    def test_09_stat_pipeline_soft_caps_and_engine_fixes(self):
+        from unittest.mock import patch
+        from player import apply_soft_cap
+        import gameloop
+
+        # 1. Soft-cap diminishing return curve (PvP vs Campaign bypass)
+        self.assertAlmostEqual(apply_soft_cap(0.20, 0.30, 0.50), 0.20, places=4)
+        self.assertAlmostEqual(apply_soft_cap(0.30, 0.30, 0.50), 0.30, places=4)
+        self.assertAlmostEqual(apply_soft_cap(0.50, 0.30, 0.50), 0.40, places=4)
+        self.assertAlmostEqual(apply_soft_cap(0.50, 0.30, 0.50, is_campaign=True), 0.50, places=4)
+        self.assertAlmostEqual(apply_soft_cap(0.50, 0.25, 0.50), 0.375, places=4)
+
+        # 2. Deterministic pipeline preserves Fire Knight +20 HP & additive item bonuses
+        fk_base = heroes.Fire_Knight(1, [])
+        base_hp = fk_base.max_health
+        fk = heroes.Fire_Knight(1, [])
+        fk.items = heroes.get_items_by_names(["War Helmet", "Tough Stone"])
+        fk.apply_item_bonuses()
+        # War Helmet: +4 STR then +10% STR => (42+4)*1.1 - 42 = +8.6 STR; Tough Stone: +10 HP flat
+        expected_hp = base_hp + (8.6 * fk.str_mult) + 10.0
+        self.assertAlmostEqual(fk.max_health, expected_hp, places=2)
+        self.assertAlmostEqual(fk.last_health_regen, fk.health_regen, places=6)
+
+        # 3. Fixed agi_flat / all_stats_flat delta math on basic_attack_damage
+        fw_base = heroes.Fire_Wizard(1, [])
+        fw = heroes.Fire_Wizard(1, [])
+        fw.items = heroes.get_items_by_names(["Old Axe", "Mighty Booster"])
+        fw.apply_item_bonuses()
+        expected_atk = (fw_base.basic_attack_damage + (2.0 + 5.0) * fw.agi_mult) * 1.18
+        self.assertAlmostEqual(fw.basic_attack_damage, expected_atk, places=3)
+
+        # 4. Wanderer Magician Special Mode preserves +50 Mana from Princess Necklace
+        wm_base = heroes.Wanderer_Magician(1, [])
+        wm = heroes.Wanderer_Magician(1, [])
+        wm.items = heroes.get_items_by_names(["Princess Necklace"])
+        wm.apply_item_bonuses()
+        self.assertAlmostEqual(wm.max_mana, wm_base.max_mana + 50.0, places=2)
+        self.assertAlmostEqual(wm.base_max_mana, wm.max_mana, places=2)
+        self.assertAlmostEqual(wm.special_bonus_mana, wm.max_mana + 60.0, places=2)
+
+        # 5. reset_all() preserves hero's item-scaled last_health_regen
+        import pygame
+        orig_g1 = getattr(gameloop.main, "hero1_group", None)
+        orig_g2 = getattr(gameloop.main, "hero2_group", None)
+        orig_h3 = getattr(gameloop.main, "hero3", None)
+        try:
+            expected_regen = fk.health_regen
+            gameloop.main.hero1_group = pygame.sprite.Group(fk)
+            gameloop.main.hero2_group = pygame.sprite.Group()
+            gameloop.main.hero3 = None
+            gameloop.reset_all()
+            self.assertAlmostEqual(fk.health_regen, expected_regen, places=6)
+        finally:
+            gameloop.main.hero1_group = orig_g1
+            gameloop.main.hero2_group = orig_g2
+            gameloop.main.hero3 = orig_h3
+
+        # 6. Spell Power uncapped (+40% with 2x Crimson Crystal) scales skill dmg & healing
+        fw2 = heroes.Fire_Wizard(1, [])
+        base_s1 = fw2.attacks[0].damage
+        fw2.items = heroes.get_items_by_names(["Crimson Crystal", "Crimson Crystal"])
+        fw2.apply_item_bonuses()
+        self.assertAlmostEqual(fw2.spell_power, 0.40, places=4)
+        self.assertAlmostEqual(fw2.attacks[0].damage, base_s1 * 1.40, places=3)
+
+        wm2_base = heroes.Wanderer_Magician(1, [])
+        wm2 = heroes.Wanderer_Magician(1, [])
+        wm2.items = heroes.get_items_by_names(["Crimson Crystal"])
+        wm2.apply_item_bonuses()
+        self.assertAlmostEqual(wm2.attacks[1].damage, wm2_base.attacks[1].damage * 1.20, places=3)
+
+    def test_10_combat_mechanics_and_passive_reworks(self):
+        from unittest.mock import patch
+        import pygame
+
+        clock_ms = [10000]
+        def fake_ticks():
+            return clock_ms[0]
+
+        dummy_frame = pygame.Surface((40, 40), pygame.SRCALPHA)
+
+        with patch("pygame.time.get_ticks", side_effect=fake_ticks):
+            # 1. 20% non-hero scaling + Mana Essence decoupled from take_special() & Cheese
+            att = heroes.Fire_Wizard(1, [])
+            att.items = heroes.get_items_by_names(["Undead Marrow", "Enchanted Bracelet", "Mana Essence", "Cheese"])
+            att.apply_item_bonuses()
+            hero_tgt = heroes.Wanderer_Magician(2, [])
+            mob_tgt = CrystalMauler(500, 500, [])
+
+            att.health = 50.0
+            att.mana = 20.0
+            atk_h = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=10.0, final_dmg=0, who_attacks=att, who_attacked=[hero_tgt],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True, is_basic_attack=True, add_mana=False,
+            )
+            atk_h._apply_damage(hero_tgt, 10.0)
+            hp_gain_hero = att.health - 50.0
+            mp_gain_hero = att.mana - 20.0
+
+            att.health = 50.0
+            att.mana = 20.0
+            atk_m = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=10.0, final_dmg=0, who_attacks=att, who_attacked=[mob_tgt],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True, is_basic_attack=True, add_mana=False,
+            )
+            atk_m._apply_damage(mob_tgt, 10.0)
+            hp_gain_mob = att.health - 50.0
+            mp_gain_mob = att.mana - 20.0
+            self.assertAlmostEqual(hp_gain_mob, hp_gain_hero * 0.20, places=3)
+            self.assertAlmostEqual(mp_gain_mob, mp_gain_hero * 0.20, places=3)
+
+            # Spell lifesteal 20% non-hero scaling
+            att.health = 50.0
+            sp_h = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=10.0, final_dmg=0, who_attacks=att, who_attacked=[hero_tgt],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True, is_basic_attack=False, add_mana=False,
+            )
+            sp_h._apply_damage(hero_tgt, 10.0)
+            sls_hero = att.health - 50.0
+            att.health = 50.0
+            sp_h._apply_damage(mob_tgt, 10.0)
+            sls_mob = att.health - 50.0
+            self.assertAlmostEqual(sls_mob, sls_hero * 0.20, places=3)
+
+            mana_before_sp = att.mana
+            att.special = 0.0
+            att.take_special(10.0)
+            self.assertAlmostEqual(att.mana, mana_before_sp, places=4)
+            self.assertAlmostEqual(att.special, 15.0, places=3)
+            self.assertAlmostEqual(att.get_special_drain(), global_vars.SPECIAL_DURATION / 1.10, places=5)
+
+            # 2. Mana Leech 0-mana deals 0 & 0.25s ICD
+            ml_att = heroes.Fire_Wizard(1, [])
+            ml_att.items = heroes.get_items_by_names(["Mana Leech"])
+            ml_att.apply_item_bonuses()
+            ml_tgt = heroes.Wanderer_Magician(2, [])
+            ml_tgt.mana = 0.0
+            hp0 = ml_tgt.health
+            ml_atk = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=10.0, final_dmg=0, who_attacks=ml_att, who_attacked=[ml_tgt],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True, is_basic_attack=True,
+            )
+            ml_atk._apply_damage(ml_tgt, 10.0)
+            self.assertAlmostEqual(hp0 - ml_tgt.health, 10.0, places=3)
+
+            ml_tgt.mana = 20.0
+            hp1 = ml_tgt.health
+            clock_ms[0] += 500
+            ml_atk._apply_damage(ml_tgt, 10.0)
+            # Burns 3 mana + 40% * 3 = 1.2 extra dmg -> 11.2 total
+            self.assertAlmostEqual(ml_tgt.mana, 17.0, places=3)
+            self.assertAlmostEqual(hp1 - ml_tgt.health, 11.2, places=3)
+            # Immediate hit within 0.25s ICD does not burn again
+            clock_ms[0] += 100
+            ml_atk._apply_damage(ml_tgt, 10.0)
+            self.assertAlmostEqual(ml_tgt.mana, 17.0, places=3)
+            # Hit after >= 0.25s burns again
+            clock_ms[0] += 200
+            ml_atk._apply_damage(ml_tgt, 10.0)
+            self.assertAlmostEqual(ml_tgt.mana, 14.0, places=3)
+
+            # 3. Burning Fury: invisibility + shared damage_group_id + Spell Power
+            global_vars.attack_display.empty()
+            yurei = heroes.Yurei(1, [])
+            y_tgt = heroes.Wanderer_Magician(2, [])
+            yurei.enemy = [y_tgt]
+            yurei.items = heroes.get_items_by_names(["Burning Fury", "Crimson Crystal"])
+            yurei.apply_item_bonuses()
+            yurei.invisible = True
+            yurei.item_activation(yurei.rect)
+            flames = list(global_vars.attack_display.sprites())
+            self.assertEqual(len(flames), 4)
+            y_hp_before = y_tgt.health
+            for fl in flames:
+                fl._apply_damage(y_tgt, fl.dmg)
+            expected_tick = (10.0 / len(flames[0].frames)) * 1.20
+            self.assertAlmostEqual(y_hp_before - y_tgt.health, expected_tick, places=3)
+
+            # 4. Last Breath: lethal burst from >30% + smooth 5s heal
+            global_vars.attack_display.empty()
+            lb = heroes.Fire_Knight(1, [])
+            lb.items = heroes.get_items_by_names(["Last Breath"])
+            lb.apply_item_bonuses()
+            lb.health = lb.max_health * 0.60
+            lb.take_damage(lb.health + 50.0)  # lethal burst from >30%
+            self.assertFalse(lb.is_dead())
+            self.assertGreaterEqual(lb.health, 1.0)
+            self.assertTrue(lb._last_breath_active)
+            expected_total = 1.2 * lb.strength
+            self.assertAlmostEqual(lb._last_breath_remaining_base, expected_total, places=2)
+            for _ in range(52):
+                clock_ms[0] += 100
+                lb.item_activation(lb.rect)
+            self.assertFalse(lb._last_breath_active)
+            self.assertGreaterEqual(lb.health, expected_total * 0.99)
+
+            # 5. Unwavering Banner: 10 + 20 Temp HP, 5s damage lockout, +2/s regen cap 20
+            ub = heroes.Fire_Wizard(1, [])
+            ub.items = heroes.get_items_by_names(["Unwavering Banner"])
+            ub.apply_item_bonuses()
+            self.assertAlmostEqual(ub.temp_hp, 30.0, places=2)
+            self.assertAlmostEqual(ub.banner_temp_hp, 20.0, places=2)
+            ub.take_damage(15.0)
+            self.assertAlmostEqual(ub.temp_hp, 15.0, places=2)
+            self.assertAlmostEqual(ub.banner_temp_hp, 5.0, places=2)
+            ub.item_activation(ub.rect)
+            clock_ms[0] += 4000  # 4s < 5s
+            ub.item_activation(ub.rect)
+            self.assertAlmostEqual(ub.banner_temp_hp, 5.0, places=2)
+            clock_ms[0] += 1200  # now >5s out of combat
+            for _ in range(60):
+                clock_ms[0] += 200
+                ub.item_activation(ub.rect)
+            self.assertAlmostEqual(ub.banner_temp_hp, 20.0, places=2)
+            self.assertAlmostEqual(ub.temp_hp, 30.0, places=2)
+
+            # 6. Ancient Elixir: immune reviving state, pauses CDs, reverse anim, 45% HP
+            ae = heroes.Fire_Wizard(1, [])
+            ae.items = heroes.get_items_by_names(["Ancient Elixir"])
+            ae.apply_item_bonuses()
+            ae.attacks[0].last_used_time = clock_ms[0]
+            cd_start = ae.attacks[0].last_used_time
+            ae.health = 10.0
+            ae.take_damage(500.0)
+            self.assertTrue(ae.reviving)
+            self.assertAlmostEqual(ae.health, 1.0, places=2)
+            self.assertFalse(ae.can_move())
+            self.assertFalse(ae.can_cast())
+            ae.take_damage(999.0)  # immune while reviving
+            self.assertAlmostEqual(ae.health, 1.0, places=2)
+            for _ in range(25):
+                clock_ms[0] += 200
+                ae.update_revive()
+            self.assertFalse(ae.reviving)
+            self.assertAlmostEqual(ae.health, ae.max_health * ae.REVIVE_HP_RATIO, places=2)
+            self.assertGreaterEqual(ae.attacks[0].last_used_time, cd_start + 5000)
+
+            # 7. Elixir & Wrench of Protection (5s delay + 30 cap)
+            ew = heroes.Fire_Wizard(1, [])
+            ew.items = heroes.get_items_by_names(["Elixir", "Wrench of Protection"])
+            ew.apply_item_bonuses()
+            ew.health = ew.max_health - 20.0
+            ew.mana = ew.max_mana - 30.0
+            clock_ms[0] += 100
+            ew.item_activation(ew.rect)  # Elixir procs on t=0 ready, Wrench initializes 5s delay
+            self.assertAlmostEqual(ew.wrench_temp_hp, 0.0, places=2)
+            self.assertAlmostEqual(ew.health, ew.max_health - 16.0, places=2)
+            self.assertAlmostEqual(ew.mana, ew.max_mana - 20.0, places=2)
+            clock_ms[0] += 4000
+            ew.item_activation(ew.rect)
+            self.assertAlmostEqual(ew.wrench_temp_hp, 0.0, places=2)
+            for step in range(4):
+                clock_ms[0] += (1500 if step == 0 else 10100)
+                ew.item_activation(ew.rect)
+            self.assertAlmostEqual(ew.wrench_temp_hp, 30.0, places=2)
+
+    def test_11_six_new_counterplay_items_stun_and_ui_rules(self):
+        from unittest.mock import patch
+        import pygame
+
+        # 1. All 39 items loaded & categorized
+        self.assertEqual(len(heroes.items), 39)
+        passive_items = [it for it in heroes.items if it.category == "passive"]
+        normal_items = [it for it in heroes.items if it.category == "normal"]
+        self.assertEqual(len(passive_items), 6)
+        self.assertEqual(len(normal_items), 33)
+
+        clock_ms = [20000]
+        dummy_frame = pygame.Surface((40, 40), pygame.SRCALPHA)
+
+        with patch("pygame.time.get_ticks", side_effect=lambda: clock_ms[0]):
+            # 2. Venom Vial: -35% healing + single non-duplicating VFX sprite
+            global_vars.attack_display.empty()
+            vv_att = heroes.Fire_Wizard(1, [])
+            vv_att.items = heroes.get_items_by_names(["Venom Vial"])
+            vv_att.apply_item_bonuses()
+            vv_tgt = heroes.Wanderer_Magician(2, [])
+            vv_atk = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=1.0, final_dmg=0, who_attacks=vv_att, who_attacked=[vv_tgt],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True, is_basic_attack=True,
+            )
+            vv_atk._apply_damage(vv_tgt, 1.0)
+            self.assertAlmostEqual(vv_tgt.get_heal_multiplier(), 0.65, places=3)
+            self.assertEqual(len(global_vars.attack_display), 1)
+            clock_ms[0] += 1000
+            vv_atk._apply_damage(vv_tgt, 1.0)
+            self.assertEqual(len(global_vars.attack_display), 1)
+
+            # 3. Shatter Cleaver: +35% shielded vs +8% unshielded
+            sc_att = heroes.Fire_Wizard(1, [])
+            sc_att.items = heroes.get_items_by_names(["Shatter Cleaver"])
+            sc_att.apply_item_bonuses()
+            sc_tgt = heroes.Wanderer_Magician(2, [])
+            sc_atk = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=10.0, final_dmg=0, who_attacks=sc_att, who_attacked=[sc_tgt],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True,
+            )
+            hp_unsh = sc_tgt.health
+            sc_atk._apply_damage(sc_tgt, 10.0)
+            self.assertAlmostEqual(hp_unsh - sc_tgt.health, 10.8, places=2)
+            sc_tgt.temp_hp = 50.0
+            hp_sh_total = sc_tgt.temp_hp + sc_tgt.health
+            sc_atk._apply_damage(sc_tgt, 10.0)
+            self.assertAlmostEqual(hp_sh_total - (sc_tgt.temp_hp + sc_tgt.health), 13.5, places=2)
+
+            # 4. Iron Bulwark: Silence 15%, Slow 20%, Root 25%, Freeze/Stun 35%
+            ib = heroes.Fire_Wizard(1, [])
+            ib.items = heroes.get_items_by_names(["Iron Bulwark"])
+            ib.apply_item_bonuses()
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.0, places=3)
+            ib.movement_status(4, source="s")
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.15, places=3)
+            ib.movement_status(3, source="sl")
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.20, places=3)
+            ib.movement_status(2, source="r")
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.25, places=3)
+            ib.movement_status(1, source="f")
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.35, places=3)
+
+            # 5. Unbound Shackle: ignores Slow, triggers on Hard Disable (immune + 0% outgoing)
+            us = heroes.Fire_Wizard(1, [])
+            us.items = heroes.get_items_by_names(["Unbound Shackle"])
+            us.apply_item_bonuses()
+            us_tgt = heroes.Wanderer_Magician(2, [])
+            us.movement_status(3, source="slow_only")
+            self.assertLessEqual(us.damage_immune_until, clock_ms[0])
+            us.movement_status(1, source="freeze_hard")
+            self.assertGreater(us.damage_immune_until, clock_ms[0])
+            self.assertGreater(us.outgoing_damage_zero_until, clock_ms[0])
+            hp_us = us.health
+            us.take_damage(50.0)
+            self.assertAlmostEqual(us.health, hp_us, places=3)
+            hp_ut = us_tgt.health
+            us_atk = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=20.0, final_dmg=0, who_attacks=us, who_attacked=[us_tgt],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True,
+            )
+            us_atk._apply_damage(us_tgt, 20.0)
+            self.assertAlmostEqual(us_tgt.health, hp_ut, places=3)
+
+            # 6. Titan's Fang: 1.2% Max HP, capped at 5.0 vs CrystalMauler boss
+            tf_att = heroes.Fire_Wizard(1, [])
+            tf_att.items = heroes.get_items_by_names(["Titan's Fang"])
+            tf_att.apply_item_bonuses()
+            boss = CrystalMauler(500, 500, [])
+            boss.max_health = 1000.0
+            boss.health = 1000.0
+            tf_atk = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=10.0, final_dmg=0, who_attacks=tf_att, who_attacked=[boss],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True, is_basic_attack=True,
+            )
+            tf_atk._apply_damage(boss, 10.0)
+            self.assertAlmostEqual(1000.0 - boss.health, 15.0, places=2)
+
+            # 7. Mercy Flintlock Execute ramp (0% at >=50% -> +15% at 30% -> +30% at <=10%)
+            mf_att = heroes.Fire_Wizard(1, [])
+            mf_att.items = heroes.get_items_by_names(["Mercy Flintlock"])
+            mf_att.apply_item_bonuses()
+            mf_tgt = heroes.Wanderer_Magician(2, [])
+            mf_tgt.max_health = 200.0
+            mf_atk = heroes.Attack_Display(
+                x=0, y=0, frames=[dummy_frame], frame_duration=50, repeat_animation=1,
+                speed=0, dmg=10.0, final_dmg=0, who_attacks=mf_att, who_attacked=[mf_tgt],
+                moving=False, continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True, is_basic_attack=True,
+            )
+            mf_tgt.health = 120.0  # 60% -> +0%
+            mf_atk._apply_damage(mf_tgt, 10.0)
+            self.assertAlmostEqual(120.0 - mf_tgt.health, 10.0, places=2)
+            mf_tgt.health = 60.0   # 30% -> +15%
+            mf_atk._apply_damage(mf_tgt, 10.0)
+            self.assertAlmostEqual(60.0 - mf_tgt.health, 11.5, places=2)
+            mf_tgt.health = 20.0   # 10% -> +30%
+            mf_atk._apply_damage(mf_tgt, 10.0)
+            self.assertAlmostEqual(20.0 - mf_tgt.health, 13.0, places=2)
+
+            # 8. Stun full lockout across all actions
+            st_hero = heroes.Wind_Hashashin(1, [])
+            st_hero.stunned = True
+            self.assertFalse(st_hero.can_move())
+            self.assertFalse(st_hero.can_cast())
+            self.assertFalse(st_hero.can_cast_skill())
+            self.assertFalse(st_hero.can_basic_attack())
+            st_hero.input(True, True, True, True, True, False, True, True, False)
+            self.assertFalse(any((st_hero.attacking1, st_hero.attacking2, st_hero.attacking3, st_hero.basic_attacking, st_hero.running)))
+
+            # 9. MAX_ABILITY_ITEMS == 2 cap in EquippedItem & PlayerSelector
+            eq = heroes.EquippedItem(heroes.items)
+            for _ in range(10):
+                eq.populate_random_items(4)
+                ab_cnt = sum(1 for it in eq.item if it.is_ability_item())
+                self.assertLessEqual(ab_cnt, global_vars.MAX_ABILITY_ITEMS)
+
+            sels = [heroes.PlayerSelector(it.image, (100, 100), it, small=True) for it in heroes.items]
+            passive_idxs = [i for i, it in enumerate(heroes.items) if it.is_ability_item()]
+            normal_idx = next(i for i, it in enumerate(heroes.items) if not it.is_ability_item())
+            for pi in passive_idxs[:3]:
+                sels[pi].update(sels[pi].decor_rect.center, (True, False, False), sels, max_selected=4)
+            self.assertEqual(sum(1 for s in sels if s.selected), 2)
+            sels[normal_idx].update(sels[normal_idx].decor_rect.center, (True, False, False), sels, max_selected=4)
+            self.assertTrue(sels[normal_idx].selected)
+
+            # 10. Optional Universal Short Dash & keybind backward compatibility
+            dash_hero = heroes.Fire_Wizard(1, [])
+            x0 = dash_hero.x_pos
+            global_vars.ENABLE_UNIVERSAL_DASH = False
+            self.assertFalse(dash_hero.try_universal_dash())
+            global_vars.ENABLE_UNIVERSAL_DASH = True
+            dash_hero.facing_right = True
+            self.assertTrue(dash_hero.try_universal_dash())
+            self.assertAlmostEqual(dash_hero.x_pos, x0 + 70.0, places=2)
+            self.assertFalse(dash_hero.try_universal_dash())
+            clock_ms[0] += 4600
+            self.assertTrue(dash_hero.try_universal_dash())
+            global_vars.ENABLE_UNIVERSAL_DASH = False
+
+            kb = key.read_settings()
+            self.assertIn("dash_p1", kb)
+            self.assertIn("active_item_2_p2", kb)
+            self.assertEqual(list(kb.keys())[:18], list(key.data.keys())[:18])
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(BaselineVerificationTests)

@@ -535,23 +535,41 @@ class WaveManager:
         hero_dead = self.hero is not None and self.hero.is_dead()
 
         # Drip-feed spawn queue (pause spawning if the hero already died)
+        newly_spawned = []
         if self._spawn_queue and not hero_dead:
             remaining = []
             for entry in self._spawn_queue:
                 if now >= entry[0]:
-                    self.enemy_group.add(entry[1])
+                    enemy_obj = entry[1]
+                    self.enemy_group.add(enemy_obj)
+                    newly_spawned.append(enemy_obj)
                     self._enemies_spawned_total += 1
                 else:
                     remaining.append(entry)
             self._spawn_queue = remaining
 
+        # Immediately register newly spawned enemies into hero.enemy & active hero attacks
+        if newly_spawned and self.hero is not None:
+            if not isinstance(getattr(self.hero, 'enemy', None), list):
+                self.hero.enemy = []
+            for enemy_obj in newly_spawned:
+                if enemy_obj not in self.hero.enemy:
+                    self.hero.enemy.append(enemy_obj)
+            for atk in global_vars.attack_display:
+                if getattr(atk, '_tracks_enemy_list', False) and getattr(atk, 'who_attacks', None) is self.hero:
+                    for enemy_obj in newly_spawned:
+                        atk.add_target(enemy_obj)
+
         # Update active enemy AI, physics, and animations
         self.enemy_group.update()
 
-        # Keep hero's living enemy target list synchronized
+        # Keep hero's living enemy target list synchronized in-place
         if self.hero is not None:
             living = [e for e in self.enemy_group if not e.is_dead()]
-            self.hero.enemy = living
+            if isinstance(getattr(self.hero, 'enemy', None), list):
+                self.hero.enemy[:] = living
+            else:
+                self.hero.enemy = living
             if getattr(self.hero, 'target', None) is not None:
                 if hasattr(self.hero.target, 'is_dead') and self.hero.target.is_dead():
                     self.hero.target = None

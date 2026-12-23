@@ -1121,8 +1121,11 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 update_platforms()
                 draw_platforms(screen)
 
-                # 2. Sync hero enemy list before updating enemies & hero
-                hero1.enemy = [e for e in wm.enemy_group if not e.is_dead()]
+                # 2. Sync hero enemy list in-place before updating enemies & hero
+                if isinstance(getattr(hero1, 'enemy', None), list):
+                    hero1.enemy[:] = [e for e in wm.enemy_group if not e.is_dead()]
+                else:
+                    hero1.enemy = [e for e in wm.enemy_group if not e.is_dead()]
 
                 # 3. Enemies: update AI/physics then draw sprites + mini HUD
                 wm.update()

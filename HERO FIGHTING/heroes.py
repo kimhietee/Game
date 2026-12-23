@@ -807,7 +807,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         self.who_attacks = who_attacks
         # print(who_attacked, type(who_attacked))
         # Always store as a list to handle multiple enemies
-        if type(who_attacked) == list:
+        self._tracks_enemy_list = isinstance(who_attacked, list)
+        if isinstance(who_attacked, list):
             self.who_attacked = who_attacked.copy()  # Make a copy to avoid modifying the original list
         else:
             self.who_attacked = [who_attacked] if who_attacked is not None else []
@@ -914,6 +915,17 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         pygame.draw.rect(screen, (255, 0, 0), self.hitbox_rect, 2)  # Red outline for debugging
         # print("Hitbox drawn")
         # print(self.rect.width)
+
+    def add_target(self, target):
+        """Register a newly spawned enemy so this active attack can hit and damage it."""
+        if target is None or target in self.enemy_states:
+            return
+        self.who_attacked.append(target)
+        self.enemy_states[target] = {
+            'colliding': False,
+            'damaged': False,
+            'following': False,
+        }
 
     def shift_timers(self, dt: int):
         """Shift internal timestamps forward after a pause so delays/animations stay frozen."""
@@ -1182,6 +1194,14 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     self.sound[3].play()
 
             self.delay_triggered = True
+
+        # Dynamically pick up newly spawned enemies added to the caster's enemy list (e.g. Campaign waves / Summons)
+        if getattr(self, '_tracks_enemy_list', False) and self.who_attacks is not None:
+            caster_enemies = getattr(self.who_attacks, 'enemy', None)
+            if isinstance(caster_enemies, list):
+                for e in caster_enemies:
+                    if e is not None and e not in self.enemy_states and (not hasattr(e, 'is_dead') or not e.is_dead()):
+                        self.add_target(e)
 
         # Get all currently colliding enemies
         colliding_enemies = self._get_colliding_enemies()

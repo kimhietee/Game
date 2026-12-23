@@ -26,6 +26,9 @@ This document tracks the current baseline state and prioritized next milestones 
 
 ### 2. Campaign Mode Level 3+ & Encounter Polish
 - **Goal**: Expand `wave_manager.py` and `campaign.py` beyond Levels 1–2 and playtest difficulty curves manually in real SDL windows.
+- **Difficulty Baseline & Level Select Contract** (see [`docs/CAMPAIGN_DESIGN.md`](docs/CAMPAIGN_DESIGN.md)):
+  - **Normal (`2★`, `1.00×`) is the baseline for all levels**: **Easy (`1★`) = 30% easier (`0.70×`)**, **Hard (`3★`) = 50% harder (`1.50×`)** (e.g., `20` base enemies -> Easy `14`, Normal `20`, Hard `30`).
+  - **Pagination & Boss Cadence**: `20` level boxes per page (`5×4` pixel-art grid); every `20th` level (`20, 40, ...`) is a **Boss** level; bottom-right Next (`▶`) advances to the next page.
 - **Scope**:
   - Add Level 3+ wave compositions, platform layouts (including breakable/bouncy/moving mixes), and unique boss abilities/summons using `SummonManager.spawn(..., owner=boss)`.
   - Audit Campaign reward pacing and end-of-level transitions.

@@ -53,22 +53,37 @@ def create_timed_title(text, start_time, duration=1000, font=None, scale=1, y_of
     
         
 class ImageButton:
-    def __init__(self, image_path, pos, scale, text, font_path, font_size, text_color, move_y=0, hover_move=2, fku=False, scale_val=(0,0), alpha=(1,1), text_anti_alias=True, y_margin=0):
+    def __init__(self, image_path, pos, scale, text, font_path, font_size, text_color, move_y=0, hover_move=2, fku=False, scale_val=(0,0), alpha=(1,1), text_anti_alias=True, y_margin=0, pixel_scale=False):
         # Load and scale the image
-        
         self.hover_pos = pos
         
         self.hover_move = hover_move
         self.fku = fku
         self.scale_val = scale_val
         self.alpha = alpha
-        if self.fku:
-            self.original_image = pygame.transform.scale(
-        pygame.image.load(self.original_image).convert_alpha(), (self.scale_val[0], self.scale_val[1]))
-        else:
-            self.original_image = pygame.image.load(image_path).convert_alpha()
 
-        self.image = pygame.transform.rotozoom(self.original_image, 0, scale)
+        if isinstance(image_path, pygame.Surface):
+            loaded = image_path.copy()
+        else:
+            loaded = pygame.image.load(image_path).convert_alpha()
+
+        if self.fku and self.scale_val and self.scale_val[0] > 0 and self.scale_val[1] > 0:
+            self.original_image = pygame.transform.scale(loaded, (int(self.scale_val[0]), int(self.scale_val[1])))
+        else:
+            self.original_image = loaded
+
+        if pixel_scale:
+            if scale != 1:
+                w, h = self.original_image.get_size()
+                self.image = pygame.transform.scale(
+                    self.original_image,
+                    (max(1, int(round(w * scale))), max(1, int(round(h * scale)))),
+                )
+            else:
+                self.image = self.original_image.copy()
+        else:
+            self.image = pygame.transform.rotozoom(self.original_image, 0, scale)
+
         self.image.set_alpha(int(self.alpha[0] * 255))
         self.rect = self.image.get_rect(center=pos)
         self.height_from_B = self.rect[3]

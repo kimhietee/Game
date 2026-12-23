@@ -10,6 +10,7 @@ Navigation flow managed by start_campaign():
 """
 
 import copy
+import os
 import sys
 
 import pygame
@@ -33,10 +34,16 @@ from arena_platform import (
 )
 from wave_manager import (
     CAMPAIGN_LEVELS,
+    CAMPAIGN_LEVELS_PER_PAGE,
     MAX_CAMPAIGN_LEVEL,
     WaveManager,
     build_level_platforms,
+    get_level_base_enemy_count,
+    get_level_difficulty_enemy_counts,
     get_level_info,
+    get_level_stars,
+    get_level_wave_counts,
+    is_boss_level,
 )
 
 
@@ -134,31 +141,555 @@ def _build_overlay_buttons(specs):
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-#  SCREEN 1: LEVEL SELECT
+#  SCREEN 1: LEVEL SELECT  (Pixel-Art Grid + Star Difficulty Tooltip)
 # ──────────────────────────────────────────────────────────────────────────────
+GRID_COLS = 5
+GRID_ROWS = 4
+LEVELS_PER_PAGE = CAMPAIGN_LEVELS_PER_PAGE  # 20 levels per page; 20th is Boss
+
+BOX_SIZE = 72
+NAME_BAR_SIZE = (188, 30)
+STAR_TILE_SIZE = (20, 19)
+STAR_TILE_GAP = 4
+STAR_TOOLTIP_SIZE = (16, 15)
+STAR_TOOLTIP_GAP = 3
+
+GRID_ORIGIN_X = 200
+GRID_COL_PITCH = 220
+GRID_ORIGIN_Y = 160
+GRID_ROW_PITCH = 134
+
+_UI_ASSET_CACHE = {}
+
+
+def _clean_matte_shadow(surf: pygame.Surface) -> pygame.Surface:
+    """Convert flattened white-matte outer grey shadow pixels (e.g. 1.png) into true alpha shadow."""
+    cleaned = surf.copy()
+    w, h = cleaned.get_size()
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = cleaned.get_at((x, y))
+            if a == 255 and r == g == b >= 100 and (x < 3 or x >= w - 3 or y < 3 or y >= h - 3):
+                cleaned.set_at((x, y), (0, 0, 0, max(0, min(255, 255 - r))))
+    return cleaned
+
+
+def _load_ui_surface(rel_path: str, clean_shadow: bool = False) -> pygame.Surface:
+    key = (rel_path, clean_shadow)
+    cached = _UI_ASSET_CACHE.get(key)
+    if cached is not None:
+        return cached
+    surf = pygame.image.load(global_vars.resource_path(rel_path)).convert_alpha()
+    if clean_shadow:
+        surf = _clean_matte_shadow(surf)
+    _UI_ASSET_CACHE[key] = surf
+    return surf
+
+
+def _nine_slice(surf: pygame.Surface, target_size: tuple, border: int) -> pygame.Surface:
+    """Stretch a bordered pixel panel cleanly without distorting its frame edges."""
+    tw, th = int(target_size[0]), int(target_size[1])
+    sw, sh = surf.get_size()
+    b = max(1, min(border, sw // 3, sh // 3, tw // 2, th // 2))
+    out = pygame.Surface((tw, th), pygame.SRCALPHA)
+
+    mid_sw = max(1, sw - 2 * b)
+    mid_sh = max(1, sh - 2 * b)
+    mid_tw = max(1, tw - 2 * b)
+    mid_th = max(1, th - 2 * b)
+
+    # Corners
+    out.blit(surf.subsurface((0, 0, b, b)), (0, 0))
+    out.blit(surf.subsurface((sw - b, 0, b, b)), (tw - b, 0))
+    out.blit(surf.subsurface((0, sh - b, b, b)), (0, th - b))
+    out.blit(surf.subsurface((sw - b, sh - b, b, b)), (tw - b, th - b))
+
+    # Edges
+    out.blit(pygame.transform.scale(surf.subsurface((b, 0, mid_sw, b)), (mid_tw, b)), (b, 0))
+    out.blit(pygame.transform.scale(surf.subsurface((b, sh - b, mid_sw, b)), (mid_tw, b)), (b, th - b))
+    out.blit(pygame.transform.scale(surf.subsurface((0, b, b, mid_sh)), (b, mid_th)), (0, b))
+    out.blit(pygame.transform.scale(surf.subsurface((sw - b, b, b, mid_sh)), (b, mid_th)), (tw - b, b))
+
+    # Center fill
+    out.blit(pygame.transform.scale(surf.subsurface((b, b, mid_sw, mid_sh)), (mid_tw, mid_th)), (b, b))
+    return out
+
+
+def _get_blank_box_52() -> pygame.Surface:
+    """Build a crisp 52x52 dark/gold blank frame derived from assets/UI/more/2.png."""
+    cached = _UI_ASSET_CACHE.get('_blank_box_52')
+    if cached is not None:
+        return cached
+    base = _load_ui_surface('assets/UI/more/2.png').copy()
+    # Copy the clean 1px interior vertical strip (x=7, y=4..45) across the entire interior
+    strip = base.subsurface((7, 4, 1, 42)).copy()
+    for x in range(6, 48):
+        base.blit(strip, (x, 4))
+    _UI_ASSET_CACHE['_blank_box_52'] = base
+    return base
+
+
+def _tint_arrow_surface(surf: pygame.Surface, gold_color: tuple) -> pygame.Surface:
+    """Lift dark-olive arrow pixels to warm gold while preserving alpha drop shadow."""
+    out = surf.copy()
+    w, h = out.get_size()
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = out.get_at((x, y))
+            if a == 255 and max(r, g, b) > 40:
+                out.set_at((x, y), (*gold_color, 255))
+    return out
+
+
+def _fit_pixel_text(text: str, max_width: int, color: tuple, sizes=(16, 14, 12, 8)) -> pygame.Surface:
+    """Render pixel text scaled cleanly inside max_width without overflowing."""
+    for sz in sizes:
+        f = global_vars.get_font(sz)
+        surf = f.render(text, TEXT_ANTI_ALIASING, color)
+        if surf.get_width() <= max_width:
+            return surf
+    f = global_vars.get_font(sizes[-1])
+    trimmed = text
+    while len(trimmed) > 3 and f.size(trimmed + '..')[0] > max_width:
+        trimmed = trimmed[:-1]
+    return f.render(trimmed + '..' if trimmed != text else trimmed, TEXT_ANTI_ALIASING, color)
+
+
+def _draw_bordered_text(surface: pygame.Surface, text: str, font, color: tuple, center_pos: tuple,
+                        border_color=(20, 20, 30), border_thickness: int = 2):
+    """Draw crisp bordered text directly onto any target surface."""
+    main_surf = font.render(str(text), TEXT_ANTI_ALIASING, color)
+    border_surf = font.render(str(text), TEXT_ANTI_ALIASING, border_color)
+    rect = main_surf.get_rect(center=center_pos)
+    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+        surface.blit(border_surf, (rect.x + dx * border_thickness, rect.y + dy * border_thickness))
+    surface.blit(main_surf, rect)
+
+
+def _build_level_box_surface(level_id: int, boss: bool = False) -> pygame.Surface:
+    """Load assets/UI/more/{level_id}.png if present or synthesize a matching gold-numbered tile."""
+    cache_key = ('level_box', level_id, boss)
+    cached = _UI_ASSET_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    rel_tile = f'assets/UI/more/{level_id}.png'
+    abs_tile = global_vars.resource_path(rel_tile)
+    if os.path.isfile(abs_tile):
+        frame_52 = _load_ui_surface(rel_tile, clean_shadow=True).copy()
+    else:
+        frame_52 = _get_blank_box_52().copy()
+        num_font = global_vars.get_font(22 if level_id < 10 else 18)
+        num_text = str(level_id)
+        shadow_surf = num_font.render(num_text, False, (8, 6, 4))
+        num_surf = num_font.render(num_text, False, (195, 145, 24))
+        # Center within the inner frame box (x=6..48 -> cx=27, y=4..46 -> cy=25)
+        num_rect = num_surf.get_rect(center=(27, 25))
+        frame_52.blit(shadow_surf, (num_rect.x + 1, num_rect.y + 1))
+        frame_52.blit(num_surf, num_rect)
+
+    scaled = pygame.transform.scale(frame_52, (BOX_SIZE, BOX_SIZE))
+    if boss:
+        # Crimson-gold boss frame accent + compact BOSS badge
+        pygame.draw.rect(scaled, (205, 58, 52), pygame.Rect(3, 0, BOX_SIZE - 3, BOX_SIZE - 3), 2)
+        pygame.draw.rect(scaled, (245, 200, 80), pygame.Rect(6, 3, BOX_SIZE - 9, BOX_SIZE - 9), 1)
+        badge_font = global_vars.get_font(8)
+        badge_txt = badge_font.render("BOSS", False, (255, 225, 120))
+        bw, bh = badge_txt.get_width() + 8, badge_txt.get_height() + 4
+        badge_rect = pygame.Rect(BOX_SIZE - bw - 5, BOX_SIZE - bh - 6, bw, bh)
+        pygame.draw.rect(scaled, (135, 24, 30), badge_rect)
+        pygame.draw.rect(scaled, (245, 200, 80), badge_rect, 1)
+        scaled.blit(badge_txt, badge_txt.get_rect(center=badge_rect.center))
+
+    _UI_ASSET_CACHE[cache_key] = scaled
+    return scaled
+
+
+def _build_name_bar_surface(short_name: str, hovered: bool = False) -> pygame.Surface:
+    cache_key = ('name_bar', short_name, hovered)
+    cached = _UI_ASSET_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    bg_raw = _load_ui_surface('assets/UI/more/Button BG shadow.png')
+    panel = _nine_slice(bg_raw, NAME_BAR_SIZE, border=7)
+    if hovered:
+        pygame.draw.rect(panel, (245, 205, 90), pygame.Rect(3, 0, NAME_BAR_SIZE[0] - 3, NAME_BAR_SIZE[1] - 3), 2)
+
+    text_color = (255, 232, 145) if hovered else (238, 238, 242)
+    label_surf = _fit_pixel_text(short_name.upper(), NAME_BAR_SIZE[0] - 18, text_color)
+    # Center inside the bordered plaque area (excluding 3px left/bottom shadow)
+    label_rect = label_surf.get_rect(center=(3 + (NAME_BAR_SIZE[0] - 3) // 2, (NAME_BAR_SIZE[1] - 3) // 2))
+    panel.blit(label_surf, label_rect)
+
+    _UI_ASSET_CACHE[cache_key] = panel
+    return panel
+
+
+def _build_arrow_button(direction: str, pos: tuple, enabled: bool = True) -> ImageButton:
+    """Create a 54x54 dark/gold square pagination button using Arrow Right/Left.png."""
+    frame_52 = _get_blank_box_52().copy()
+    arrow_path = 'assets/UI/more/Arrow Right.png' if direction == 'right' else 'assets/UI/more/Arrow Left.png'
+    arrow_raw = _load_ui_surface(arrow_path)
+    arrow_tinted = _tint_arrow_surface(arrow_raw, (220, 178, 65) if enabled else (120, 102, 55))
+    arrow_scaled = pygame.transform.scale(arrow_tinted, (18, 32))
+    arrow_rect = arrow_scaled.get_rect(center=(27, 25))
+    frame_52.blit(arrow_scaled, arrow_rect)
+    btn_surf = pygame.transform.scale(frame_52, (54, 54))
+    return ImageButton(
+        image_path=btn_surf,
+        pos=pos,
+        scale=1,
+        text='',
+        font_path=global_vars.FONT_PATH,
+        font_size=font_size,
+        text_color='white',
+        hover_move=2 if enabled else 0,
+        alpha=(1.0, 1.0) if enabled else (0.62, 0.62),
+        text_anti_alias=TEXT_ANTI_ALIASING,
+        pixel_scale=True,
+    )
+
+
+class CampaignLevelTooltip:
+    """
+    Cached dark/gold pixel-art tooltip for Campaign Level tiles.
+    Shows enemy count, star difficulty rating, Normal-baseline note,
+    and per-tier enemy counts (Easy / Normal / Hard) right beside stars.
+    """
+
+    def __init__(self, level_id: int, cfg: dict, base_enemies: int, wave_counts: list, stars: int, is_boss: bool):
+        self.level_id = level_id
+        self.cfg = cfg
+        self.base_enemies = base_enemies
+        self.wave_counts = wave_counts
+        self.stars = stars
+        self.is_boss = is_boss
+        self.surface = self._build_surface()
+
+    def _build_surface(self) -> pygame.Surface:
+        # Silkscreen (slkscr.ttf) is an 8px pixel font: 16px = 2x crisp integer pixels
+        title_font = global_vars.get_font(16)
+        body_font = global_vars.get_font(16)
+        sub_font = global_vars.get_font(16)
+        note_font = global_vars.get_font(12)
+
+        star_img = pygame.transform.scale(
+            _load_ui_surface('assets/UI/more/Star.png'),
+            STAR_TOOLTIP_SIZE,
+        )
+
+        pad_x, pad_y = 18, 16
+        title_str = self.cfg.get('title', f'LEVEL {self.level_id}')
+        title_surf = title_font.render(title_str, TEXT_ANTI_ALIASING, (255, 224, 115))
+        boss_surf = sub_font.render('[BOSS]', TEXT_ANTI_ALIASING, (255, 105, 95)) if self.is_boss else None
+
+        env_str = self.cfg.get('environment', 'Unknown Arena')
+        wave_num = len(self.wave_counts) if self.wave_counts else int(self.cfg.get('waves', 3))
+        meta_surf = note_font.render(f"{env_str}  |  {wave_num} Waves", TEXT_ANTI_ALIASING, (182, 206, 228))
+
+        if self.wave_counts:
+            wave_split = " / ".join(str(c) for c in self.wave_counts)
+            enemy_label = f"Base Enemies: {self.base_enemies} ({wave_split})"
+        else:
+            enemy_label = f"Base Enemies: {self.base_enemies}"
+        enemy_surf = body_font.render(enemy_label, TEXT_ANTI_ALIASING, (255, 236, 155))
+
+        diff_name = str(self.cfg.get('difficulty', 'NORMAL')).upper()
+        tier_header = body_font.render("STAR DIFFICULTY", TEXT_ANTI_ALIASING, (245, 205, 85))
+        rating_color = (110, 235, 140) if self.stars == 1 else ((255, 225, 115) if self.stars == 2 else (255, 125, 105))
+        rating_surf = note_font.render(f"Rating: {diff_name} ({self.stars}/3)", TEXT_ANTI_ALIASING, rating_color)
+        baseline_note = note_font.render("Normal is the baseline for all levels", TEXT_ANTI_ALIASING, (180, 178, 170))
+
+        tier_rows = []
+        star_col_w = 3 * STAR_TOOLTIP_SIZE[0] + 2 * STAR_TOOLTIP_GAP
+        for tier in get_level_difficulty_enemy_counts(self.base_enemies):
+            unit = "enemy" if tier['enemies'] == 1 else "enemies"
+            row_txt = f"{tier['label']}: {tier['enemies']} {unit} ({tier['modifier']})"
+            is_active = (tier['stars'] == self.stars)
+            txt_color = tier['color'] if is_active else (225, 225, 230)
+            txt_surf = sub_font.render(row_txt, TEXT_ANTI_ALIASING, txt_color)
+            tier_rows.append((tier['stars'], txt_surf, is_active, tier['color']))
+
+        highlight_surfs = [
+            note_font.render(f"- {line}", TEXT_ANTI_ALIASING, (212, 216, 222))
+            for line in self.cfg.get('highlights', [])[:3]
+        ]
+
+        # Measure panel dimensions cleanly
+        title_w = title_surf.get_width() + (8 + boss_surf.get_width() if boss_surf else 0)
+        tier_hdr_w = tier_header.get_width() + 14 + rating_surf.get_width()
+        rows_max_w = max((star_col_w + 10 + r[1].get_width() + 12) for r in tier_rows)
+        hi_max_w = max((s.get_width() for s in highlight_surfs), default=0)
+
+        content_w = max(
+            title_w,
+            meta_surf.get_width(),
+            enemy_surf.get_width(),
+            tier_hdr_w,
+            baseline_note.get_width(),
+            rows_max_w,
+            hi_max_w,
+            290,
+        )
+
+        row_h = max(STAR_TOOLTIP_SIZE[1] + 6, 22)
+        content_h = (
+            title_surf.get_height() + 4
+            + meta_surf.get_height() + 6
+            + enemy_surf.get_height() + 10
+            + 2 + 8  # divider 1
+            + tier_header.get_height() + 4
+            + baseline_note.get_height() + 7
+            + len(tier_rows) * (row_h + 3)
+        )
+        if highlight_surfs:
+            content_h += 8 + 2 + 8 + sum(s.get_height() + 4 for s in highlight_surfs)
+
+        panel_w = content_w + pad_x * 2
+        panel_h = content_h + pad_y * 2
+
+        bg_raw = _load_ui_surface('assets/UI/buttons/Button BG.png')
+        panel = _nine_slice(bg_raw, (panel_w, panel_h), border=5)
+        # Subtle inner dark veil so tooltip text stays crisp over bright areas
+        veil = pygame.Surface((panel_w - 10, panel_h - 10), pygame.SRCALPHA)
+        veil.fill((10, 10, 12, 165))
+        panel.blit(veil, (5, 5))
+
+        y = pad_y
+        panel.blit(title_surf, (pad_x, y))
+        if boss_surf:
+            panel.blit(boss_surf, (pad_x + title_surf.get_width() + 8, y + 2))
+        y += title_surf.get_height() + 4
+
+        panel.blit(meta_surf, (pad_x, y))
+        y += meta_surf.get_height() + 6
+
+        panel.blit(enemy_surf, (pad_x, y))
+        y += enemy_surf.get_height() + 10
+
+        pygame.draw.line(panel, (98, 84, 42), (pad_x, y), (panel_w - pad_x, y), 1)
+        y += 10
+
+        panel.blit(tier_header, (pad_x, y))
+        panel.blit(rating_surf, (panel_w - pad_x - rating_surf.get_width(), y + 1))
+        y += tier_header.get_height() + 4
+
+        panel.blit(baseline_note, (pad_x, y))
+        y += baseline_note.get_height() + 7
+
+        for star_cnt, txt_surf, is_active, tier_color in tier_rows:
+            row_rect = pygame.Rect(pad_x - 4, y, content_w + 8, row_h)
+            if is_active:
+                hl = pygame.Surface((row_rect.width, row_rect.height), pygame.SRCALPHA)
+                hl.fill((*tier_color[:3], 34))
+                panel.blit(hl, row_rect.topleft)
+                pygame.draw.rect(panel, (*tier_color[:3], 180), row_rect, 1)
+
+            for s_idx in range(star_cnt):
+                sx = pad_x + 2 + s_idx * (STAR_TOOLTIP_SIZE[0] + STAR_TOOLTIP_GAP)
+                sy = y + (row_h - STAR_TOOLTIP_SIZE[1]) // 2
+                panel.blit(star_img, (sx, sy))
+
+            ty = y + (row_h - txt_surf.get_height()) // 2
+            panel.blit(txt_surf, (pad_x + 2 + star_col_w + 10, ty))
+            y += row_h + 3
+
+        if highlight_surfs:
+            y += 6
+            pygame.draw.line(panel, (98, 84, 42), (pad_x, y), (panel_w - pad_x, y), 1)
+            y += 9
+            for hs in highlight_surfs:
+                panel.blit(hs, (pad_x, y))
+                y += hs.get_height() + 4
+
+        return panel
+
+    def draw(self, surface: pygame.Surface, anchor_rect: pygame.Rect):
+        pw, ph = self.surface.get_size()
+        sw, sh = surface.get_size()
+        x = anchor_rect.right + 14
+        if x + pw > sw - 16:
+            x = anchor_rect.left - 14 - pw
+        x = max(16, min(sw - 16 - pw, x))
+        y = max(16, min(sh - 16 - ph, anchor_rect.top - 8))
+        surface.blit(self.surface, (x, y))
+
+
+class CampaignLevelTile:
+    """Single campaign level slot: stars on top, numbered box in center, NAME plaque below."""
+
+    def __init__(self, level_id: int, cfg: dict, box_center: tuple):
+        self.level_id = level_id
+        self.cfg = cfg
+        self.stars = get_level_stars(level_id, {level_id: cfg})
+        self.is_boss = is_boss_level(level_id, {level_id: cfg})
+        self.base_enemies = get_level_base_enemy_count(level_id, {level_id: cfg})
+        self.wave_counts = get_level_wave_counts(level_id)
+
+        self.box_center = box_center
+        self.box_surf = _build_level_box_surface(level_id, boss=self.is_boss)
+        self.box_rect = self.box_surf.get_rect(center=box_center)
+
+        short_name = cfg.get('short_name') or cfg.get('title', f'LEVEL {level_id}')
+        self.name_idle = _build_name_bar_surface(short_name, hovered=False)
+        self.name_hover = _build_name_bar_surface(short_name, hovered=True)
+        self.name_rect = self.name_idle.get_rect(midtop=(box_center[0], self.box_rect.bottom + 5))
+
+        self.star_surf = pygame.transform.scale(
+            _load_ui_surface('assets/UI/more/Star.png'),
+            STAR_TILE_SIZE,
+        )
+        total_star_w = self.stars * STAR_TILE_SIZE[0] + max(0, self.stars - 1) * STAR_TILE_GAP
+        star_start_x = box_center[0] - total_star_w // 2
+        star_y = self.box_rect.top - 5 - STAR_TILE_SIZE[1]
+        self.star_positions = [
+            (star_start_x + i * (STAR_TILE_SIZE[0] + STAR_TILE_GAP), star_y)
+            for i in range(self.stars)
+        ]
+
+        stars_rect = pygame.Rect(
+            star_start_x, star_y, max(1, total_star_w), STAR_TILE_SIZE[1]
+        )
+        self.union_rect = self.box_rect.union(self.name_rect).union(stars_rect)
+        self.tooltip = CampaignLevelTooltip(
+            level_id=level_id,
+            cfg=cfg,
+            base_enemies=self.base_enemies,
+            wave_counts=self.wave_counts,
+            stars=self.stars,
+            is_boss=self.is_boss,
+        )
+
+    def contains(self, pos: tuple) -> bool:
+        return self.box_rect.collidepoint(pos) or self.name_rect.collidepoint(pos)
+
+    def draw(self, surface: pygame.Surface, hovered: bool):
+        lift = -2 if hovered else 0
+        for sx, sy in self.star_positions:
+            surface.blit(self.star_surf, (sx, sy + lift))
+
+        box_pos = (self.box_rect.x, self.box_rect.y + lift)
+        surface.blit(self.box_surf, box_pos)
+        if hovered:
+            hl_rect = pygame.Rect(box_pos[0] + 3, box_pos[1], BOX_SIZE - 3, BOX_SIZE - 3)
+            pygame.draw.rect(surface, (250, 212, 95), hl_rect, 2)
+
+        surface.blit(self.name_hover if hovered else self.name_idle, self.name_rect)
+
+
+class CampaignLevelSelectView:
+    """Paginated 5x4 Campaign Level Select view (20 levels/page, 20th = Boss)."""
+
+    def __init__(self, levels_dict=None):
+        self.levels_dict = levels_dict if levels_dict is not None else CAMPAIGN_LEVELS
+        self.level_ids = sorted(self.levels_dict.keys())
+        self.page = 0
+        self._page_tiles_cache = {}
+
+        self.title_font = global_vars.get_font(48)
+        self.page_font = global_vars.get_font(16)
+
+        self._next_enabled_btn = _build_arrow_button('right', (width - 88, height - 48), enabled=True)
+        self._next_disabled_btn = _build_arrow_button('right', (width - 88, height - 48), enabled=False)
+        self._prev_enabled_btn = _build_arrow_button('left', (width - 248, height - 48), enabled=True)
+        self._prev_disabled_btn = _build_arrow_button('left', (width - 248, height - 48), enabled=False)
+
+    @property
+    def total_pages(self) -> int:
+        return max(1, (len(self.level_ids) + LEVELS_PER_PAGE - 1) // LEVELS_PER_PAGE)
+
+    def current_page_level_ids(self) -> list:
+        start = self.page * LEVELS_PER_PAGE
+        return self.level_ids[start:start + LEVELS_PER_PAGE]
+
+    def get_tiles(self) -> list:
+        tiles = self._page_tiles_cache.get(self.page)
+        if tiles is not None:
+            return tiles
+        tiles = []
+        for idx, lid in enumerate(self.current_page_level_ids()):
+            col = idx % GRID_COLS
+            row = idx // GRID_COLS
+            cx = GRID_ORIGIN_X + col * GRID_COL_PITCH
+            cy = GRID_ORIGIN_Y + row * GRID_ROW_PITCH
+            tiles.append(CampaignLevelTile(lid, self.levels_dict[lid], (cx, cy)))
+        self._page_tiles_cache[self.page] = tiles
+        return tiles
+
+    def next_page(self) -> bool:
+        if self.page < self.total_pages - 1:
+            self.page += 1
+            return True
+        return False
+
+    def prev_page(self) -> bool:
+        if self.page > 0:
+            self.page -= 1
+            return True
+        return False
+
+    def _active_next_btn(self) -> ImageButton:
+        return self._next_enabled_btn if self.page < self.total_pages - 1 else self._next_disabled_btn
+
+    def _active_prev_btn(self) -> ImageButton:
+        return self._prev_enabled_btn if self.page > 0 else self._prev_disabled_btn
+
+    def handle_click(self, pos: tuple):
+        if campaign_back_button.is_clicked(pos):
+            return 'back_to_menu'
+        if self._active_next_btn().is_clicked(pos) and self.next_page():
+            return 'page_changed'
+        if self.total_pages > 1 and self._active_prev_btn().is_clicked(pos) and self.prev_page():
+            return 'page_changed'
+        for tile in self.get_tiles():
+            if tile.contains(pos):
+                return tile.level_id
+        return None
+
+    def draw(self, surface: pygame.Surface, mouse_pos: tuple, draw_bg: bool = True):
+        if draw_bg:
+            Animate_BG.waterfall_day_bg.display(surface, speed=60)
+            veil = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
+            veil.fill((0, 0, 0, int(255 * 0.38)))
+            surface.blit(veil, (0, 0))
+
+        _draw_bordered_text(surface, "CAMPAIGN MODE", self.title_font, white, (width // 2, 46))
+
+        hovered_tile = None
+        for tile in self.get_tiles():
+            is_hov = tile.contains(mouse_pos)
+            if is_hov:
+                hovered_tile = tile
+            tile.draw(surface, hovered=is_hov)
+
+        # Pagination controls (bottom-right)
+        next_btn = self._active_next_btn()
+        next_btn.draw(surface, mouse_pos)
+
+        page_label = f"PAGE {self.page + 1}/{self.total_pages}"
+        page_surf = self.page_font.render(page_label, TEXT_ANTI_ALIASING, (220, 212, 175))
+        if self.total_pages > 1:
+            prev_btn = self._active_prev_btn()
+            prev_btn.draw(surface, mouse_pos)
+            mid_x = (prev_btn.rect.right + next_btn.rect.left) // 2
+            surface.blit(page_surf, page_surf.get_rect(center=(mid_x, next_btn.rect.centery)))
+        else:
+            surface.blit(page_surf, page_surf.get_rect(midright=(next_btn.rect.left - 14, next_btn.rect.centery)))
+
+        campaign_back_button.draw(surface, mouse_pos)
+
+        # Always draw hovered tooltip last so it renders above tiles & buttons
+        if hovered_tile is not None:
+            hovered_tile.tooltip.draw(surface, hovered_tile.union_rect)
+
+
 def campaign_level_select():
     """
     Display available campaign missions driven from CAMPAIGN_LEVELS.
     Returns chosen level int (e.g. 1 or 2), or 'back_to_menu'.
     """
-    title_font = global_vars.get_font(52)
-    header_font = global_vars.get_font(26)
-    info_font = global_vars.get_font(17)
-    badge_font = global_vars.get_font(19)
-    default_size = ((width * DEFAULT_HEIGHT) / (height * DEFAULT_WIDTH))
-
-    level_ids = sorted(CAMPAIGN_LEVELS.keys())
-    card_w = int(width * 0.38)
-    card_h = int(height * 0.50)
-    gap = int(width * 0.04)
-    total_w = len(level_ids) * card_w + max(0, len(level_ids) - 1) * gap
-    start_x = (width - total_w) // 2
-    card_y = int(height * 0.28)
-
-    cards = [
-        (lid, pygame.Rect(start_x + i * (card_w + gap), card_y, card_w, card_h))
-        for i, lid in enumerate(level_ids)
-    ]
+    view = CampaignLevelSelectView()
 
     while True:
         mouse_pos = pygame.mouse.get_pos()
@@ -167,56 +698,21 @@ def campaign_level_select():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                return 'back_to_menu'
-            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if campaign_back_button.is_clicked(event.pos):
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
                     return 'back_to_menu'
-                for lid, rect in cards:
-                    if rect.collidepoint(event.pos):
-                        return lid
+                if event.key == pygame.K_RIGHT:
+                    view.next_page()
+                elif event.key == pygame.K_LEFT:
+                    view.prev_page()
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                result = view.handle_click(event.pos)
+                if result == 'back_to_menu':
+                    return 'back_to_menu'
+                if isinstance(result, int):
+                    return result
 
-        # Background
-        Animate_BG.waterfall_day_bg.display(screen, speed=60)
-        draw_black_screen(0.38)
-
-        # Header
-        create_bordered_title("CAMPAIGN MODE", title_font, default_size, int(height * 0.13))
-        sub_surf = header_font.render("SELECT A MISSION", TEXT_ANTI_ALIASING, (220, 225, 235))
-        screen.blit(sub_surf, sub_surf.get_rect(center=(width // 2, int(height * 0.20))))
-
-        # Level Cards
-        for lid, rect in cards:
-            cfg = CAMPAIGN_LEVELS[lid]
-            hovered = rect.collidepoint(mouse_pos)
-            bg_color = cfg['bg_hover'] if hovered else cfg['bg_idle']
-            border_color = cfg['accent'] if hovered else cfg['border_idle']
-
-            card_surf = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
-            card_surf.fill(bg_color)
-            screen.blit(card_surf, rect.topleft)
-            pygame.draw.rect(screen, border_color, rect, 3, border_radius=12)
-
-            tx = rect.x + 24
-            screen.blit(header_font.render(cfg['title'], TEXT_ANTI_ALIASING, white), (tx, rect.y + 22))
-
-            diff_color = (80, 255, 130) if cfg['difficulty'] == 'NORMAL' else (255, 150, 90)
-            badge = badge_font.render(f"UNLOCKED  |  {cfg['difficulty']}", TEXT_ANTI_ALIASING, diff_color)
-            screen.blit(badge, (tx, rect.y + 62))
-
-            env_surf = info_font.render(f"Environment: {cfg['environment']}", TEXT_ANTI_ALIASING, (190, 210, 230))
-            screen.blit(env_surf, (tx, rect.y + 104))
-
-            for idx, line in enumerate(cfg['highlights']):
-                line_color = (245, 210, 115) if idx == 0 else (210, 210, 215)
-                screen.blit(info_font.render(f"- {line}", TEXT_ANTI_ALIASING, line_color),
-                            (tx, rect.y + 148 + idx * 32))
-
-            cta_text = "CLICK TO ENTER >>" if hovered else "[ SELECT LEVEL ]"
-            cta_color = cfg['accent'] if hovered else (160, 165, 175)
-            screen.blit(badge_font.render(cta_text, TEXT_ANTI_ALIASING, cta_color), (tx, rect.bottom - 44))
-
-        campaign_back_button.draw(screen, mouse_pos)
+        view.draw(screen, mouse_pos, draw_bg=True)
 
         pygame.display.update()
         clock.tick(FPS)

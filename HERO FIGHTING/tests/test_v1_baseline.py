@@ -30,7 +30,15 @@ import key  # noqa: E402
 from enemy import CrystalMauler  # noqa: E402
 from summon import SummonConfig, SummonManager  # noqa: E402
 from summons.skeleton import Skeleton  # noqa: E402
-from wave_manager import WaveManager, build_level_platforms  # noqa: E402
+from wave_manager import (  # noqa: E402
+    CAMPAIGN_LEVELS_PER_PAGE,
+    WaveManager,
+    build_level_platforms,
+    get_level_base_enemy_count,
+    get_level_difficulty_enemy_counts,
+)
+import button  # noqa: E402
+import campaign  # noqa: E402
 
 
 ALL_HERO_CLASSES = [
@@ -561,6 +569,79 @@ class BaselineVerificationTests(unittest.TestCase):
             wm = WaveManager(lvl, hero, global_vars.width, global_vars.DEFAULT_Y_POS)
             self.assertEqual(wm.total_waves, 3)
             self.assertGreater(len(wm._spawn_queue), 0)
+
+    def test_08_campaign_level_select_ui_and_difficulty_scaling(self):
+        # 1. ImageButton fku custom-size + pixel_scale works cleanly
+        custom_btn = button.ImageButton(
+            image_path=global_vars.resource_path("assets/UI/buttons/Button BG.png"),
+            pos=(200, 200),
+            scale=1,
+            text="TEST",
+            font_path=global_vars.FONT_PATH,
+            font_size=14,
+            text_color="white",
+            fku=True,
+            scale_val=(120, 32),
+            pixel_scale=True,
+        )
+        self.assertEqual(custom_btn.image.get_size(), (120, 32))
+
+        # 2. Normal-as-baseline scaling math (example: 20 -> 14 / 20 / 30; L1 25 -> 18 / 25 / 38; L2 33 -> 23 / 33 / 50)
+        ex20 = {t["key"]: t["enemies"] for t in get_level_difficulty_enemy_counts(20)}
+        self.assertEqual(ex20, {"EASY": 14, "NORMAL": 20, "HARD": 30})
+
+        l1_base = get_level_base_enemy_count(1)
+        l2_base = get_level_base_enemy_count(2)
+        self.assertEqual(l1_base, 25)
+        self.assertEqual(l2_base, 33)
+        self.assertEqual({t["key"]: t["enemies"] for t in get_level_difficulty_enemy_counts(l1_base)}, {"EASY": 18, "NORMAL": 25, "HARD": 38})
+        self.assertEqual({t["key"]: t["enemies"] for t in get_level_difficulty_enemy_counts(l2_base)}, {"EASY": 23, "NORMAL": 33, "HARD": 50})
+
+        # 3. CampaignLevelSelectView renders cleanly headless (idle + hover tooltip on L1 & L2)
+        surf = global_vars.pygame.Surface((global_vars.width, global_vars.height))
+        view = campaign.CampaignLevelSelectView()
+        self.assertEqual(view.total_pages, 1)
+        tiles = view.get_tiles()
+        self.assertEqual([t.level_id for t in tiles], [1, 2])
+        view.draw(surf, (0, 0), draw_bg=True)
+        for tile in tiles:
+            view.draw(surf, tile.box_rect.center, draw_bg=True)
+            self.assertEqual(view.handle_click(tile.box_rect.center), tile.level_id)
+            self.assertEqual(view.handle_click(tile.name_rect.center), tile.level_id)
+
+        self.assertEqual(view.handle_click(campaign.campaign_back_button.rect.center), "back_to_menu")
+
+        # 4. 20-per-page pagination and 20th-level Boss flag
+        mock_levels = {}
+        for i in range(1, 23):
+            mock_levels[i] = {
+                "id": i,
+                "title": f"LEVEL {i}: {'BOSS CITADEL' if i == 20 else f'STAGE {i}'}",
+                "short_name": "BOSS CITADEL" if i == 20 else f"STAGE {i}",
+                "environment": "Test Arena",
+                "difficulty": "HARD" if i % 3 == 0 else ("EASY" if i % 3 == 1 else "NORMAL"),
+                "difficulty_stars": 3 if i == 20 else ((i - 1) % 3) + 1,
+                "base_enemy_count": 20 + i,
+                "waves": 3,
+                "highlights": ["3 Waves", "Normal baseline scaling"],
+            }
+
+        paged_view = campaign.CampaignLevelSelectView(levels_dict=mock_levels)
+        self.assertEqual(paged_view.total_pages, 2)
+        self.assertEqual(len(paged_view.get_tiles()), CAMPAIGN_LEVELS_PER_PAGE)
+        self.assertTrue(paged_view.get_tiles()[-1].is_boss)
+        self.assertEqual(paged_view.get_tiles()[-1].level_id, 20)
+        paged_view.draw(surf, paged_view.get_tiles()[-1].box_rect.center, draw_bg=True)
+
+        next_pos = paged_view._active_next_btn().rect.center
+        self.assertEqual(paged_view.handle_click(next_pos), "page_changed")
+        self.assertEqual(paged_view.page, 1)
+        self.assertEqual([t.level_id for t in paged_view.get_tiles()], [21, 22])
+        paged_view.draw(surf, (0, 0), draw_bg=True)
+
+        prev_pos = paged_view._active_prev_btn().rect.center
+        self.assertEqual(paged_view.handle_click(prev_pos), "page_changed")
+        self.assertEqual(paged_view.page, 0)
 
 
 if __name__ == "__main__":

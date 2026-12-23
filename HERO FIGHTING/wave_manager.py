@@ -186,6 +186,28 @@ def build_level_platforms(level: int, screen_w: float = width, ground_y: float =
     return []
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+#  CAMPAIGN DIFFICULTY & PAGINATION CONTRACT (Normal = Baseline for All Levels)
+# ──────────────────────────────────────────────────────────────────────────────
+# NOTE FOR CODEBASE & TASK MANAGERS:
+#   - Normal (2 Stars) is the baseline (1.00x) for every campaign level.
+#   - Easy   (1 Star)  is 30% easier  (0.70x of Normal base enemy count).
+#   - Hard   (3 Stars) is 50% harder  (1.50x of Normal base enemy count).
+#   - Example: if a level has 20 base enemies on Normal ->
+#       Easy = 14 (-30%), Normal = 20 (Base), Hard = 30 (+50%).
+#   - Campaign Level Select displays 20 level boxes per page (5x4 grid).
+#   - Every 20th level (Level 20, 40, ...) is a Boss level; after box 20,
+#     the bottom-right Next arrow advances to the next page of level boxes.
+CAMPAIGN_LEVELS_PER_PAGE = 20
+CAMPAIGN_BOSS_INTERVAL = 20
+
+CAMPAIGN_DIFFICULTY_TIERS = (
+    ('EASY',   'Easy',   1, 0.70, '-30%', (110, 235, 140)),
+    ('NORMAL', 'Normal', 2, 1.00, 'Base', (255, 225, 115)),
+    ('HARD',   'Hard',   3, 1.50, '+50%', (255, 120, 100)),
+)
+
+
 CAMPAIGN_LEVELS = {
     1: {
         'id': 1,
@@ -194,6 +216,8 @@ CAMPAIGN_LEVELS = {
         'environment': 'Waterfall & Plains (Day)',
         'bg_attr': 'waterfall_bg',
         'difficulty': 'NORMAL',
+        'difficulty_stars': 2,
+        'is_boss': False,
         'accent': (100, 220, 255),
         'bg_idle': (18, 26, 38, 205),
         'bg_hover': (30, 45, 62, 225),
@@ -211,6 +235,8 @@ CAMPAIGN_LEVELS = {
         'environment': 'Dark Forest (Night)',
         'bg_attr': 'dark_forest_bg',
         'difficulty': 'HARD',
+        'difficulty_stars': 3,
+        'is_boss': False,
         'accent': (255, 130, 220),
         'bg_idle': (30, 18, 38, 205),
         'bg_hover': (52, 30, 64, 225),
@@ -228,6 +254,59 @@ MAX_CAMPAIGN_LEVEL = max(CAMPAIGN_LEVELS)
 
 def get_level_info(level: int) -> dict:
     return CAMPAIGN_LEVELS.get(level, CAMPAIGN_LEVELS[1])
+
+
+def get_level_wave_counts(level: int) -> list:
+    """Return enemy count per wave for a level using the Normal baseline wave builder."""
+    return [len(w) for w in _build_level_waves(level, width)]
+
+
+def get_level_base_enemy_count(level: int, levels_dict=None) -> int:
+    """Return Normal-baseline total enemy count for a level."""
+    counts = get_level_wave_counts(level)
+    if counts:
+        return sum(counts)
+    source = levels_dict if levels_dict is not None else CAMPAIGN_LEVELS
+    return int(source.get(level, {}).get('base_enemy_count', 0))
+
+
+def get_level_stars(level: int, levels_dict=None) -> int:
+    """Return 1..3 difficulty star rating for a level (Normal=2 baseline)."""
+    source = levels_dict if levels_dict is not None else CAMPAIGN_LEVELS
+    cfg = source.get(level, {})
+    if 'difficulty_stars' in cfg:
+        return max(1, min(3, int(cfg['difficulty_stars'])))
+    diff = str(cfg.get('difficulty', 'NORMAL')).upper()
+    return {'EASY': 1, 'NORMAL': 2, 'HARD': 3}.get(diff, 2)
+
+
+def is_boss_level(level: int, levels_dict=None) -> bool:
+    """Return True if the level is explicitly flagged as boss or lands on a 20th milestone."""
+    source = levels_dict if levels_dict is not None else CAMPAIGN_LEVELS
+    cfg = source.get(level, {})
+    if 'is_boss' in cfg:
+        return bool(cfg['is_boss'])
+    return level > 0 and level % CAMPAIGN_BOSS_INTERVAL == 0
+
+
+def get_level_difficulty_enemy_counts(base_count: int) -> list:
+    """
+    Compute Easy (-30%), Normal (Base), and Hard (+50%) enemy counts from Normal baseline.
+    Uses standard round-half-up so e.g. base 20 -> Easy 14, Normal 20, Hard 30.
+    """
+    tiers = []
+    for key, label, stars, mult, modifier, color in CAMPAIGN_DIFFICULTY_TIERS:
+        enemies = max(1, int(base_count * mult + 0.5)) if base_count > 0 else 0
+        tiers.append({
+            'key': key,
+            'label': label,
+            'stars': stars,
+            'enemies': enemies,
+            'mult': mult,
+            'modifier': modifier,
+            'color': color,
+        })
+    return tiers
 
 
 # ──────────────────────────────────────────────────────────────────────────────

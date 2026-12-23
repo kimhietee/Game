@@ -84,12 +84,12 @@
       "bonus_value": [0.8, 0.07, 0.07]
     },
     {
-      "name": "Venom Vial",
+      "name": "Unwavering Banner",
       "category": "normal",
-      "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
-      "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
-      "bonus_value": [0.35, 12.0, 0.4],
-      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 35%."
+      "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
+      "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
+      "bonus_value": [10.0, 20.0, 10.0],
+      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20."
     },
     {
       "name": "Energy Booster",
@@ -250,7 +250,7 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_35.png",
       "bonus_type": ["immortality", "mana_flat", "mana_regen_flat"],
       "bonus_value": [1, 10, 0.15],
-      "description": "On lethal hit, enters a 5s immune Revive@state (actions & CDs paused) and recovers@to 45% Max HP. Cooldown: 120s",
+      "description": "On lethal hit, invulnerable for 6s (5s revive@+ 1s grace), fast-recovering to 45% Max HP@during the reverse anim. Cooldown: 120s",
       "cooldown": 120,
       "attack_frames": "assets\\attacks_item\\Immortality Elixir\\activation_frames.PNG",
       "attack_count": "immortality_count",
@@ -297,12 +297,12 @@
       "cooldown": 20
     },
     {
-      "name": "Unwavering Banner",
-      "category": "passive",
-      "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
-      "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
-      "bonus_value": [10.0, 20.0, 10.0],
-      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20."
+      "name": "Venom Vial",
+      "category": "normal",
+      "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
+      "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
+      "bonus_value": [0.35, 12.0, 0.4],
+      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 35%."
     },
     {
       "name": "Shatter Cleaver",

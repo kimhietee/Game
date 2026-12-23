@@ -145,6 +145,7 @@ class Enemy(pygame.sprite.Sprite):
 
     # ── Stats ──
     MAX_HEALTH = 100.0
+    HEALTH_REGEN = 0.4       # HP per second (small passive regen; reduced by Grievous Wounds)
     ATTACK_DAMAGE = 5.0
     SPEED_MULT = 0.6         # multiplier of RUNNING_SPEED
     ATTACK_RANGE = 60        # px between centres needed to start an attack
@@ -182,6 +183,7 @@ class Enemy(pygame.sprite.Sprite):
         # ── Stats ──
         self.max_health = float(self.MAX_HEALTH)
         self.health = self.max_health
+        self.health_regen = float(self.HEALTH_REGEN) / global_vars.FPS
         self.basic_attack_damage = float(self.ATTACK_DAMAGE)
         self.speed = RUNNING_SPEED * self.SPEED_MULT
         self.default_speed = self.speed
@@ -490,6 +492,7 @@ class Enemy(pygame.sprite.Sprite):
         self.is_elite = bool(is_elite)
         if self.is_elite:
             self.name = f"Elite {self.NAME}"
+            self.health_regen *= 1.25
 
     # ─────────────────────────────────────────────
     #  AI
@@ -792,6 +795,8 @@ class Enemy(pygame.sprite.Sprite):
             self._enter_death()
 
         if self._ai_state != DEAD:
+            if self.health_regen > 0 and self.health < self.max_health and not global_vars.DISABLE_HEAL_REGEN:
+                self.take_heal(self.health_regen)
             self._physics()
             self._ai_tick(now)
             self._keep_in_bounds()
@@ -901,6 +906,7 @@ class CrystalMauler(Enemy):
     SPRITE_SCALE = 2.05
 
     MAX_HEALTH = 40.0
+    HEALTH_REGEN = 0.6
     ATTACK_DAMAGE = 5.0
     SPEED_MULT = 0.55
     ATTACK_RANGE = 75
@@ -932,6 +938,7 @@ class GroundMonk(Enemy):
     SPRITE_SCALE = 2.35
 
     MAX_HEALTH = 30.0
+    HEALTH_REGEN = 0.4
     ATTACK_DAMAGE = 6.0
     SPEED_MULT = 0.70
     ATTACK_RANGE = 70
@@ -960,6 +967,7 @@ class ForestRangerEnemy(Enemy):
     SPRITE_SCALE = 2.0
 
     MAX_HEALTH = 26.0
+    HEALTH_REGEN = 0.3
     ATTACK_DAMAGE = 4.5
     SPEED_MULT = 0.65
     ATTACK_RANGE = 360

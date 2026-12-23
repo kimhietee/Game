@@ -1851,8 +1851,19 @@ class Player(pygame.sprite.Sprite):
                     self.image = self.player_death_flipped[-1]
                     
 
+    def is_invulnerable(self) -> bool:
+        """Return True while the player is damage-immune (reviving, immortality, or post-revive grace)."""
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        return bool(
+            getattr(self, 'reviving', False)
+            or getattr(self, 'immortality_activated', False)
+            or now_ms < getattr(self, 'damage_immune_until', 0)
+        )
+
     def draw_health_bar(self, screen):
-        """Draws a small health bar 10px above the player's hitbox."""
+        """Draws a small health bar 10px above the player's hitbox (hidden while invulnerable)."""
+        if self.is_invulnerable():
+            return
         bar_width = 50
         bar_height = 6
 
@@ -2111,7 +2122,19 @@ class Player(pygame.sprite.Sprite):
 
             # Health and Mana Text Color Change
             # Health color logic based on percentage
-            if self.health < (self.max_health * 0.2):  # Below 20%
+            _invuln = self.is_invulnerable()
+            _rev_fallen = False
+            if getattr(self, 'reviving', False):
+                _now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+                _rev_dur = max(1, int(getattr(self, 'revive_duration_ms', 5000)))
+                _rev_prog = max(0.0, (_now_ms - int(getattr(self, 'revive_start_time', _now_ms))) / _rev_dur)
+                _rev_fallen = _rev_prog < 0.70
+
+            if _invuln:
+                health_color = gold
+                bar_color = gold
+                fill_color = gold
+            elif self.health < (self.max_health * 0.2):  # Below 20%
                 health_color = crimson
                 bar_color = crimson
                 fill_color = white
@@ -2139,11 +2162,12 @@ class Player(pygame.sprite.Sprite):
 
             self.special_display_text_p1 = font.render(f'[{int(self.special)}]', TEXT_ANTI_ALIASING, special_color)
 
-            # Blit Texts
-            screen.blit(self.health_display_text_p1, (
-                self.hp_decor_p1.right + TEXT_DISTANCE_BETWEEN_STATUS_AND_TEXT,
-                self.hp_decor_p1.top + (self.hp_decor_p1.height // 2 - self.health_display_text_p1.get_height() // 2)
-                ))
+            # Blit Texts (hide health text while invulnerable)
+            if not _invuln:
+                screen.blit(self.health_display_text_p1, (
+                    self.hp_decor_p1.right + TEXT_DISTANCE_BETWEEN_STATUS_AND_TEXT,
+                    self.hp_decor_p1.top + (self.hp_decor_p1.height // 2 - self.health_display_text_p1.get_height() // 2)
+                    ))
 
             screen.blit(self.mana_display_text_p1, (
                 self.mana_decor_p1.right + TEXT_DISTANCE_BETWEEN_STATUS_AND_TEXT,
@@ -2155,10 +2179,13 @@ class Player(pygame.sprite.Sprite):
                 self.special_decor_p1.top + (self.special_decor_p1.height // 2 - self.health_display_text_p1.get_height() // 2)
                 ))
 
-            # Draw Rects
+            # Draw Rects (hide HP fill during fallen revive phase; show gold bar while fast-regen/invuln)
             pygame.draw.rect(screen, dim_gray, self.hp_decor_p1)  # Slightly brighter decor color
-            pygame.draw.rect(screen, fill_color, self.health_bar_p1_after)  # Design when hp is low
-            pygame.draw.rect(screen, bar_color, self.health_bar_p1)  # Design when hp is low   
+            if not _invuln:
+                pygame.draw.rect(screen, fill_color, self.health_bar_p1_after)  # Design when hp is low
+                pygame.draw.rect(screen, bar_color, self.health_bar_p1)  # Design when hp is low
+            elif not _rev_fallen:
+                pygame.draw.rect(screen, bar_color, self.health_bar_p1)
 
             pygame.draw.rect(screen, dim_gray, self.mana_decor_p1)  # Decor
             pygame.draw.rect(screen, white, self.mana_bar_p1_after)  # Design when mana is low
@@ -2257,7 +2284,19 @@ class Player(pygame.sprite.Sprite):
                 self.special = 0
 
             # Texts
-            if self.health < (self.max_health * 0.2):  # Below 20%
+            _invuln_p2 = self.is_invulnerable()
+            _rev_fallen_p2 = False
+            if getattr(self, 'reviving', False):
+                _now_ms_p2 = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+                _rev_dur_p2 = max(1, int(getattr(self, 'revive_duration_ms', 5000)))
+                _rev_prog_p2 = max(0.0, (_now_ms_p2 - int(getattr(self, 'revive_start_time', _now_ms_p2))) / _rev_dur_p2)
+                _rev_fallen_p2 = _rev_prog_p2 < 0.70
+
+            if _invuln_p2:
+                health_color_p2 = gold
+                bar_color_p2 = gold
+                fill_color_p2 = gold
+            elif self.health < (self.max_health * 0.2):  # Below 20%
                 health_color_p2 = crimson
                 bar_color_p2 = crimson
                 fill_color_p2 = white
@@ -2286,11 +2325,12 @@ class Player(pygame.sprite.Sprite):
 
             
 
-            # Blit Texts
-            screen.blit(self.health_display_text_p2, (
-                self.hp_decor_p2.left - self.health_display_text_p2.get_width() - TEXT_DISTANCE_BETWEEN_STATUS_AND_TEXT,
-                self.hp_decor_p2.top + (self.hp_decor_p2.height // 2 - self.health_display_text_p2.get_height() // 2)
-            ))
+            # Blit Texts (hide health text while invulnerable)
+            if not _invuln_p2:
+                screen.blit(self.health_display_text_p2, (
+                    self.hp_decor_p2.left - self.health_display_text_p2.get_width() - TEXT_DISTANCE_BETWEEN_STATUS_AND_TEXT,
+                    self.hp_decor_p2.top + (self.hp_decor_p2.height // 2 - self.health_display_text_p2.get_height() // 2)
+                ))
             screen.blit(self.mana_display_text_p2, (
                 self.mana_decor_p2.left - self.mana_display_text_p2.get_width() - TEXT_DISTANCE_BETWEEN_STATUS_AND_TEXT,
                 self.mana_decor_p2.top + (self.mana_decor_p2.height // 2 - self.mana_display_text_p2.get_height() // 2)
@@ -2304,10 +2344,13 @@ class Player(pygame.sprite.Sprite):
             
  
 
-            # Draw Rects
+            # Draw Rects (hide HP fill during fallen revive phase; show gold bar while fast-regen/invuln)
             pygame.draw.rect(screen, dim_gray, self.hp_decor_p2)
-            pygame.draw.rect(screen, fill_color_p2, self.health_bar_p2_after)
-            pygame.draw.rect(screen, bar_color_p2, self.health_bar_p2)
+            if not _invuln_p2:
+                pygame.draw.rect(screen, fill_color_p2, self.health_bar_p2_after)
+                pygame.draw.rect(screen, bar_color_p2, self.health_bar_p2)
+            elif not _rev_fallen_p2:
+                pygame.draw.rect(screen, bar_color_p2, self.health_bar_p2)
 
             pygame.draw.rect(screen, dim_gray, self.mana_decor_p2)
             pygame.draw.rect(screen, white, self.mana_bar_p2_after)
@@ -2451,8 +2494,7 @@ class Player(pygame.sprite.Sprite):
             return
 
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
-        if getattr(self, 'reviving', False) or self.immortality_activated or now_ms < getattr(self, 'damage_immune_until', 0):
-            self.display_damage(damage, interval=30, color=gold, size=30)
+        if self.is_invulnerable():
             return
 
         current_time = now_ms / 1000.0
@@ -2827,7 +2869,14 @@ class Player(pygame.sprite.Sprite):
         )
         target_hp = self.max_health * float(getattr(self, 'REVIVE_HP_RATIO', 0.45))
         if not _is_lan_p2:
-            self.health = max(1.0, min(self.max_health, 1.0 + (target_hp - 1.0) * progress))
+            # 0.0s-3.5s (progress < 0.70): collapsed & fallen, HP holds at 1.0 (hidden while invulnerable).
+            # 3.5s-5.0s (progress >= 0.70): reverse animation plays and HP regenerates fast to target_hp.
+            if progress < 0.70:
+                self.health = 1.0
+            else:
+                rev_p = (progress - 0.70) / 0.30
+                self.health = max(1.0, min(self.max_health, 1.0 + (target_hp - 1.0) * rev_p))
+            self.last_health = self.health
 
         death_frames = self.player_death if self.facing_right else getattr(self, 'player_death_flipped', self.player_death)
         if death_frames:
@@ -2847,6 +2896,11 @@ class Player(pygame.sprite.Sprite):
             self.reviving = False
             if not _is_lan_p2:
                 self.health = max(self.health, min(self.max_health, target_hp))
+                self.last_health = self.health
+                self.white_health_p1 = self.health
+                self.white_health_p2 = self.health
+                # 1.0s free invulnerability grace after reviving (6.0s total from lethal trigger)
+                self.damage_immune_until = max(getattr(self, 'damage_immune_until', 0), now_ms + 1000)
             self.player_death_index = 0
             if hasattr(self, 'player_death_index_flipped'):
                 self.player_death_index_flipped = 0
@@ -2917,11 +2971,17 @@ class Player(pygame.sprite.Sprite):
                 else:
                     revive_ms = 5000
                 item.last_used = current_time
+                revive_dur = max(1000, revive_ms)
                 self.health = 1.0
+                self.last_health = 1.0
+                self.white_health_p1 = 0.0
+                self.white_health_p2 = 0.0
                 self.reviving = True
                 self.revive_start_time = now_ms
-                self.revive_duration_ms = max(1000, revive_ms)
+                self.revive_duration_ms = revive_dur
                 self._revive_last_tick_ms = now_ms
+                # Full 6.0s invulnerability (5.0s revive animation + 1.0s free grace after standing up)
+                self.damage_immune_until = max(getattr(self, 'damage_immune_until', 0), now_ms + revive_dur + 1000)
                 self.running = False
                 self.attacking1 = False
                 self.attacking2 = False

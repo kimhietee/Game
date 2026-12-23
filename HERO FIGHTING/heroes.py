@@ -2047,8 +2047,8 @@ class Item:
         if typ in ("heal_when_low", "immortality", "temp_hp_increase", "spawn_flame",
                    "unbound_shackle"):
             return 'electric_cyan' if self.category == 'active' else 'light_magenta'
-        if typ in ("extra_temp_hp", "banner_temp_hp") and self.category == 'passive':
-            return 'light_magenta'
+        if typ in ("extra_temp_hp", "banner_temp_hp"):
+            return 'gold'
         if typ in ("elixir_restore_hp", "elixir_restore_mana"):
             return 'light_magenta' if typ == "elixir_restore_hp" else 'cyan'
         if val < 0 or typ in ("dmg_increase_per", "health_cost_per"):

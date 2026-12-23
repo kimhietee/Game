@@ -4164,8 +4164,10 @@ def settings(in_game=False):
     volume_bar_x = width * 0.08          # left side
     volume_bar_y = height * 0.35
 
-    volume_limit = {'min':100, 'max':300}
-    current_volume = (global_vars.MAIN_VOLUME*100) + volume_limit['min']
+    volume_limit = {'min': 100, 'max': 300}
+    volume_span = volume_limit['max'] - volume_limit['min']
+    clamped_vol = max(0.0, min(1.0, float(global_vars.MAIN_VOLUME)))
+    current_volume = int(round(volume_bar_x + (clamped_vol * volume_span)))
     volume_button_rect = pygame.Rect(current_volume, volume_bar_y - 2, 13, 25)
     
     # Mute button (small square + label above, just like image)
@@ -4226,8 +4228,8 @@ def settings(in_game=False):
                     global_vars.MUTE = mute_clicked
                     pygame.mixer.music.set_volume(0 if global_vars.MUTE else global_vars.MAIN_VOLUME)
                 
-                # Volume drag start
-                if volume_button_rect.collidepoint(event.pos):
+                # Volume drag start (knob or anywhere along the slider track)
+                if volume_button_rect.collidepoint(event.pos) or volume_bar_decor_rect.collidepoint(event.pos):
                     volume_clicked = True
 
                 # All toggle buttons
@@ -4265,19 +4267,17 @@ def settings(in_game=False):
                 volume_clicked = False
 
         # ====================== VOLUME BAR LOGIC ======================
-        volume_bar_rect = pygame.Rect(volume_bar_x, volume_bar_y, volume_button_rect.x - volume_bar_x, 20)
-
         if volume_clicked and not mute_clicked:
             volume_button_rect.x = mouse_pos[0]
+            # Clamp volume slider
+            if volume_button_rect.x >= volume_bar_x + volume_span:
+                volume_button_rect.x = int(round(volume_bar_x + volume_span))
+            elif volume_button_rect.x <= volume_bar_x:
+                volume_button_rect.x = int(round(volume_bar_x))
+            # Calculate and apply volume only when dragged so opening Settings never alters volume
+            global_vars.MAIN_VOLUME = max(0.0, min(1.0, (volume_button_rect.x - volume_bar_x) / volume_span))
 
-        # Clamp volume slider
-        if volume_button_rect.x >= volume_bar_x + (volume_limit['max'] - volume_limit['min']):
-            volume_button_rect.x = volume_bar_x + (volume_limit['max'] - volume_limit['min'])
-        elif volume_button_rect.x <= volume_bar_x:
-            volume_button_rect.x = volume_bar_x
-
-        # Calculate and apply volume
-        global_vars.MAIN_VOLUME = ((volume_button_rect.x - volume_bar_x) / (volume_limit['max'] - volume_limit['min']))
+        volume_bar_rect = pygame.Rect(volume_bar_x, volume_bar_y, max(0, volume_button_rect.x - volume_bar_x), 20)
         pygame.mixer.music.set_volume(0 if global_vars.MUTE else global_vars.MAIN_VOLUME)
 
         # ====================== BACKGROUND ======================

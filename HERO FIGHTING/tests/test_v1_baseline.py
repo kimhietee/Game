@@ -867,7 +867,7 @@ class BaselineVerificationTests(unittest.TestCase):
             self.assertAlmostEqual(ub.banner_temp_hp, 20.0, places=2)
             self.assertAlmostEqual(ub.temp_hp, 30.0, places=2)
 
-            # 6. Ancient Elixir: immune reviving state, pauses CDs, reverse anim, 45% HP
+            # 6. Ancient Elixir: 6s invuln (0-3.5s hold HP=1, 3.5-5s reverse anim fast regen to 45%, 5-6s grace)
             ae = heroes.Fire_Wizard(1, [])
             ae.items = heroes.get_items_by_names(["Ancient Elixir"])
             ae.apply_item_bonuses()
@@ -876,17 +876,41 @@ class BaselineVerificationTests(unittest.TestCase):
             ae.health = 10.0
             ae.take_damage(500.0)
             self.assertTrue(ae.reviving)
+            self.assertTrue(ae.is_invulnerable())
             self.assertAlmostEqual(ae.health, 1.0, places=2)
             self.assertFalse(ae.can_move())
             self.assertFalse(ae.can_cast())
             ae.take_damage(999.0)  # immune while reviving
             self.assertAlmostEqual(ae.health, 1.0, places=2)
-            for _ in range(25):
+            # Advance to t=3.0s (still fallen phase < 3.5s): HP stays 1.0
+            for _ in range(15):
+                clock_ms[0] += 200
+                ae.update_revive()
+            self.assertTrue(ae.reviving)
+            self.assertAlmostEqual(ae.health, 1.0, places=2)
+            # Advance to t=4.2s (mid reverse anim 3.5-5.0s): fast regen actively rising
+            for _ in range(6):
+                clock_ms[0] += 200
+                ae.update_revive()
+            self.assertGreater(ae.health, 5.0)
+            self.assertLess(ae.health, ae.max_health * ae.REVIVE_HP_RATIO)
+            # Finish revive at t=5.0s: standing, 45% HP, still invulnerable for 1s grace
+            for _ in range(4):
                 clock_ms[0] += 200
                 ae.update_revive()
             self.assertFalse(ae.reviving)
+            self.assertTrue(ae.is_invulnerable())
             self.assertAlmostEqual(ae.health, ae.max_health * ae.REVIVE_HP_RATIO, places=2)
             self.assertGreaterEqual(ae.attacks[0].last_used_time, cd_start + 5000)
+            # At t=5.5s (during 1s post-revive grace): still immune to damage
+            clock_ms[0] += 500
+            ae.take_damage(50.0)
+            self.assertAlmostEqual(ae.health, ae.max_health * ae.REVIVE_HP_RATIO, places=2)
+            # At t=6.1s (after grace expires): takes damage normally
+            clock_ms[0] += 600
+            self.assertFalse(ae.is_invulnerable())
+            ae.take_damage(10.0)
+            self.assertLess(ae.health, ae.max_health * ae.REVIVE_HP_RATIO)
 
             # 7. Elixir & Wrench of Protection (5s delay + 30 cap)
             ew = heroes.Fire_Wizard(1, [])
@@ -911,16 +935,16 @@ class BaselineVerificationTests(unittest.TestCase):
         from unittest.mock import patch
         import pygame
 
-        # 1. All 39 items loaded & categorized (7 passive on P2 Row 1, 32 normal items)
+        # 1. All 39 items loaded & categorized (6 passive on P2 Row 1, 33 normal items)
         self.assertEqual(len(heroes.items), 39)
         passive_items = [it for it in heroes.items if it.category == "passive"]
         normal_items = [it for it in heroes.items if it.category == "normal"]
-        self.assertEqual(len(passive_items), 7)
-        self.assertEqual(len(normal_items), 32)
+        self.assertEqual(len(passive_items), 6)
+        self.assertEqual(len(normal_items), 33)
         banner = next(it for it in heroes.items if it.name == "Unwavering Banner")
-        self.assertEqual(banner.category, "passive")
-        self.assertEqual(banner.get_border_color(), (224, 102, 255))
-        self.assertEqual(banner.generate_tooltip_stats()["Type"], ("Passive", "light_magenta"))
+        self.assertEqual(banner.category, "normal")
+        self.assertEqual(banner.get_border_color(), global_vars.gold)
+        self.assertEqual(banner.generate_tooltip_stats()["Type"], ("Item", "gold"))
         vial = next(it for it in heroes.items if it.name == "Venom Vial")
         self.assertEqual(vial.category, "normal")
         self.assertEqual(vial.get_border_color(), global_vars.gold)

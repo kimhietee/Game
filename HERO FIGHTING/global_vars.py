@@ -59,6 +59,7 @@ MAIN_VOLUME = 0.85
 TEXT_ANTI_ALIASING = False
 SMOOTH_BG = True
 MAX_ITEM = 4
+MAX_ABILITY_ITEMS = 2
 # MAX DEFAULT ITEM = 4
 x_gap = width * 0.078125
 item_equip_hashmap = [(x*x_gap)-21 for x in range(2,MAX_ITEM+2)]

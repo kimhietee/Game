@@ -602,24 +602,26 @@ class Attacks:
             or (self.hero is not None and self.skill_rect == getattr(self.hero, 'basic_icon_rect', None))
         )
         if type(self.skill_stats) == dict:
+            out_mult = max(0.0, 1.0 + getattr(self.hero, 'outgoing_damage_per', 0.0)) if self.hero is not None else 1.0
+            heal_mult = self.hero.get_heal_multiplier() if (self.hero is not None and hasattr(self.hero, 'get_heal_multiplier')) else 1.0
             if is_basic and self.hero is not None:
                 self.cooldown = self.hero.calculate_basic_attack_interval()
                 dmg_mult_val = DEFAULT_BASIC_ATK_DMG_BONUS if getattr(self.hero, 'special_active', False) else 1.0
-                self.skill_stats['Damage'] = [round(self.hero.basic_attack_damage * dmg_mult_val, 2), 'red']
+                self.skill_stats['Damage'] = [round(self.hero.basic_attack_damage * dmg_mult_val * out_mult, 2), 'red']
                 self.skill_stats['Attack Speed'] = [int(self.hero.calculate_effective_as()), 'white']
 
             for name, value in self.skill_stats.items():
                 if name == 'Damage' and not is_basic:
                     if type(self.skill_stats['Damage']) == list:
-                        self.skill_stats['Damage'][0] = round(self.damage, 2)
+                        self.skill_stats['Damage'][0] = round(self.damage * out_mult, 2)
                 elif name == 'Heal':
                     if type(self.skill_stats['Heal']) == list:
-                        self.skill_stats['Heal'][0] = round(self.damage, 2)
+                        self.skill_stats['Heal'][0] = round(self.damage * heal_mult, 2)
                 elif name == 'Mana as Damage':
                     if type(self.skill_stats['Mana as Damage']) == list:
                         if type(self.skill_stats['Mana as Damage'][0]) == str:
                             break
-                        self.skill_stats['Mana as Damage'][0] = round(self.damage * self.mana_refund, 2)
+                        self.skill_stats['Mana as Damage'][0] = round(self.damage * out_mult * self.mana_refund, 2)
 
             if self.special_skill:
                 self.skill_stats['Special Cost'] = [f'{MAX_SPECIAL}', 'gold']
@@ -2035,8 +2037,10 @@ class Item:
 
     def _stat_color(self, typ, val):
         if typ in ("heal_when_low", "immortality", "temp_hp_increase", "spawn_flame",
-                   "unbound_shackle", "elixir_restore_hp", "elixir_restore_mana"):
-            return 'orange'
+                   "unbound_shackle"):
+            return 'electric_cyan' if self.category == 'active' else 'light_magenta'
+        if typ in ("elixir_restore_hp", "elixir_restore_mana"):
+            return 'light_magenta' if typ == "elixir_restore_hp" else 'cyan'
         if val < 0 or typ in ("dmg_increase_per", "health_cost_per"):
             return 'red'
         if typ in ("mana_per", "mana_flat", "mana_regen_per", "mana_regen_flat", "mana_refund_per",
@@ -2123,6 +2127,13 @@ class Item:
         }
 
         stats = {}
+        if self.category == 'passive':
+            stats['Type'] = ("Passive Ability", 'light_magenta')
+        elif self.category == 'active':
+            stats['Type'] = ("Active Ability", 'electric_cyan')
+        else:
+            stats['Type'] = ("Normal Item", 'gold')
+
         for typ, val in self.info.items():
             label = display_map.get(typ, typ.replace("_", " ").title())
             if typ in ability_types:
@@ -2161,6 +2172,8 @@ class Item:
         rect = profile.get_rect(center=center_pos)
         self.ingame_rect = rect
         screen.blit(profile, rect)
+        if self.is_ability_item():
+            pygame.draw.rect(screen, gold, rect, 2)
 
         # Display cooldown if applicable
         if hasattr(self, 'cooldown') and self.cooldown > 0 and not global_vars.PAUSED:
@@ -2528,11 +2541,7 @@ class EquippedItem:
 
     def populate_random_items(self, max_items=MAX_ITEM, ):
         """
-        Randomly equip items from the available items list.
-        This method randomly selects and equips items up to max_items count.
-        
-        Args:
-            max_items: Maximum number of items to randomly equip (default: MAX_ITEM)
+        Randomly equip items while respecting MAX_ABILITY_ITEMS.
         """
         if not self.items_list or len(self.items_list) == 0:
             return
@@ -2540,18 +2549,23 @@ class EquippedItem:
         for item in self.items_list:
             item.selected = False
         self.item.clear()
-        
-        # Randomly select how many items to equip (1 to max_items)
-        num_items_to_equip = min(max_items, len(self.items_list))
-        
-        # Randomly select items from the available items list
-        selected_items = random.sample(self.items_list, num_items_to_equip)
-        
-        # Add the randomly selected items to the equipped items
-        for item in selected_items:
+
+        pool = list(self.items_list)
+        random.shuffle(pool)
+        max_ab = getattr(global_vars, 'MAX_ABILITY_ITEMS', 2)
+        ab_count = 0
+
+        for item in pool:
+            if len(self.item) >= max_items:
+                break
+            raw = getattr(item, 'class_item', item)
+            is_ab = hasattr(raw, 'is_ability_item') and raw.is_ability_item()
+            if is_ab and ab_count >= max_ab:
+                continue
             self.add(item)
-            # Mark as selected so update() won't remove them
             item.selected = True
+            if is_ab:
+                ab_count += 1
 
     def update(self):
         for i in self.item:
@@ -2732,11 +2746,18 @@ class PlayerSelector:
         # Selection logic
         selected_count = sum(1 for s in other_selectors if s.selected)
         can_select = selected_count < max_selected
+        is_ab_item = hasattr(self.class_item, 'is_ability_item') and self.class_item.is_ability_item()
+        max_ab = getattr(global_vars, 'MAX_ABILITY_ITEMS', 2)
+        ab_count = sum(
+            1 for s in other_selectors
+            if s.selected and hasattr(s.class_item, 'is_ability_item') and s.class_item.is_ability_item()
+        )
+        can_select_ability = (not is_ab_item) or (ab_count < max_ab)
 
         if not self.selected:
-            if self.decor_rect.collidepoint(mouse_pos) and can_select and self.can_move:
+            if self.decor_rect.collidepoint(mouse_pos) and self.can_move:
                 self.hovered = True
-                if mouse_pressed[0]:
+                if mouse_pressed[0] and can_select and can_select_ability:
 
                     self.can_move = False
                     self.selected = True
@@ -2769,6 +2790,8 @@ class PlayerSelector:
         color = gold if self.selected else white if self.hovered else black
         pygame.draw.rect(screen, color, self.decor_rect)
         screen.blit(self.profile, self.profile_rect)
+        if hasattr(self.class_item, 'is_ability_item') and self.class_item.is_ability_item():
+            pygame.draw.rect(screen, gold, self.profile_rect, 2)
 
     def draw_icon(self, center_pos, small=False, hero_sp=False):
         """
@@ -2797,6 +2820,8 @@ class PlayerSelector:
         decor = pygame.Rect(rect.centerx - offset[0], rect.centery - offset[1], border[0], border[1])
         pygame.draw.rect(screen, color, decor)
         screen.blit(profile, rect)
+        if hasattr(self.class_item, 'is_ability_item') and self.class_item.is_ability_item():
+            pygame.draw.rect(screen, gold, rect, 2)
 
         # Display cooldown if applicable
         if hasattr(self.class_item, 'cooldown') and self.class_item.cooldown > 0 and not global_vars.PAUSED:

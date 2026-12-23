@@ -2139,7 +2139,7 @@ class Player(pygame.sprite.Sprite):
 
 
             # show health regen (call player_status() firsts)
-            self.draw_regen_rate(screen, self.health_regen, self.mana_regen, p1_posx=self.player_1_x, p1_posy=self.player_1_y)
+            self.draw_regen_rate(screen, self.get_effective_health_regen(), self.mana_regen, p1_posx=self.player_1_x, p1_posy=self.player_1_y)
             # self.draw_stats(screen, 20, 70)
 
 
@@ -2288,7 +2288,7 @@ class Player(pygame.sprite.Sprite):
 
 
             # show health regen (call player_status() firsts)
-            self.draw_regen_rate(screen, self.health_regen, self.mana_regen, p2_posx1=self.healthdecor_p2_starting, p2_posx2=self.hpdecor_end_p2, p2_posy=self.player_2_y)
+            self.draw_regen_rate(screen, self.get_effective_health_regen(), self.mana_regen, p2_posx1=self.healthdecor_p2_starting, p2_posx2=self.hpdecor_end_p2, p2_posy=self.player_2_y)
             
 
         
@@ -3926,8 +3926,12 @@ class Player(pygame.sprite.Sprite):
 
 
 
-        self.calculate_effective_as()
-        self.calculate_basic_attack_interval()
+        self.attack_speed = self.calculate_effective_as()
+        self.basic_attack_cooldown = self.calculate_basic_attack_interval()
+        if len(getattr(self, 'attacks', [])) > 4:
+            self.attacks[4].cooldown = self.basic_attack_cooldown
+        if len(getattr(self, 'attacks_special', [])) > 4:
+            self.attacks_special[4].cooldown = self.basic_attack_cooldown
 
         # self.i_frames()
 

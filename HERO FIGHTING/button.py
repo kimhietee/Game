@@ -683,6 +683,8 @@ class DisplaySkillInfo:
         'gold': (255, 215, 0),
         'yellow': (255, 230, 80),
         'gray': (160, 160, 160),
+        'light_magenta': (224, 102, 255),
+        'electric_cyan': (0, 229, 255),
     }
 
     _BG_CACHE = {}

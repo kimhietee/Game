@@ -1889,6 +1889,14 @@ class Item:
         """Return True for Passive or Active ability items subject to the 2-slot limit."""
         return self.category in ("passive", "active")
 
+    def get_border_color(self):
+        """Return the 2px category border color (purple/magenta for Passive, cyan for Active, gold for Item)."""
+        if self.category == "passive":
+            return (224, 102, 255)
+        if self.category == "active":
+            return (0, 229, 255)
+        return gold
+
     
     def load_img_frames_v2(self, folder:str, count:int | tuple, starts_at_zero=False, size=1, typ='frames', flipped=False, rotate=0):
         ''' Can be used as loading attack frames and loading a spritesheet, provided that count is tuple
@@ -2039,6 +2047,8 @@ class Item:
         if typ in ("heal_when_low", "immortality", "temp_hp_increase", "spawn_flame",
                    "unbound_shackle"):
             return 'electric_cyan' if self.category == 'active' else 'light_magenta'
+        if typ in ("extra_temp_hp", "banner_temp_hp") and self.category == 'passive':
+            return 'light_magenta'
         if typ in ("elixir_restore_hp", "elixir_restore_mana"):
             return 'light_magenta' if typ == "elixir_restore_hp" else 'cyan'
         if val < 0 or typ in ("dmg_increase_per", "health_cost_per"):
@@ -2128,11 +2138,11 @@ class Item:
 
         stats = {}
         if self.category == 'passive':
-            stats['Type'] = ("Passive Ability", 'light_magenta')
+            stats['Type'] = ("Passive", 'light_magenta')
         elif self.category == 'active':
-            stats['Type'] = ("Active Ability", 'electric_cyan')
+            stats['Type'] = ("Active", 'electric_cyan')
         else:
-            stats['Type'] = ("Normal Item", 'gold')
+            stats['Type'] = ("Item", 'gold')
 
         for typ, val in self.info.items():
             label = display_map.get(typ, typ.replace("_", " ").title())
@@ -2172,8 +2182,7 @@ class Item:
         rect = profile.get_rect(center=center_pos)
         self.ingame_rect = rect
         screen.blit(profile, rect)
-        if self.is_ability_item():
-            pygame.draw.rect(screen, gold, rect, 2)
+        pygame.draw.rect(screen, self.get_border_color(), rect, 2)
 
         # Display cooldown if applicable
         if hasattr(self, 'cooldown') and self.cooldown > 0 and not global_vars.PAUSED:
@@ -2790,8 +2799,8 @@ class PlayerSelector:
         color = gold if self.selected else white if self.hovered else black
         pygame.draw.rect(screen, color, self.decor_rect)
         screen.blit(self.profile, self.profile_rect)
-        if hasattr(self.class_item, 'is_ability_item') and self.class_item.is_ability_item():
-            pygame.draw.rect(screen, gold, self.profile_rect, 2)
+        if hasattr(self.class_item, 'get_border_color'):
+            pygame.draw.rect(screen, self.class_item.get_border_color(), self.profile_rect, 2)
 
     def draw_icon(self, center_pos, small=False, hero_sp=False):
         """
@@ -2820,8 +2829,8 @@ class PlayerSelector:
         decor = pygame.Rect(rect.centerx - offset[0], rect.centery - offset[1], border[0], border[1])
         pygame.draw.rect(screen, color, decor)
         screen.blit(profile, rect)
-        if hasattr(self.class_item, 'is_ability_item') and self.class_item.is_ability_item():
-            pygame.draw.rect(screen, gold, rect, 2)
+        if hasattr(self.class_item, 'get_border_color'):
+            pygame.draw.rect(screen, self.class_item.get_border_color(), rect, 2)
 
         # Display cooldown if applicable
         if hasattr(self.class_item, 'cooldown') and self.class_item.cooldown > 0 and not global_vars.PAUSED:
@@ -3930,8 +3939,8 @@ def player_selection(net_client=None):
                     iy = by + 52
                     it_obj = it_sel.get_associated()
                     screen.blit(it_obj.small_image, (ix, iy))
-                    bcol = gold if (hasattr(it_obj, 'is_ability_item') and it_obj.is_ability_item()) else (120, 120, 130)
-                    pygame.draw.rect(screen, bcol, (ix, iy, 25, 25), 1)
+                    bcol = it_obj.get_border_color() if hasattr(it_obj, 'get_border_color') else gold
+                    pygame.draw.rect(screen, bcol, (ix, iy, 25, 25), 2)
 
     go = False
 
@@ -4182,6 +4191,10 @@ def player_selection(net_client=None):
                 else:
                     done.draw(screen, mouse_pos)
                     if (mouse_click_down and done.is_clicked(mouse_pos)) or space_pressed_down:
+                        loading.draw(screen, mouse_pos)
+                        pygame.display.update()
+                        pygame.time.delay(100)
+
                         player_1_choose = False
                         player_2_choose = True
                         go = False
@@ -4285,6 +4298,10 @@ def player_selection(net_client=None):
                 else:
                     done.draw(screen, mouse_pos)
                     if (mouse_click_down and done.is_clicked(mouse_pos)) or space_pressed_down:
+                        loading.draw(screen, mouse_pos)
+                        pygame.display.update()
+                        pygame.time.delay(100)
+
                         player_2_choose = False
                         map_choose = True
                         go = False

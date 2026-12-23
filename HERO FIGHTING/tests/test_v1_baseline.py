@@ -911,12 +911,36 @@ class BaselineVerificationTests(unittest.TestCase):
         from unittest.mock import patch
         import pygame
 
-        # 1. All 39 items loaded & categorized
+        # 1. All 39 items loaded & categorized (7 passive on P2 Row 1, 32 normal items)
         self.assertEqual(len(heroes.items), 39)
         passive_items = [it for it in heroes.items if it.category == "passive"]
         normal_items = [it for it in heroes.items if it.category == "normal"]
-        self.assertEqual(len(passive_items), 6)
-        self.assertEqual(len(normal_items), 33)
+        self.assertEqual(len(passive_items), 7)
+        self.assertEqual(len(normal_items), 32)
+        banner = next(it for it in heroes.items if it.name == "Unwavering Banner")
+        self.assertEqual(banner.category, "passive")
+        self.assertEqual(banner.get_border_color(), (224, 102, 255))
+        self.assertEqual(banner.generate_tooltip_stats()["Type"], ("Passive", "light_magenta"))
+        vial = next(it for it in heroes.items if it.name == "Venom Vial")
+        self.assertEqual(vial.category, "normal")
+        self.assertEqual(vial.get_border_color(), global_vars.gold)
+        self.assertEqual(vial.generate_tooltip_stats()["Type"], ("Item", "gold"))
+        # Max special bar = 200 & live heartbeat volume proxy
+        self.assertEqual(global_vars.MAX_SPECIAL, 200)
+        fw_vol = heroes.Fire_Wizard(1, [])
+        self.assertEqual(fw_vol.max_special, 200)
+        old_vol, old_mute = global_vars.MAIN_VOLUME, global_vars.MUTE
+        try:
+            global_vars.MUTE = False
+            global_vars.MAIN_VOLUME = 0.25
+            fw_vol.special_sound.play()
+            self.assertAlmostEqual(fw_vol.special_sound._sound.get_volume(), 0.25, places=2)
+            global_vars.MUTE = True
+            fw_vol.special_sound.play()
+            self.assertAlmostEqual(fw_vol.special_sound._sound.get_volume(), 0.0, places=2)
+            fw_vol.special_sound.stop()
+        finally:
+            global_vars.MAIN_VOLUME, global_vars.MUTE = old_vol, old_mute
 
         clock_ms = [20000]
         dummy_frame = pygame.Surface((40, 40), pygame.SRCALPHA)
@@ -937,6 +961,11 @@ class BaselineVerificationTests(unittest.TestCase):
             vv_atk._apply_damage(vv_tgt, 1.0)
             self.assertAlmostEqual(vv_tgt.get_heal_multiplier(), 0.65, places=3)
             self.assertEqual(len(global_vars.attack_display), 1)
+            vfx = vv_tgt._grievous_vfx
+            self.assertEqual(vfx.follow_offset, (0, 40))
+            self.assertLessEqual(vfx.frame_duration, 100)
+            self.assertGreater(vfx.repeat_animation, 1)
+            self.assertAlmostEqual(len(vfx.frames) * vfx.frame_duration * vfx.repeat_animation, 4000, delta=150)
             clock_ms[0] += 1000
             vv_atk._apply_damage(vv_tgt, 1.0)
             self.assertEqual(len(global_vars.attack_display), 1)
@@ -1079,6 +1108,33 @@ class BaselineVerificationTests(unittest.TestCase):
             self.assertIn("dash_p1", kb)
             self.assertIn("active_item_2_p2", kb)
             self.assertEqual(list(kb.keys())[:18], list(key.data.keys())[:18])
+
+            # 11. Campaign difficulty selector + ForestRangerEnemy ranged archer
+            from enemy import ForestRangerEnemy
+            c_view = campaign.CampaignLevelSelectView()
+            self.assertEqual(c_view.selected_difficulty, "NORMAL")
+            easy_rect = next(r for k, *_rest, r in c_view.difficulty_buttons if k == "EASY")
+            hard_rect = next(r for k, *_rest, r in c_view.difficulty_buttons if k == "HARD")
+            self.assertEqual(c_view.handle_click(easy_rect.center), "difficulty_changed")
+            self.assertEqual(c_view.selected_difficulty, "EASY")
+            self.assertEqual(c_view.handle_click(hard_rect.center), "difficulty_changed")
+            self.assertEqual(c_view.selected_difficulty, "HARD")
+            global_vars.campaign_difficulty = "NORMAL"
+
+            wm_easy = WaveManager(1, dash_hero, global_vars.width, global_vars.DEFAULT_Y_POS, difficulty="EASY")
+            wm_norm = WaveManager(1, dash_hero, global_vars.width, global_vars.DEFAULT_Y_POS, difficulty="NORMAL")
+            wm_hard = WaveManager(1, dash_hero, global_vars.width, global_vars.DEFAULT_Y_POS, difficulty="HARD")
+            self.assertLess(wm_easy.total_level_enemies, wm_norm.total_level_enemies)
+            self.assertGreater(wm_hard.total_level_enemies, wm_norm.total_level_enemies)
+            self.assertTrue(any(e["cls"] is ForestRangerEnemy for w in wm_norm.waves for e in w))
+
+            global_vars.attack_display.empty()
+            ranger = ForestRangerEnemy(x=800, y=global_vars.DEFAULT_Y_POS, targets=[dash_hero])
+            dash_hero.x_pos = 550
+            ranger._spawn_melee_attack()
+            arrows = list(global_vars.attack_display.sprites())
+            self.assertEqual(len(arrows), 1)
+            self.assertLess(arrows[0].speed, 0)  # fired left toward hero at x=550
 
 
 if __name__ == "__main__":

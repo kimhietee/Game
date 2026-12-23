@@ -33,6 +33,7 @@ from arena_platform import (
     update_platforms,
 )
 from wave_manager import (
+    CAMPAIGN_DIFFICULTY_TIERS,
     CAMPAIGN_LEVELS,
     CAMPAIGN_LEVELS_PER_PAGE,
     MAX_CAMPAIGN_LEVEL,
@@ -581,19 +582,32 @@ class CampaignLevelTile:
 class CampaignLevelSelectView:
     """Paginated 5x4 Campaign Level Select view (20 levels/page, 20th = Boss)."""
 
-    def __init__(self, levels_dict=None):
+    def __init__(self, levels_dict=None, difficulty: str = None):
         self.levels_dict = levels_dict if levels_dict is not None else CAMPAIGN_LEVELS
         self.level_ids = sorted(self.levels_dict.keys())
         self.page = 0
         self._page_tiles_cache = {}
+        init_diff = (difficulty or getattr(global_vars, 'campaign_difficulty', 'NORMAL')).upper()
+        self.selected_difficulty = init_diff if init_diff in ('EASY', 'NORMAL', 'HARD') else 'NORMAL'
+        global_vars.campaign_difficulty = self.selected_difficulty
 
         self.title_font = global_vars.get_font(48)
         self.page_font = global_vars.get_font(16)
+        self.diff_font = global_vars.get_font(16)
 
         self._next_enabled_btn = _build_arrow_button('right', (width - 88, height - 48), enabled=True)
         self._next_disabled_btn = _build_arrow_button('right', (width - 88, height - 48), enabled=False)
         self._prev_enabled_btn = _build_arrow_button('left', (width - 248, height - 48), enabled=True)
         self._prev_disabled_btn = _build_arrow_button('left', (width - 248, height - 48), enabled=False)
+
+        # Bottom-left clickable difficulty buttons: EASY / NORMAL / HARD
+        self.difficulty_buttons = []
+        btn_w, btn_h = 152, 42
+        start_x = 175
+        btn_y = height - 48 - btn_h // 2
+        for idx, (d_key, d_label, d_stars, _mult, d_mod, d_color) in enumerate(CAMPAIGN_DIFFICULTY_TIERS):
+            rect = pygame.Rect(start_x + idx * (btn_w + 14), btn_y, btn_w, btn_h)
+            self.difficulty_buttons.append((d_key, d_label, d_stars, d_mod, d_color, rect))
 
     @property
     def total_pages(self) -> int:
@@ -638,6 +652,11 @@ class CampaignLevelSelectView:
     def handle_click(self, pos: tuple):
         if campaign_back_button.is_clicked(pos):
             return 'back_to_menu'
+        for d_key, _label, _stars, _mod, _col, rect in self.difficulty_buttons:
+            if rect.collidepoint(pos):
+                self.selected_difficulty = d_key
+                global_vars.campaign_difficulty = d_key
+                return 'difficulty_changed'
         if self._active_next_btn().is_clicked(pos) and self.next_page():
             return 'page_changed'
         if self.total_pages > 1 and self._active_prev_btn().is_clicked(pos) and self.prev_page():
@@ -662,6 +681,20 @@ class CampaignLevelSelectView:
             if is_hov:
                 hovered_tile = tile
             tile.draw(surface, hovered=is_hov)
+
+        # Difficulty selector bar (bottom-left)
+        lbl_surf = self.diff_font.render("DIFFICULTY:", TEXT_ANTI_ALIASING, (235, 225, 195))
+        surface.blit(lbl_surf, (26, height - 48 - lbl_surf.get_height() // 2))
+        for d_key, d_label, _d_stars, d_mod, d_color, rect in self.difficulty_buttons:
+            is_sel = (self.selected_difficulty == d_key)
+            is_hov = rect.collidepoint(mouse_pos)
+            bg_col = (38, 42, 52) if is_sel else ((30, 32, 40) if is_hov else (18, 20, 26))
+            border_col = d_color if is_sel else ((220, 210, 175) if is_hov else (85, 82, 74))
+            pygame.draw.rect(surface, bg_col, rect, border_radius=4)
+            pygame.draw.rect(surface, border_col, rect, 2 if is_sel else 1, border_radius=4)
+            txt = f"{d_label.upper()} ({d_mod})"
+            t_surf = _fit_pixel_text(txt, rect.width - 14, d_color if is_sel else (225, 225, 230), sizes=(14, 12, 10))
+            surface.blit(t_surf, t_surf.get_rect(center=rect.center))
 
         # Pagination controls (bottom-right)
         next_btn = self._active_next_btn()
@@ -721,13 +754,28 @@ def campaign_level_select():
 # ──────────────────────────────────────────────────────────────────────────────
 #  SCREEN 2: HERO & ITEM SELECT
 # ──────────────────────────────────────────────────────────────────────────────
-def campaign_hero_select(level: int):
+def campaign_hero_select(level: int, difficulty: str = None):
     """
-    Player 1 hero and item selection screen for Campaign Mode.
-    Returns (selected_hero_class, equipped_items_list, selector_ref) or 'back_to_levels'.
+    Player 1 hero, difficulty, and item selection screen for Campaign Mode.
+    Returns (selected_hero_class, equipped_items_list, selector_ref, selected_difficulty) or 'back_to_levels'.
     """
     font = global_vars.get_font(46)
     default_size = (((width * 0.2) * DEFAULT_HEIGHT) / ((height * 0.2) * DEFAULT_WIDTH))
+
+    selected_difficulty = (difficulty or getattr(global_vars, 'campaign_difficulty', 'NORMAL')).upper()
+    if selected_difficulty not in ('EASY', 'NORMAL', 'HARD'):
+        selected_difficulty = 'NORMAL'
+    global_vars.campaign_difficulty = selected_difficulty
+
+    base_enemies = get_level_base_enemy_count(level)
+    tier_info = {t['key']: t for t in get_level_difficulty_enemy_counts(base_enemies)}
+    diff_btn_rects = []
+    db_w, db_h = 160, 34
+    db_y = int(height * 0.145)
+    db_start_x = width - (3 * db_w + 2 * 12) - 36
+    for idx, (d_key, d_label, _stars, _mult, d_mod, d_color) in enumerate(CAMPAIGN_DIFFICULTY_TIERS):
+        rect = pygame.Rect(db_start_x + idx * (db_w + 12), db_y, db_w, db_h)
+        diff_btn_rects.append((d_key, d_label, d_mod, d_color, rect))
 
     addd = int(width * 0.0079)
     yposlower = int(height * 0.10417)
@@ -806,6 +854,10 @@ def campaign_hero_select(level: int):
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if campaign_back_button.is_clicked(event.pos):
                     return 'back_to_levels'
+                for d_key, _lbl, _mod, _col, d_rect in diff_btn_rects:
+                    if d_rect.collidepoint(event.pos):
+                        selected_difficulty = d_key
+                        global_vars.campaign_difficulty = d_key
                 if selected_hero_class is not None:
                     if next_page_button.is_clicked(event.pos):
                         main.paginating(True)
@@ -817,12 +869,24 @@ def campaign_hero_select(level: int):
         screen.fill((0, 0, 0))
         Animate_BG.waterfall_night_bg.display(screen, speed=50)
 
-        create_bordered_title(f"CAMPAIGN LEVEL {level} - {level_name}", font, default_size * 0.75, int(height * 0.08))
+        create_bordered_title(f"CAMPAIGN LEVEL {level} - {level_name}", font, default_size * 0.75, int(height * 0.065))
         if selected_hero_class is None:
-            create_title("CHOOSE YOUR HERO", font, default_size * 0.55, int(height * 0.14), color=(255, 220, 100))
+            create_title("CHOOSE DIFFICULTY & HERO", font, default_size * 0.48, int(height * 0.13), color=(255, 220, 100))
         else:
             hero_name = get_hero_display_name(selected_hero_class.__name__)
-            create_title(f"HERO: {hero_name} | CHOOSE ITEMS", font, default_size * 0.55, int(height * 0.14), color=(100, 255, 180))
+            create_title(f"HERO: {hero_name} | CHOOSE ITEMS", font, default_size * 0.48, int(height * 0.13), color=(100, 255, 180))
+
+        # Draw Easy / Normal / Hard clickable difficulty selector
+        for d_key, d_label, d_mod, d_color, d_rect in diff_btn_rects:
+            is_sel = (selected_difficulty == d_key)
+            is_hov = d_rect.collidepoint(mouse_pos)
+            bg_c = (38, 42, 54) if is_sel else ((28, 30, 40) if is_hov else (16, 18, 24))
+            bd_c = d_color if is_sel else ((220, 210, 175) if is_hov else (85, 82, 74))
+            pygame.draw.rect(screen, bg_c, d_rect, border_radius=4)
+            pygame.draw.rect(screen, bd_c, d_rect, 2 if is_sel else 1, border_radius=4)
+            cnt = tier_info.get(d_key, {}).get('enemies', base_enemies)
+            txt_s = _fit_pixel_text(f"{d_label.upper()} ({cnt})", d_rect.width - 12, d_color if is_sel else (225, 225, 230), sizes=(14, 12, 10))
+            screen.blit(txt_s, txt_s.get_rect(center=d_rect.center))
 
         campaign_back_button.draw(screen, mouse_pos)
         campaign_slot_button.draw(screen, mouse_pos)
@@ -869,7 +933,7 @@ def campaign_hero_select(level: int):
                     item.class_item.update(mouse_pos)
 
         if start_triggered and selected_hero_class is not None:
-            return selected_hero_class, list(equipped_items.item), selected_selector_ref
+            return selected_hero_class, list(equipped_items.item), selected_selector_ref, selected_difficulty
 
         pygame.display.update()
         clock.tick(FPS)
@@ -878,14 +942,17 @@ def campaign_hero_select(level: int):
 # ──────────────────────────────────────────────────────────────────────────────
 #  SCREEN 3: IN-GAME COMBAT SCENE
 # ──────────────────────────────────────────────────────────────────────────────
-def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None):
+def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None, difficulty: str = None):
     """
     Run a single campaign level attempt.
     Returns one of: 'retry', 'next_level', 'change_hero', 'back_to_levels'.
     """
+    active_diff = (difficulty or getattr(global_vars, 'campaign_difficulty', 'NORMAL')).upper()
+    if active_diff not in ('EASY', 'NORMAL', 'HARD'):
+        active_diff = 'NORMAL'
     level_cfg = get_level_info(level)
     bg = getattr(Animate_BG, level_cfg['bg_attr'], Animate_BG.waterfall_bg)
-    level_name = level_cfg['title']
+    level_name = f"{level_cfg['title']} [{active_diff}]"
 
     # Build fresh hero instance
     hero1 = hero_class(PLAYER_1, [])
@@ -919,7 +986,7 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
     clear_platforms()
     load_platforms_from_list(build_level_platforms(level, width, DEFAULT_Y_POS))
 
-    wm = WaveManager(level=level, hero=hero1, screen_width=width, ground_y=DEFAULT_Y_POS)
+    wm = WaveManager(level=level, hero=hero1, screen_width=width, ground_y=DEFAULT_Y_POS, difficulty=active_diff)
     hero1.enemy = [e for e in wm.enemy_group if not e.is_dead()]
 
     ground_rect = pygame.Rect(0, int(DEFAULT_Y_POS), width, height - int(DEFAULT_Y_POS))
@@ -1171,10 +1238,10 @@ def start_campaign():
             if hero_res == 'back_to_levels':
                 break
 
-            selected_hero_class, equipped_items, selector_ref = hero_res
+            selected_hero_class, equipped_items, selector_ref, selected_difficulty = hero_res
 
             while True:
-                game_res = campaign_game(level, selected_hero_class, equipped_items, selector_ref)
+                game_res = campaign_game(level, selected_hero_class, equipped_items, selector_ref, difficulty=selected_difficulty)
                 if game_res == 'retry':
                     continue
                 if game_res == 'next_level' and level < MAX_CAMPAIGN_LEVEL:

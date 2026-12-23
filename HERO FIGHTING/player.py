@@ -80,10 +80,14 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.35):
         target.grievous_wounds_reduction = float(reduction)
 
     frames = _get_grievous_vfx_frames()
-    per_frame_ms = max(16, int(duration_ms / max(1, len(frames))))
+    n_frames = max(1, len(frames))
+    target_frame_ms = 80
+    repeat_count = max(1, int(round(duration_ms / (n_frames * target_frame_ms))))
+    per_frame_ms = max(16, int(round(duration_ms / (n_frames * repeat_count))))
     vfx = getattr(target, '_grievous_vfx', None)
     if vfx is not None and vfx.alive():
         vfx.frame_duration = per_frame_ms
+        vfx.repeat_animation = repeat_count
         vfx.frame_index = 0
         vfx.current_repeat = 0
         vfx.last_update_time = pygame.time.get_ticks()
@@ -92,20 +96,40 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.35):
 
     from heroes import Attack_Display
     vfx = Attack_Display(
-        x=target.rect.centerx, y=target.rect.centery,
+        x=target.rect.centerx, y=target.rect.centery + 40,
         frames=frames,
         frame_duration=per_frame_ms,
-        repeat_animation=1,
+        repeat_animation=repeat_count,
         dmg=0, final_dmg=0,
         who_attacks=target, who_attacked=[],
         speed=0, moving=False, heal=False,
         continuous_dmg=False, per_end_dmg=(False, False),
         disable_collide=True, stun=(False, 0),
         sound=(False, None, None, None), kill_collide=False,
-        follow=(False, True), follow_self=True, follow_offset=(0, 10)
+        follow=(False, True), follow_self=True, follow_offset=(0, 40)
     )
     target._grievous_vfx = vfx
     attack_display.add(vfx)
+
+
+class _DynamicVolumeSound:
+    """Proxy around pygame.mixer.Sound that reads live global_vars.MAIN_VOLUME & MUTE on play."""
+    def __init__(self, sound, scale: float = 1.0):
+        self._sound = sound
+        self._scale = float(scale)
+
+    def play(self, *args, **kwargs):
+        vol = 0.0 if getattr(global_vars, 'MUTE', False) else max(0.0, min(1.0, float(global_vars.MAIN_VOLUME) * self._scale))
+        self._sound.set_volume(vol)
+        return self._sound.play(*args, **kwargs)
+
+    def set_volume(self, value: float):
+        self._scale = float(value)
+        vol = 0.0 if getattr(global_vars, 'MUTE', False) else max(0.0, min(1.0, float(global_vars.MAIN_VOLUME) * self._scale))
+        return self._sound.set_volume(vol)
+
+    def __getattr__(self, name):
+        return getattr(self._sound, name)
 
 '''SPECIAL LASTS 16-17 SECONDS
  if you don't do anything :))'''
@@ -594,7 +618,7 @@ class Player(pygame.sprite.Sprite):
         self.basic_icon3 = pygame.transform.scale(pygame.image.load(resource_path('assets/icons/arrow image ICON.jpg')).convert_alpha(), (ICON_WIDTH / 1.5, ICON_HEIGHT / 1.5))  
         
         self.basic_sound = pygame.mixer.Sound(resource_path('assets/sound effects/jump.swing-whoosh-110410.mp3'))
-        self.basic_sound.set_volume(0.5 * MAIN_VOLUME)
+        self.basic_sound.set_volume(0.0 if getattr(global_vars, 'MUTE', False) else 0.5 * global_vars.MAIN_VOLUME)
         
         # modify in hero
         if self.player_type == 1:
@@ -603,8 +627,10 @@ class Player(pygame.sprite.Sprite):
             self.basic_icon_rect = self.basic_icon.get_rect(center=(BASIC_ATK_POSX_END, BASIC_ATK_POSY))
 
         
-        self.special_sound = pygame.mixer.Sound(r'assets\sound effects\heart-beat-137135.mp3')
-        self.special_sound.set_volume(1 * MAIN_VOLUME)
+        self.special_sound = _DynamicVolumeSound(
+            pygame.mixer.Sound(resource_path(r'assets\sound effects\heart-beat-137135.mp3')),
+            scale=1.0
+        )
 
         #Attack-------------------------------------------------------------
         self.last_health = self.health

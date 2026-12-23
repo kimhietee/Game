@@ -114,6 +114,20 @@ def _load_slash_frames():
     return _SLASH_VFX_CACHE['slash']
 
 
+def _load_arrow_frames():
+    """Arrow projectile sprite used by ranged Forest Ranger enemies (cached)."""
+    if 'arrow' not in _SLASH_VFX_CACHE:
+        path = resource_path(os.path.join('assets', 'attacks', 'forest ranger', 'arrow.png'))
+        try:
+            img = pygame.image.load(path).convert_alpha()
+            img = pygame.transform.rotozoom(img, 0, 2.0)
+            _SLASH_VFX_CACHE['arrow'] = ([img], [pygame.transform.flip(img, True, False)])
+        except (FileNotFoundError, pygame.error):
+            print(f"[Enemy] Arrow sprite missing: {path}")
+            _SLASH_VFX_CACHE['arrow'] = ([], [])
+    return _SLASH_VFX_CACHE['arrow']
+
+
 class Enemy(pygame.sprite.Sprite):
     """
     Base campaign enemy.  Subclasses only need to override the class constants
@@ -134,6 +148,7 @@ class Enemy(pygame.sprite.Sprite):
     ATTACK_DAMAGE = 5.0
     SPEED_MULT = 0.6         # multiplier of RUNNING_SPEED
     ATTACK_RANGE = 60        # px between centres needed to start an attack
+    PREFERRED_MIN_RANGE = 0  # ranged enemies kite back if target gets closer while on CD
     ATTACK_COOLDOWN = 1200   # ms between attack starts
     ATTACK_HIT_FRAME = 3     # attack animation frame on which the hit is spawned
     ANIMATION_SPEED = 120    # ms per frame
@@ -525,10 +540,27 @@ class Enemy(pygame.sprite.Sprite):
                 self._set_state(IDLE)
             return
 
+        # Ranged kiting: if target gets too close while bow/ranged attack is on cooldown, step back
+        if (self.PREFERRED_MIN_RANGE > 0
+                and abs(dx) < self.PREFERRED_MIN_RANGE
+                and now - self._last_attack_time < self.attack_cooldown
+                and self.can_move()):
+            speed = self.slow_speed if self.slowed and self.slow_speed > 0 else self.speed
+            retreat_dir = -1 if dx >= 0 else 1
+            new_x = self.x_pos + retreat_dir * speed
+            half = self.HITBOX_W / 2
+            if half < new_x < (float(width) - half):
+                self.x_pos = new_x
+                self.facing_right = (retreat_dir > 0)
+                self.running = True
+                self._set_state(CHASE)
+                return
+
         # In horizontal range — only strike if vertically close enough to hit
         self.running = False
         vert_gap = abs(target.hitbox_rect.centery - self.hitbox_rect.centery)
-        if vert_gap <= 85 and now - self._last_attack_time >= self.attack_cooldown:
+        max_vert = 120 if self.attack_range >= 200 else 85
+        if vert_gap <= max_vert and now - self._last_attack_time >= self.attack_cooldown:
             self._last_attack_time = now
             self._attack_hit_pending = True
             self._set_state(ATTACK)
@@ -918,7 +950,83 @@ class GroundMonk(Enemy):
     }
 
 
-ENEMY_TYPES = (CrystalMauler, GroundMonk)
+class ForestRangerEnemy(Enemy):
+    """Ranged woodland archer: fragile, kites at mid-range, fires arrow projectiles."""
+
+    NAME = "Forest Ranger"
+    HITBOX_W = 48
+    HITBOX_H = 82
+    FEET_OFFSET = 2
+    SPRITE_SCALE = 2.0
+
+    MAX_HEALTH = 26.0
+    ATTACK_DAMAGE = 4.5
+    SPEED_MULT = 0.65
+    ATTACK_RANGE = 360
+    PREFERRED_MIN_RANGE = 160
+    ATTACK_COOLDOWN = 1750
+    ATTACK_HIT_FRAME = 6
+    ANIMATION_SPEED = 95
+    PROJECTILE_SPEED = 11
+
+    ASSET_ROOT = os.path.join('assets', 'characters', 'Forest Ranger', 'PNG')
+    ANIMATIONS = {
+        'idle':   ('idle', 'idle_', 12),
+        'run':    ('run', 'run_', 10),
+        'attack': ('1_atk', '1_atk_', 10),
+        'hurt':   ('take_hit', 'take_hit_', 6),
+        'death':  ('death', 'death_', 19),
+    }
+
+    def _spawn_melee_attack(self):
+        """Fire a moving arrow projectile toward the target."""
+        self._attack_hit_pending = False
+        target = self._get_target()
+        if target is None:
+            return
+        try:
+            from heroes import Attack_Display
+        except ImportError:
+            return
+
+        targets = [t for t in self.enemy if t is not None and hasattr(t, 'is_dead') and not t.is_dead()]
+        if not targets:
+            return
+
+        # Face target at release moment so arrows never fire backwards after kiting
+        dx = target.x_pos - self.x_pos
+        if abs(dx) > 4:
+            self.facing_right = dx > 0
+
+        arrow_norm, arrow_flip = _load_arrow_frames()
+        frames = arrow_norm if self.facing_right else arrow_flip
+        if not frames:
+            if abs(target.x_pos - self.x_pos) <= self.attack_range:
+                target.take_damage(self.basic_attack_damage, enemy=self, is_basic_attack=True)
+            return
+
+        spawn_x = self.x_pos + (24 if self.facing_right else -24)
+        spawn_y = self.hitbox_rect.centery - 6
+        speed = self.PROJECTILE_SPEED if self.facing_right else -self.PROJECTILE_SPEED
+
+        global_vars.attack_display.add(Attack_Display(
+            x=spawn_x,
+            y=spawn_y,
+            frames=list(frames),
+            frame_duration=50,
+            repeat_animation=24,
+            speed=speed,
+            dmg=self.basic_attack_damage,
+            final_dmg=0,
+            who_attacks=self,
+            who_attacked=targets,
+            moving=True,
+            kill_collide=True,
+            is_basic_attack=True,
+        ))
+
+
+ENEMY_TYPES = (CrystalMauler, GroundMonk, ForestRangerEnemy)
 
 
 def preload_enemy_assets():
@@ -926,3 +1034,4 @@ def preload_enemy_assets():
     for cls in ENEMY_TYPES:
         cls.preload()
     _load_slash_frames()
+    _load_arrow_frames()

@@ -84,12 +84,12 @@
       "bonus_value": [0.8, 0.07, 0.07]
     },
     {
-      "name": "Unwavering Banner",
+      "name": "Venom Vial",
       "category": "normal",
-      "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
-      "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
-      "bonus_value": [10.0, 20.0, 10.0],
-      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20."
+      "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
+      "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
+      "bonus_value": [0.35, 12.0, 0.4],
+      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 35%."
     },
     {
       "name": "Energy Booster",
@@ -297,12 +297,12 @@
       "cooldown": 20
     },
     {
-      "name": "Venom Vial",
-      "category": "normal",
-      "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
-      "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
-      "bonus_value": [0.35, 12.0, 0.4],
-      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 35%."
+      "name": "Unwavering Banner",
+      "category": "passive",
+      "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
+      "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
+      "bonus_value": [10.0, 20.0, 10.0],
+      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20."
     },
     {
       "name": "Shatter Cleaver",

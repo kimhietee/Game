@@ -13,7 +13,7 @@ from global_vars import (
     DEFAULT_Y_POS, TEXT_ANTI_ALIASING,
     white, gold, green,
 )
-from enemy import CrystalMauler, GroundMonk, preload_enemy_assets
+from enemy import CrystalMauler, GroundMonk, ForestRangerEnemy, preload_enemy_assets
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -41,86 +41,86 @@ def _build_level_waves(level: int, screen_w: float) -> list:
     if level == 1:
         # Level 1: Waterfall Plains (5 -> 8 -> 12 = 25 enemies, 1 Elite Boss)
         return [
-            # Wave 1 — Scout Swarm (5 enemies)
+            # Wave 1 — Scout Swarm (5 enemies, includes 1 Ranged Forest Ranger)
             [
-                {'cls': CrystalMauler, 'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 0},
-                {'cls': GroundMonk,    'x': W * 0.85, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 400},
-                {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 900},
-                {'cls': GroundMonk,    'x': W * 0.90, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 1400},
-                {'cls': CrystalMauler, 'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2000},
+                {'cls': CrystalMauler,     'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 0},
+                {'cls': GroundMonk,        'x': W * 0.85, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 400},
+                {'cls': CrystalMauler,     'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 900},
+                {'cls': GroundMonk,        'x': W * 0.90, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 1400},
+                {'cls': ForestRangerEnemy, 'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2000},
             ],
-            # Wave 2 — Pincer Ambush (8 enemies, both flanks)
+            # Wave 2 — Pincer Ambush (8 enemies, both flanks + 2 Forest Rangers)
             [
-                {'cls': CrystalMauler, 'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 0},
-                {'cls': GroundMonk,    'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 300},
-                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 700},
-                {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1100},
-                {'cls': GroundMonk,    'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1500},
-                {'cls': CrystalMauler, 'x': W * 0.12, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1900},
-                {'cls': CrystalMauler, 'x': W * 0.92, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2300},
-                {'cls': GroundMonk,    'x': W * 0.82, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 2700},
+                {'cls': CrystalMauler,     'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 0},
+                {'cls': GroundMonk,        'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 300},
+                {'cls': ForestRangerEnemy, 'x': W * 0.08, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 700},
+                {'cls': CrystalMauler,     'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1100},
+                {'cls': GroundMonk,        'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1500},
+                {'cls': CrystalMauler,     'x': W * 0.12, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1900},
+                {'cls': ForestRangerEnemy, 'x': W * 0.92, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2300},
+                {'cls': GroundMonk,        'x': W * 0.82, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 2700},
             ],
-            # Wave 3 — Overwhelming Horde (12 enemies + Elite Crystal Mauler)
+            # Wave 3 — Overwhelming Horde (12 enemies + 3 Forest Rangers + Elite Crystal Mauler)
             [
-                {'cls': CrystalMauler, 'x': W * 0.65, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 0},
-                {'cls': GroundMonk,    'x': W * 0.78, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 300},
-                {'cls': GroundMonk,    'x': W * 0.06, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 600},
-                {'cls': CrystalMauler, 'x': W * 0.85, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 900},
-                {'cls': CrystalMauler, 'x': W * 0.15, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1300},
-                {'cls': GroundMonk,    'x': W * 0.90, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 1600},
-                {'cls': CrystalMauler, 'x': W * 0.72, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2000},
-                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 2400},
-                {'cls': CrystalMauler, 'x': W * 0.82, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2800},
-                {'cls': GroundMonk,    'x': W * 0.95, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 3200},
-                {'cls': CrystalMauler, 'x': W * 0.76, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 3600},
-                {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.75, 'dmg': 1.25, 'speed': 1.15, 'elite': True,  'delay': 4200},
+                {'cls': CrystalMauler,     'x': W * 0.65, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 0},
+                {'cls': GroundMonk,        'x': W * 0.78, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 300},
+                {'cls': ForestRangerEnemy, 'x': W * 0.06, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 600},
+                {'cls': CrystalMauler,     'x': W * 0.85, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 900},
+                {'cls': CrystalMauler,     'x': W * 0.15, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1300},
+                {'cls': ForestRangerEnemy, 'x': W * 0.90, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 1600},
+                {'cls': CrystalMauler,     'x': W * 0.72, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2000},
+                {'cls': GroundMonk,        'x': W * 0.08, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 2400},
+                {'cls': CrystalMauler,     'x': W * 0.82, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2800},
+                {'cls': ForestRangerEnemy, 'x': W * 0.95, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 3200},
+                {'cls': GroundMonk,        'x': W * 0.76, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 3600},
+                {'cls': CrystalMauler,     'x': W * 0.88, 'hp': 1.75, 'dmg': 1.25, 'speed': 1.15, 'elite': True,  'delay': 4200},
             ],
         ]
 
     if level == 2:
         # Level 2: Dark Forest (7 -> 11 -> 15 = 33 enemies, Dual Elite Bosses)
         return [
-            # Wave 1 — Forest Ambush (7 enemies)
+            # Wave 1 — Forest Ambush (7 enemies, 2 Forest Rangers)
             [
-                {'cls': GroundMonk,    'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 0},
-                {'cls': CrystalMauler, 'x': W * 0.82, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 350},
-                {'cls': GroundMonk,    'x': W * 0.10, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 700},
-                {'cls': GroundMonk,    'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1100},
-                {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1500},
-                {'cls': GroundMonk,    'x': W * 0.05, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1900},
-                {'cls': CrystalMauler, 'x': W * 0.92, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2300},
+                {'cls': GroundMonk,        'x': W * 0.70, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 0},
+                {'cls': CrystalMauler,     'x': W * 0.82, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 350},
+                {'cls': ForestRangerEnemy, 'x': W * 0.10, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 700},
+                {'cls': GroundMonk,        'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1100},
+                {'cls': CrystalMauler,     'x': W * 0.75, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1500},
+                {'cls': GroundMonk,        'x': W * 0.05, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1900},
+                {'cls': ForestRangerEnemy, 'x': W * 0.92, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 2300},
             ],
-            # Wave 2 — Relentless Swarm (11 enemies)
+            # Wave 2 — Relentless Swarm (11 enemies, 3 Forest Rangers)
             [
-                {'cls': GroundMonk,    'x': W * 0.68, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 0},
-                {'cls': CrystalMauler, 'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 300},
-                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 600},
-                {'cls': CrystalMauler, 'x': W * 0.90, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 950},
-                {'cls': GroundMonk,    'x': W * 0.74, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1300},
-                {'cls': CrystalMauler, 'x': W * 0.14, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1650},
-                {'cls': GroundMonk,    'x': W * 0.85, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 2000},
-                {'cls': CrystalMauler, 'x': W * 0.94, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2350},
-                {'cls': GroundMonk,    'x': W * 0.06, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 2700},
-                {'cls': CrystalMauler, 'x': W * 0.78, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 3050},
-                {'cls': GroundMonk,    'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 3400},
+                {'cls': GroundMonk,        'x': W * 0.68, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 0},
+                {'cls': CrystalMauler,     'x': W * 0.80, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 300},
+                {'cls': ForestRangerEnemy, 'x': W * 0.08, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 600},
+                {'cls': CrystalMauler,     'x': W * 0.90, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 950},
+                {'cls': GroundMonk,        'x': W * 0.74, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 1300},
+                {'cls': CrystalMauler,     'x': W * 0.14, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 1650},
+                {'cls': ForestRangerEnemy, 'x': W * 0.85, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.05, 'elite': False, 'delay': 2000},
+                {'cls': CrystalMauler,     'x': W * 0.94, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 2350},
+                {'cls': GroundMonk,        'x': W * 0.06, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.15, 'elite': False, 'delay': 2700},
+                {'cls': CrystalMauler,     'x': W * 0.78, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.0,  'elite': False, 'delay': 3050},
+                {'cls': ForestRangerEnemy, 'x': W * 0.88, 'hp': 1.0, 'dmg': 1.0, 'speed': 1.10, 'elite': False, 'delay': 3400},
             ],
-            # Wave 3 — Nightmare Assault (15 enemies + Dual Elite Bosses)
+            # Wave 3 — Nightmare Assault (15 enemies, 4 Forest Rangers + Dual Elite Bosses)
             [
-                {'cls': GroundMonk,    'x': W * 0.65, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 0},
-                {'cls': CrystalMauler, 'x': W * 0.78, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 250},
-                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 500},
-                {'cls': CrystalMauler, 'x': W * 0.88, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 750},
-                {'cls': GroundMonk,    'x': W * 0.16, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 1000},
-                {'cls': CrystalMauler, 'x': W * 0.72, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1250},
-                {'cls': GroundMonk,    'x': W * 0.92, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 1500},
-                {'cls': CrystalMauler, 'x': W * 0.05, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1800},
-                {'cls': GroundMonk,    'x': W * 0.82, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 2100},
-                {'cls': CrystalMauler, 'x': W * 0.95, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2400},
-                {'cls': GroundMonk,    'x': W * 0.12, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.20, 'elite': False, 'delay': 2700},
-                {'cls': CrystalMauler, 'x': W * 0.75, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 3000},
-                {'cls': GroundMonk,    'x': W * 0.86, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.20, 'elite': False, 'delay': 3300},
-                {'cls': GroundMonk,    'x': W * 0.08, 'hp': 1.80, 'dmg': 1.30, 'speed': 1.25, 'elite': True,  'delay': 3800},
-                {'cls': CrystalMauler, 'x': W * 0.90, 'hp': 2.00, 'dmg': 1.40, 'speed': 1.15, 'elite': True,  'delay': 4200},
+                {'cls': GroundMonk,        'x': W * 0.65, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 0},
+                {'cls': CrystalMauler,     'x': W * 0.78, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 250},
+                {'cls': ForestRangerEnemy, 'x': W * 0.08, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 500},
+                {'cls': CrystalMauler,     'x': W * 0.88, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 750},
+                {'cls': GroundMonk,        'x': W * 0.16, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 1000},
+                {'cls': ForestRangerEnemy, 'x': W * 0.72, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.05, 'elite': False, 'delay': 1250},
+                {'cls': GroundMonk,        'x': W * 0.92, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.15, 'elite': False, 'delay': 1500},
+                {'cls': CrystalMauler,     'x': W * 0.05, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 1800},
+                {'cls': ForestRangerEnemy, 'x': W * 0.82, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 2100},
+                {'cls': CrystalMauler,     'x': W * 0.95, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 2400},
+                {'cls': GroundMonk,        'x': W * 0.12, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.20, 'elite': False, 'delay': 2700},
+                {'cls': CrystalMauler,     'x': W * 0.75, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.0,  'elite': False, 'delay': 3000},
+                {'cls': ForestRangerEnemy, 'x': W * 0.86, 'hp': 1.0,  'dmg': 1.0,  'speed': 1.10, 'elite': False, 'delay': 3300},
+                {'cls': GroundMonk,        'x': W * 0.08, 'hp': 1.80, 'dmg': 1.30, 'speed': 1.25, 'elite': True,  'delay': 3800},
+                {'cls': CrystalMauler,     'x': W * 0.90, 'hp': 2.00, 'dmg': 1.40, 'speed': 1.15, 'elite': True,  'delay': 4200},
             ],
         ]
 
@@ -224,7 +224,7 @@ CAMPAIGN_LEVELS = {
         'border_idle': (60, 110, 150),
         'highlights': [
             '3 Waves (5 -> 8 -> 12 enemies)',
-            'Crystal Maulers, Ground Monks & Elite Boss',
+            'Crystal Maulers, Ground Monks, Forest Rangers & Elite',
             '3 tiered stone ledges for aerial mobility',
         ],
     },
@@ -243,7 +243,7 @@ CAMPAIGN_LEVELS = {
         'border_idle': (130, 60, 110),
         'highlights': [
             '3 Waves (7 -> 11 -> 15 enemies)',
-            'Fast flank swarms + Dual Elite Bosses',
+            'Melee flanks, Forest Ranger archers & Dual Elites',
             'Outer ledges + moving center platform',
         ],
     },
@@ -309,6 +309,69 @@ def get_level_difficulty_enemy_counts(base_count: int) -> list:
     return tiers
 
 
+CAMPAIGN_DIFFICULTY_STAT_SCALING = {
+    'EASY':   {'count_mult': 0.70, 'hp_mult': 0.85, 'dmg_mult': 0.85, 'speed_mult': 0.95},
+    'NORMAL': {'count_mult': 1.00, 'hp_mult': 1.00, 'dmg_mult': 1.00, 'speed_mult': 1.00},
+    'HARD':   {'count_mult': 1.50, 'hp_mult': 1.20, 'dmg_mult': 1.15, 'speed_mult': 1.05},
+}
+
+
+def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL') -> list:
+    """Scale Normal-baseline waves for EASY (-30% enemies), NORMAL (Base), or HARD (+50% enemies)."""
+    diff_key = str(difficulty or 'NORMAL').upper()
+    cfg = CAMPAIGN_DIFFICULTY_STAT_SCALING.get(diff_key, CAMPAIGN_DIFFICULTY_STAT_SCALING['NORMAL'])
+    count_mult = cfg['count_mult']
+    hp_m = cfg['hp_mult']
+    dmg_m = cfg['dmg_mult']
+    spd_m = cfg['speed_mult']
+
+    scaled_waves = []
+    for w in waves:
+        if not w:
+            scaled_waves.append([])
+            continue
+        target = max(1, int(len(w) * count_mult + 0.5))
+        elites = [dict(e) for e in w if e.get('elite')]
+        regulars = [dict(e) for e in w if not e.get('elite')]
+
+        if target == len(w):
+            chosen = [dict(e) for e in w]
+        elif target < len(w):
+            kept_elites = elites[:target]
+            need_reg = max(0, target - len(kept_elites))
+            if need_reg >= len(regulars):
+                kept_reg = regulars[:]
+            elif need_reg == 0:
+                kept_reg = []
+            else:
+                step = len(regulars) / float(need_reg)
+                kept_reg = [dict(regulars[min(len(regulars) - 1, int(i * step))]) for i in range(need_reg)]
+            chosen = kept_reg + kept_elites
+        else:
+            chosen = [dict(e) for e in regulars]
+            extra_need = target - len(regulars) - len(elites)
+            base_delay = max((e.get('delay', 0) for e in regulars), default=0)
+            pool = regulars if regulars else elites
+            for idx in range(max(0, extra_need)):
+                clone = dict(pool[idx % len(pool)])
+                clone['elite'] = False
+                clone['delay'] = base_delay + (idx + 1) * 350
+                chosen.append(clone)
+            elite_delay = max((e.get('delay', 0) for e in chosen), default=0) + 400
+            for idx, el in enumerate(elites):
+                el_copy = dict(el)
+                el_copy['delay'] = max(el_copy.get('delay', 0), elite_delay + idx * 400)
+                chosen.append(el_copy)
+
+        for entry in chosen:
+            entry['hp'] = round(entry.get('hp', 1.0) * hp_m, 3)
+            entry['dmg'] = round(entry.get('dmg', 1.0) * dmg_m, 3)
+            entry['speed'] = round(entry.get('speed', 1.0) * spd_m, 3)
+        scaled_waves.append(chosen)
+
+    return scaled_waves
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 #  WAVE MANAGER
 # ──────────────────────────────────────────────────────────────────────────────
@@ -325,13 +388,17 @@ class WaveManager:
 
     SPAWN_STAGGER_MS = 500
 
-    def __init__(self, level: int, hero, screen_width: float, ground_y: float):
+    def __init__(self, level: int, hero, screen_width: float, ground_y: float, difficulty: str = 'NORMAL'):
         self.level = level
         self.hero = hero
         self.screen_w = screen_width
         self.ground_y = ground_y
+        self.difficulty = str(difficulty or 'NORMAL').upper()
+        if self.difficulty not in CAMPAIGN_DIFFICULTY_STAT_SCALING:
+            self.difficulty = 'NORMAL'
 
-        self.waves = _build_level_waves(level, screen_width)
+        base_waves = _build_level_waves(level, screen_width)
+        self.waves = scale_waves_for_difficulty(base_waves, self.difficulty)
         self.total_waves = len(self.waves)
         self.total_level_enemies = sum(len(w) for w in self.waves)
         self.wave_index = 0

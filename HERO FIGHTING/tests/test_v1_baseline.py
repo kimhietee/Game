@@ -1042,9 +1042,18 @@ class BaselineVerificationTests(unittest.TestCase):
             us_tgt = heroes.Wanderer_Magician(2, [])
             us.movement_status(3, source="slow_only")
             self.assertLessEqual(us.damage_immune_until, clock_ms[0])
+            global_vars.attack_display.empty()
             us.movement_status(1, source="freeze_hard")
             self.assertGreater(us.damage_immune_until, clock_ms[0])
             self.assertGreater(us.outgoing_damage_zero_until, clock_ms[0])
+            shackle_vfx = list(global_vars.attack_display.sprites())
+            self.assertEqual(len(shackle_vfx), 1)
+            self.assertEqual(len(shackle_vfx[0].frames), 15)
+            self.assertLessEqual(shackle_vfx[0].frame_duration, 100.0)
+            self.assertAlmostEqual(
+                len(shackle_vfx[0].frames) * shackle_vfx[0].frame_duration * shackle_vfx[0].repeat_animation,
+                2000.0, delta=50.0
+            )
             hp_us = us.health
             us.take_damage(50.0)
             self.assertAlmostEqual(us.health, hp_us, places=3)

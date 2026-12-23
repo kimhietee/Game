@@ -3035,6 +3035,29 @@ class Player(pygame.sprite.Sprite):
                 dur_ms = int(float(getattr(self, 'unbound_shackle_duration', item.info.get('unbound_shackle', 2.0))) * 1000)
                 self.damage_immune_until = now_ms + dur_ms
                 self.outgoing_damage_zero_until = now_ms + dur_ms
+
+                frames = getattr(item, 'attack_frames', None)
+                if frames:
+                    from heroes import Attack_Display
+                    n_frames = max(1, len(frames))
+                    repeat_cnt = max(1, int(getattr(item, 'attack_repeat', 2)))
+                    frame_dur = max(16.0, dur_ms / float(n_frames * repeat_cnt))
+                    while frame_dur > 100.0:
+                        repeat_cnt += 1
+                        frame_dur = max(16.0, dur_ms / float(n_frames * repeat_cnt))
+                    attack_display.add(Attack_Display(
+                        x=self.rect.centerx, y=self.rect.centery + 35,
+                        frames=frames,
+                        frame_duration=frame_dur,
+                        repeat_animation=repeat_cnt,
+                        dmg=0, final_dmg=0,
+                        who_attacks=self, who_attacked=self.enemy,
+                        speed=0, moving=False, heal=False,
+                        continuous_dmg=False, per_end_dmg=(False, False),
+                        disable_collide=True, stun=(False, 0),
+                        sound=(False, None, None, None), kill_collide=False,
+                        follow=(False, True), follow_self=True, follow_offset=(0, 35)
+                    ))
                 return True
         return False
 

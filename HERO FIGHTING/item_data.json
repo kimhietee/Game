@@ -294,7 +294,14 @@
       "bonus_type": ["unbound_shackle", "hp_flat", "move_speed_flat"],
       "bonus_value": [2.0, 8.0, 0.08],
       "description": "Passive (20s CD): When hit by a Hard Disable@(Freeze, Stun, Root, Silence), become damage@immune for 2s while dealing 0% damage.",
-      "cooldown": 20
+      "cooldown": 20,
+      "attack_frames": "assets/attacks/unused/starcaller/Frames/Starcaller_spell_3_frame_",
+      "attack_count": 15,
+      "attack_frame_duration": 66.67,
+      "attack_repeat": 2,
+      "starts_at_zero": false,
+      "size": 1.05,
+      "frame_type": "frames"
     },
     {
       "name": "Venom Vial",

@@ -34,6 +34,11 @@ class NetClient:
         self.both_ready = False
         self.opponent_ready = False
         self.ready_to_battle = False
+        self.opponent_draft_hero = None
+        self.opponent_draft_random = False
+        self.p1_draft_ready = False
+        self.p2_draft_ready = False
+        self.both_draft_ready = False
         # ── Phase 2: cube sync ──
         self.cube_updates = []   # list of pending cube updates: {'index':i,'fall':f,'x':x}
         self._cube_lock = threading.Lock()
@@ -101,6 +106,11 @@ class NetClient:
         self.my_rematch_sent = False
         self.opponent_rematch_sent = False
         self.rematch_confirmed = False
+        self.opponent_draft_hero = None
+        self.opponent_draft_random = False
+        self.p1_draft_ready = False
+        self.p2_draft_ready = False
+        self.both_draft_ready = False
 
     def connect(self, timeout=5.0):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -154,6 +164,12 @@ class NetClient:
     # ── Phase 2: lobby send methods ──
     def send_map(self, map_name):
         self._safe_send({'type': 'set_map', 'map': map_name})
+
+    def send_draft_pick(self, hero_name=None, is_random=False):
+        self._safe_send({'type': 'draft_pick', 'hero': hero_name, 'random': bool(is_random)})
+
+    def send_draft_ready(self, ready=True):
+        self._safe_send({'type': 'draft_ready', 'ready': bool(ready)})
 
     def send_hero_ready(self, hero_name, item_names=None):
         self._safe_send({'type': 'hero_ready', 'hero': hero_name, 'items': item_names or []})
@@ -266,6 +282,15 @@ class NetClient:
             # ── Phase 2: lobby messages ──
             elif message_type == 'map_set':
                 self.map_selected = msg['map']
+            elif message_type == 'opponent_draft_pick':
+                if msg.get('player') != self.my_player_type:
+                    self.opponent_draft_hero = msg.get('hero')
+                    self.opponent_draft_random = bool(msg.get('random', False))
+            elif message_type == 'draft_ready_state':
+                self.p1_draft_ready = bool(msg.get('p1_ready', False))
+                self.p2_draft_ready = bool(msg.get('p2_ready', False))
+                if msg.get('both_draft_ready', False):
+                    self.both_draft_ready = True
             elif message_type == 'hero_confirmed': # not used????
                 if msg['player'] != self.my_player_type:
                     self.opponent_ready = True

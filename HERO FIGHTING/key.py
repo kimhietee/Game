@@ -33,6 +33,14 @@ data = {
 "left_move_p2" : (pygame.K_LEFT,"LEFT"),
 "right_move_p2" : (pygame.K_RIGHT,"RIGHT"),
 
+"dash_p1" : (pygame.K_LSHIFT,"LSHIFT"),
+"active_item_1_p1" : (pygame.K_1,"1"),
+"active_item_2_p1" : (pygame.K_2,"2"),
+
+"dash_p2" : (pygame.K_RSHIFT,"RSHIFT"),
+"active_item_1_p2" : (pygame.K_9,"9"),
+"active_item_2_p2" : (pygame.K_0,"0"),
+
 
 }
 
@@ -155,6 +163,11 @@ def read_settings():
         Main_Keybinds = dict(data)
         # Write default keybinds for new user
         write_settings_for_user(g.user_id, Main_Keybinds)
+
+    # Backfill newly introduced default bindings into existing saved profiles
+    for k, v in data.items():
+        if k not in Main_Keybinds:
+            Main_Keybinds[k] = list(v)
 
     _KEYBINDS_CACHE[filename] = dict(Main_Keybinds)
     return dict(Main_Keybinds)

@@ -31,6 +31,12 @@ lobby = {
     'p2_ready': False,
     'p1_opponent_hero_ready': False, # check if p1 loads the p2 successfully
     'p2_opponent_hero_ready': False,
+    'p1_draft_hero': None,
+    'p2_draft_hero': None,
+    'p1_draft_random': False,
+    'p2_draft_random': False,
+    'p1_draft_ready': False,
+    'p2_draft_ready': False,
     'p1_rematch': False,
     'p2_rematch': False,
     'winner_declared': False,
@@ -123,6 +129,36 @@ def handle_client(conn, player_type):
                     lobby['map'] = msg['map']
                 broadcast({'type': 'map_set', 'map': msg['map']})
 
+            elif message_type == 'draft_pick':
+                draft_hero = msg.get('hero')
+                draft_random = bool(msg.get('random', False))
+                with lock:
+                    lobby[f'p{player_type}_draft_hero'] = draft_hero
+                    lobby[f'p{player_type}_draft_random'] = draft_random
+                _relay_to_others(player_type, {
+                    'type': 'opponent_draft_pick',
+                    'player': player_type,
+                    'hero': draft_hero,
+                    'random': draft_random,
+                })
+
+            elif message_type == 'draft_ready':
+                is_ready = bool(msg.get('ready', False))
+                with lock:
+                    lobby[f'p{player_type}_draft_ready'] = is_ready
+                    p1_dr = lobby['p1_draft_ready']
+                    p2_dr = lobby['p2_draft_ready']
+                    both_dr = bool(p1_dr and p2_dr)
+                    if both_dr:
+                        lobby['p1_draft_ready'] = False
+                        lobby['p2_draft_ready'] = False
+                broadcast({
+                    'type': 'draft_ready_state',
+                    'p1_ready': p1_dr,
+                    'p2_ready': p2_dr,
+                    'both_draft_ready': both_dr,
+                })
+
             elif message_type == 'hero_ready':
                 with lock:
                     lobby[f'p{player_type}_hero'] = msg['hero']
@@ -153,6 +189,8 @@ def handle_client(conn, player_type):
                         shared_seed = random.randint(0, 2**31 - 1)
                         lobby['p1_opponent_hero_ready'] = False
                         lobby['p2_opponent_hero_ready'] = False
+                        lobby['p1_draft_ready'] = False
+                        lobby['p2_draft_ready'] = False
                         lobby['winner_declared'] = False
                 if shared_seed is not None:
                     broadcast({'type': 'ready_to_battle', 'cube_seed': shared_seed})
@@ -205,6 +243,8 @@ def handle_client(conn, player_type):
                         lobby['p2_ready'] = False
                         lobby['p1_opponent_hero_ready'] = False
                         lobby['p2_opponent_hero_ready'] = False
+                        lobby['p1_draft_ready'] = False
+                        lobby['p2_draft_ready'] = False
                         lobby['winner_declared'] = False
                 broadcast({'type': 'rematch_request_received', 'player': player_type})
                 if both_rematch:
@@ -223,6 +263,9 @@ def handle_client(conn, player_type):
             }
             lobby[f'p{player_type}_ready'] = False
             lobby[f'p{player_type}_opponent_hero_ready'] = False
+            lobby[f'p{player_type}_draft_hero'] = None
+            lobby[f'p{player_type}_draft_random'] = False
+            lobby[f'p{player_type}_draft_ready'] = False
             lobby[f'p{player_type}_rematch'] = False
             lobby['winner_declared'] = False
             remaining_pts = list(clients.keys())
@@ -295,6 +338,9 @@ def _reset_state():
             'p1_items': [], 'p2_items': [],
             'p1_ready': False, 'p2_ready': False,
             'p1_opponent_hero_ready': False, 'p2_opponent_hero_ready': False,
+            'p1_draft_hero': None, 'p2_draft_hero': None,
+            'p1_draft_random': False, 'p2_draft_random': False,
+            'p1_draft_ready': False, 'p2_draft_ready': False,
             'p1_rematch': False, 'p2_rematch': False,
             'winner_declared': False,
         })

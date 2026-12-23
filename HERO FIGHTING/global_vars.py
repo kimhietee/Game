@@ -53,6 +53,10 @@ random_pick_p1 = False
 random_pick_p2 = False 
 random_item_pick_p1 = False
 random_item_pick_p2 = False 
+random_map_pick = False
+
+ENABLE_UNIVERSAL_DASH = False
+ENABLE_ACTIVE_ITEMS = False
 
 
 MAIN_VOLUME = 0.85

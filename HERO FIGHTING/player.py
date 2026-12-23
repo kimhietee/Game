@@ -273,6 +273,12 @@ class Player(pygame.sprite.Sprite):
         self.titans_fang_boss_cap = 5.0
         self.mercy_flintlock_max = 0.0
 
+        self.universal_dash_cd_ms = 4500
+        self.last_universal_dash_time = -999999
+        self.universal_dash_dist = 70
+        self._prev_dash_key = False
+        self._prev_active_keys = [False, False]
+
         self.damage_return = 0
 
 
@@ -3484,6 +3490,52 @@ class Player(pygame.sprite.Sprite):
             self._cached_mouse_inputs = res
         return res
 
+    def try_universal_dash(self):
+        """Execute optional ~70px forward short dash (4.5s CD, 0 mana) when enabled."""
+        if not getattr(global_vars, 'ENABLE_UNIVERSAL_DASH', False):
+            return False
+        if self.is_dead() or self.stunned or getattr(self, 'reviving', False) or not self.can_move():
+            return False
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        if now_ms - getattr(self, 'last_universal_dash_time', -999999) < getattr(self, 'universal_dash_cd_ms', 4500):
+            return False
+        dist = float(getattr(self, 'universal_dash_dist', 70))
+        step = dist if self.facing_right else -dist
+        half_w = self.hitbox_rect.width / 2.0
+        new_x = self.x_pos + step
+        self.x_pos = max(self.limit_movement_left + half_w, min(self.limit_movement_right - half_w, new_x))
+        self.last_universal_dash_time = now_ms
+        self._sync_rect_to_pos()
+        return True
+
+    def try_active_item(self, slot_idx: int):
+        """Trigger equipped active item in `slot_idx` when Active Item Keys are enabled."""
+        if not getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False):
+            return False
+        if self.is_dead() or self.stunned or getattr(self, 'reviving', False):
+            return False
+        active_items = [
+            it for it in (getattr(self, 'items', []) or [])
+            if getattr(it, 'category', 'normal') == 'active'
+        ]
+        if 0 <= slot_idx < len(active_items):
+            act_fn = getattr(active_items[slot_idx], 'activate', None)
+            if callable(act_fn):
+                return bool(act_fn(self))
+        return False
+
+    def _handle_optional_utility_inputs(self, dash_pressed: bool, active1_pressed: bool, active2_pressed: bool):
+        """Handle rising-edge triggers for optional dash and active item keys."""
+        if dash_pressed and not getattr(self, '_prev_dash_key', False):
+            self.try_universal_dash()
+        prev_act = getattr(self, '_prev_active_keys', [False, False])
+        if active1_pressed and not prev_act[0]:
+            self.try_active_item(0)
+        if active2_pressed and not prev_act[1]:
+            self.try_active_item(1)
+        self._prev_dash_key = bool(dash_pressed)
+        self._prev_active_keys = [bool(active1_pressed), bool(active2_pressed)]
+
     def inputs(self,):
         """Base user input collection from saved hotkeys on controls.
         \nHandles input for all heroes"""
@@ -3500,6 +3552,14 @@ class Player(pygame.sprite.Sprite):
                 keybinds = key.read_settings()
                 raw_keys = pygame.key.get_pressed()
                 mouse_in = self.get_mouse_skill_inputs(frame_id=fid)
+                dash_k = keybinds.get('dash_p1', (pygame.K_LSHIFT, 'LSHIFT'))[0]
+                a1_k = keybinds.get('active_item_1_p1', (pygame.K_1, '1'))[0]
+                a2_k = keybinds.get('active_item_2_p1', (pygame.K_2, '2'))[0]
+                self._handle_optional_utility_inputs(
+                    bool(getattr(global_vars, 'ENABLE_UNIVERSAL_DASH', False) and raw_keys[dash_k]),
+                    bool(getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False) and raw_keys[a1_k]),
+                    bool(getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False) and raw_keys[a2_k]),
+                )
                 sp_pressed = bool(raw_keys[keybinds['sp_skill_p1'][0]] or mouse_in['special'])
                 if sp_pressed and not self.special_active and self.special >= getattr(self, 'max_special', MAX_SPECIAL):
                     self._local_special_activate_time = pygame.time.get_ticks()
@@ -3520,6 +3580,11 @@ class Player(pygame.sprite.Sprite):
                 return
             k = self._net_keys if (hasattr(self, '_net_keys') and self._net_keys) else {}
             if k:
+                self._handle_optional_utility_inputs(
+                    bool(k.get('dash', False)),
+                    bool(k.get('active1', False)),
+                    bool(k.get('active2', False)),
+                )
                 # P1 host processes remote keys level-triggered (matching local hero keyboard behavior).
                 self.input(
                     bool(k.get('skill1', False)),
@@ -3542,6 +3607,11 @@ class Player(pygame.sprite.Sprite):
             prev_k = getattr(self, '_prev_net_keys', {})
             def _re(key):
                 return bool(k.get(key, False)) and not bool(prev_k.get(key, False))
+            self._handle_optional_utility_inputs(
+                bool(k.get('dash', False)),
+                bool(k.get('active1', False)),
+                bool(k.get('active2', False)),
+            )
             self.input(
                 _re('skill1'), _re('skill2'), _re('skill3'), _re('skill4'),
                 k.get('right', False), k.get('left', False), k.get('up', False),
@@ -3555,6 +3625,14 @@ class Player(pygame.sprite.Sprite):
         self.keys = pygame.key.get_pressed()
         mouse_in = self.get_mouse_skill_inputs(frame_id=fid)
         p = 'p1' if self.player_type == 1 else 'p2'
+        dash_k = keybinds.get(f'dash_{p}', (pygame.K_LSHIFT if p == 'p1' else pygame.K_RSHIFT, ''))[0]
+        a1_k = keybinds.get(f'active_item_1_{p}', (pygame.K_1 if p == 'p1' else pygame.K_9, ''))[0]
+        a2_k = keybinds.get(f'active_item_2_{p}', (pygame.K_2 if p == 'p1' else pygame.K_0, ''))[0]
+        self._handle_optional_utility_inputs(
+            bool(getattr(global_vars, 'ENABLE_UNIVERSAL_DASH', False) and self.keys[dash_k]),
+            bool(getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False) and self.keys[a1_k]),
+            bool(getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False) and self.keys[a2_k]),
+        )
         self.input(
             bool(self.keys[keybinds[f'skill_1_{p}'][0]]) or mouse_in['skill1'],
             bool(self.keys[keybinds[f'skill_2_{p}'][0]]) or mouse_in['skill2'],

@@ -3804,6 +3804,135 @@ def player_selection(net_client=None):
     }
     _bg_to_map_name = {v: k for k, v in _map_name_to_bg.items()}
 
+    _hero_map = {
+        'Fire_Wizard': Fire_Wizard,
+        'Wanderer_Magician': Wanderer_Magician,
+        'Fire_Knight': Fire_Knight,
+        'Wind_Hashashin': Wind_Hashashin,
+        'Water_Princess': Water_Princess,
+        'Forest_Ranger': Forest_Ranger,
+        'Yurei': Yurei,
+        'Chthulu': Chthulu,
+        'Phantom_Assassin': Phantom_Assassin,
+    }
+    _hero_icon_lookup = {
+        Fire_Wizard: fire_wizard_icon,
+        Wanderer_Magician: wanderer_magician_icon,
+        Fire_Knight: fire_knight_icon,
+        Wind_Hashashin: wind_hashashin_icon,
+        Water_Princess: water_princess_icon,
+        Forest_Ranger: forest_ranger_icon,
+        Yurei: yurei_icon,
+        Chthulu: chthulu_icon,
+        Phantom_Assassin: phantom_assassin_icon,
+    }
+    _thumb_cache = {}
+    def _get_hero_thumb(hero_cls, size=(50, 50)):
+        key_t = (hero_cls, size)
+        if key_t not in _thumb_cache:
+            icon_src = _hero_icon_lookup.get(hero_cls)
+            if icon_src is not None:
+                surf = pygame.image.load(icon_src).convert_alpha() if isinstance(icon_src, str) else icon_src
+                _thumb_cache[key_t] = pygame.transform.scale(surf, size)
+            else:
+                _thumb_cache[key_t] = None
+        return _thumb_cache[key_t]
+
+    def _clear_selectors(selectors):
+        for s in selectors:
+            s.selected = False
+            s.can_move = True
+            s.can_move_back = False
+            s.move_variable = False
+            s.move_back_variable = False
+            s.set_position(s.original_pos, instant=True)
+
+    def _draw_draft_timer(rem_sec):
+        timer_color = red if rem_sec <= 10 else white
+        timer_font = global_vars.get_font(28)
+        label_surf = timer_font.render(f"DRAFT: {rem_sec:02d}s", global_vars.TEXT_ANTI_ALIASING, timer_color)
+        box = pygame.Rect(width // 2 - 90, 12, 180, 38)
+        draw_black_screen(0.55, size=(box.x, box.y, box.width, box.height))
+        pygame.draw.rect(screen, red if rem_sec <= 10 else gold, box, 2)
+        screen.blit(label_surf, (box.centerx - label_surf.get_width() // 2, box.centery - label_surf.get_height() // 2))
+
+    def _draw_opponent_preview(hero_cls_or_name, is_random, ready_flag=False, label="Opponent", show_ready=False):
+        box = pygame.Rect(width - 250, 14, 234, 82)
+        draw_black_screen(0.6, size=(box.x, box.y, box.width, box.height))
+        border_col = green if (show_ready and ready_flag) else gold
+        pygame.draw.rect(screen, border_col, box, 2)
+        hdr_f = global_vars.get_font(15)
+        name_f = global_vars.get_font(18)
+        status_str = f"{label}" + (" [READY]" if (show_ready and ready_flag) else (" [PICKING]" if show_ready else ""))
+        hdr_surf = hdr_f.render(status_str, global_vars.TEXT_ANTI_ALIASING, green if (show_ready and ready_flag) else gold)
+        screen.blit(hdr_surf, (box.x + 10, box.y + 6))
+
+        hero_cls = _hero_map.get(hero_cls_or_name, hero_cls_or_name) if isinstance(hero_cls_or_name, str) else hero_cls_or_name
+        thumb_rect = pygame.Rect(box.x + 10, box.y + 26, 48, 48)
+        if is_random:
+            pygame.draw.rect(screen, (35, 35, 50), thumb_rect)
+            pygame.draw.rect(screen, gold, thumb_rect, 2)
+            q_surf = global_vars.get_font(26).render("?", global_vars.TEXT_ANTI_ALIASING, gold)
+            screen.blit(q_surf, (thumb_rect.centerx - q_surf.get_width() // 2, thumb_rect.centery - q_surf.get_height() // 2))
+            nm = "Random Hero"
+            nm_col = gold
+        elif hero_cls in _hero_icon_lookup:
+            thumb = _get_hero_thumb(hero_cls, (48, 48))
+            if thumb is not None:
+                screen.blit(thumb, thumb_rect)
+            pygame.draw.rect(screen, white, thumb_rect, 1)
+            nm = get_name(hero_cls.__name__)
+            nm_col = white
+        else:
+            pygame.draw.rect(screen, (25, 25, 35), thumb_rect)
+            pygame.draw.rect(screen, (90, 90, 110), thumb_rect, 1)
+            nm = "Picking..."
+            nm_col = (160, 160, 160)
+        nm_surf = name_f.render(nm, global_vars.TEXT_ANTI_ALIASING, nm_col)
+        screen.blit(nm_surf, (thumb_rect.right + 10, thumb_rect.centery - nm_surf.get_height() // 2))
+
+    def _draw_map_ready_corner(is_left, tag, hero_cls, is_random, eq_items_list, is_rand_items, hide_items=False):
+        box_w, box_h = 310, 92
+        bx = 18 if is_left else (width - box_w - 18)
+        by = height - box_h - 14
+        draw_black_screen(0.6, size=(bx, by, box_w, box_h))
+        pygame.draw.rect(screen, gold, (bx, by, box_w, box_h), 2)
+        thumb_rect = pygame.Rect(bx + 10, by + 18, 56, 56)
+        if is_random:
+            pygame.draw.rect(screen, (35, 35, 50), thumb_rect)
+            pygame.draw.rect(screen, gold, thumb_rect, 2)
+            q_surf = global_vars.get_font(28).render("?", global_vars.TEXT_ANTI_ALIASING, gold)
+            screen.blit(q_surf, (thumb_rect.centerx - q_surf.get_width() // 2, thumb_rect.centery - q_surf.get_height() // 2))
+            h_name = "Random Hero"
+        else:
+            thumb = _get_hero_thumb(hero_cls, (56, 56))
+            if thumb is not None:
+                screen.blit(thumb, thumb_rect)
+            pygame.draw.rect(screen, white, thumb_rect, 1)
+            h_name = get_name(hero_cls.__name__) if hero_cls is not None else "Unpicked"
+
+        tf = global_vars.get_font(15)
+        nf = global_vars.get_font(18)
+        screen.blit(tf.render(tag, global_vars.TEXT_ANTI_ALIASING, gold), (bx + 76, by + 8))
+        screen.blit(nf.render(h_name, global_vars.TEXT_ANTI_ALIASING, white), (bx + 76, by + 26))
+
+        if hide_items:
+            screen.blit(tf.render("Items Hidden", global_vars.TEXT_ANTI_ALIASING, (170, 170, 185)), (bx + 76, by + 54))
+        elif is_rand_items:
+            screen.blit(tf.render("Random Items", global_vars.TEXT_ANTI_ALIASING, gold), (bx + 76, by + 54))
+        else:
+            selected_its = [it for it in eq_items_list if it.is_selected()][:MAX_ITEM]
+            if not selected_its:
+                screen.blit(tf.render("No Items", global_vars.TEXT_ANTI_ALIASING, (150, 150, 150)), (bx + 76, by + 54))
+            else:
+                for idx_i, it_sel in enumerate(selected_its):
+                    ix = bx + 76 + idx_i * 34
+                    iy = by + 52
+                    it_obj = it_sel.get_associated()
+                    screen.blit(it_obj.small_image, (ix, iy))
+                    bcol = gold if (hasattr(it_obj, 'is_ability_item') and it_obj.is_ability_item()) else (120, 120, 130)
+                    pygame.draw.rect(screen, bcol, (ix, iy, 25, 25), 1)
+
     go = False
 
     immediate_run = IMMEDIATE_RUN # for dev option only
@@ -3816,12 +3945,26 @@ def player_selection(net_client=None):
 
     random_p1_item = RectButton((width/2), height*0.6, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Item")
     random_p2_item = RectButton((width/2), height*0.6, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Item")
-
+    random_map_btn = RectButton((width/2), height*0.84, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Map")
+    edit_pick_btn = RectButton((width - 170), height*0.84, global_vars.FONT_PATH, int(height * 0.025), (255, 200, 60), "Edit Pick")
 
     next_page_button = RectButton((width/3.5), height*0.75, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), ">", height_position=0)
     back_page_button = RectButton((width/6), height*0.75, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "<", height_position=0)
 
     toggle_bot_button = RectButton((width/2), height*0.8, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Toggle Bot")
+
+    DRAFT_TIMER_SEC = 60
+    draft_start_ms = pygame.time.get_ticks()
+    _lan_draft_ready_sent = False
+    _last_sent_draft = (None, None)
+    if global_vars.active_net_client is not None:
+        _nc = global_vars.active_net_client
+        _nc.both_draft_ready = False
+        _nc.p1_draft_ready = False
+        _nc.p2_draft_ready = False
+        _nc.opponent_draft_hero = None
+        _nc.opponent_draft_random = False
+
     # chosen hero will be the name
     def get_name(v:str):
         r = v.split('_')
@@ -3840,93 +3983,97 @@ def player_selection(net_client=None):
             map_selected = Animate_BG.city_bg # Default
             bot = create_bot(Wanderer_Magician, hero1, hero1) if global_vars.SINGLE_MODE_ACTIVE else None
             player_1_choose = False
+            player_2_choose = False
             map_choose = True
             go = True
         
 
-        # LAN: auto-skip the turn that doesn't belong to this client
-        if global_vars.active_net_client is not None:
-            if global_vars.active_net_client.my_player_type == 1 and player_2_choose:
-                # P1 has picked, now waiting — skip P2 UI, go straight to map
+        # LAN simultaneous draft: P2 goes straight to its own draft view; P1 stays in P1 draft until both_draft_ready
+        _nc = global_vars.active_net_client
+        if _nc is not None and not map_choose:
+            if _nc.my_player_type == 1:
+                player_1_choose = True
+                player_2_choose = False
+            elif _nc.my_player_type == 2:
+                player_1_choose = False
+                player_2_choose = True
+            if getattr(_nc, 'both_draft_ready', False):
+                player_1_choose = False
                 player_2_choose = False
                 map_choose = True
                 go = False
-            elif global_vars.active_net_client.my_player_type == 2 and player_1_choose:
-                # P2 skips P1 UI, goes straight to picking their own hero
-                player_1_choose = False
-                player_2_choose = True
-                go = False
+
         # check if opponent disconnected
-        if global_vars.active_net_client is not None and global_vars.active_net_client.opponent_left:
-            # global_vars.active_net_client.opponent_left = False
-            # global_vars.active_net_client.disconnect()
-            # print("Opponent left detected in player_selection")
+        if _nc is not None and _nc.opponent_left:
             return 'opponent_left'
-        # print('running')
-        # print(global_vars.MAIN_VOLUME)
-        # return
         keys = pygame.key.get_pressed()
         mouse_pos = pygame.mouse.get_pos()
         mouse_press = pygame.mouse.get_pressed()
 
         screen.fill((0, 0, 0))
+        _in_draft = not map_choose
+        _draft_rem_sec = max(0, DRAFT_TIMER_SEC - int((pygame.time.get_ticks() - draft_start_ms) // 1000)) if _in_draft else 0
+        _locked_self = (_nc is not None and _lan_draft_ready_sent)
         
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                if global_vars.active_net_client is not None:
-                    global_vars.active_net_client.disconnect()
+                if _nc is not None:
+                    _nc.disconnect()
                 pygame.quit()
                 exit()   
             if keys[pygame.K_ESCAPE]:
-                if global_vars.active_net_client is not None and global_vars.active_net_client.opponent_left:
-                    # global_vars.active_net_client.opponent_left = False
-                    # print(f'I am leaving good luck everybody')
-                    # print("Opponent left detected in player_selection")
+                if _nc is not None and _nc.opponent_left:
                     return 'opponent_left'
                 else:
-                    print('going back to menu?')
                     return 'back_to_menu'
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if menu_button.is_clicked(event.pos):
-                    if global_vars.active_net_client is not None and global_vars.active_net_client.opponent_left:
-                        # global_vars.active_net_client.opponent_left = False
-                        # print(f'I am leaving good luck everybody')
-                        # print("Opponent left detected in player_selection")
+                    if _nc is not None and _nc.opponent_left:
                         return 'opponent_left'
                     else:
                         return 'back_to_menu'
 
                 # Single-player fun options (All Items, 2x Bot)
                 if global_vars.SINGLE_MODE_ACTIVE:
-                    if all_items_button.is_clicked(event.pos):
-                        if player_2_choose:
-                            global_vars.all_items = all_items_button.toggle(global_vars.all_items)
-                    if x2_bot.is_clicked(event.pos):
-                        if player_2_choose:
-                            global_vars.toggle_hero3 = x2_bot.toggle(global_vars.toggle_hero3)
+                    if all_items_button.is_clicked(event.pos) and player_2_choose:
+                        global_vars.all_items = all_items_button.toggle(global_vars.all_items)
+                    if x2_bot.is_clicked(event.pos) and player_2_choose:
+                        global_vars.toggle_hero3 = x2_bot.toggle(global_vars.toggle_hero3)
                 # Toggle Bot: single-player only, never in LAN
-                if global_vars.SINGLE_MODE_ACTIVE and global_vars.active_net_client is None:
-                    if toggle_bot_button.is_clicked(event.pos):
-                        if player_1_choose:
-                            global_vars.HERO1_BOT = toggle_bot_button.toggle(global_vars.HERO1_BOT)
-                if random_p1.is_clicked(event.pos):
-                    if player_1_choose:
-                        global_vars.random_pick_p1 = random_p1.toggle(global_vars.random_pick_p1)
-                if random_p2.is_clicked(event.pos):
-                    if player_2_choose:
-                        global_vars.random_pick_p2 = random_p2.toggle(global_vars.random_pick_p2)
-                if random_p1_item.is_clicked(event.pos):
-                    if player_1_choose:
-                        global_vars.random_item_pick_p1 = random_p1_item.toggle(global_vars.random_item_pick_p1)
-                if random_p2_item.is_clicked(event.pos):
-                    if player_2_choose:
-                        global_vars.random_item_pick_p2 = random_p2_item.toggle(global_vars.random_item_pick_p2)
-                if next_page_button.is_clicked(event.pos):
-                    paginating(True)
-                if back_page_button.is_clicked(event.pos):
-                    paginating(False)
+                if global_vars.SINGLE_MODE_ACTIVE and _nc is None:
+                    if toggle_bot_button.is_clicked(event.pos) and player_1_choose:
+                        global_vars.HERO1_BOT = toggle_bot_button.toggle(global_vars.HERO1_BOT)
 
-        # screen.blit(background, (0, 0))
+                if not _locked_self and not map_choose:
+                    if random_p1.is_clicked(event.pos) and player_1_choose:
+                        global_vars.random_pick_p1 = random_p1.toggle(global_vars.random_pick_p1)
+                        if global_vars.random_pick_p1:
+                            _clear_selectors(p1_select)
+                            PLAYER_1_SELECTED_HERO = None
+                    if random_p2.is_clicked(event.pos) and player_2_choose:
+                        global_vars.random_pick_p2 = random_p2.toggle(global_vars.random_pick_p2)
+                        if global_vars.random_pick_p2:
+                            _clear_selectors(p2_select)
+                            PLAYER_2_SELECTED_HERO = None
+                    if random_p1_item.is_clicked(event.pos) and player_1_choose:
+                        global_vars.random_item_pick_p1 = random_p1_item.toggle(global_vars.random_item_pick_p1)
+                    if random_p2_item.is_clicked(event.pos) and player_2_choose:
+                        global_vars.random_item_pick_p2 = random_p2_item.toggle(global_vars.random_item_pick_p2)
+                    if next_page_button.is_clicked(event.pos):
+                        paginating(True)
+                    if back_page_button.is_clicked(event.pos):
+                        paginating(False)
+
+                if _locked_self and not map_choose and edit_pick_btn.is_clicked(event.pos):
+                    _lan_draft_ready_sent = False
+                    _nc.send_draft_ready(False)
+
+                if map_choose and (_nc is None or _nc.my_player_type == 1):
+                    if random_map_btn.is_clicked(event.pos):
+                        global_vars.random_map_pick = random_map_btn.toggle(global_vars.random_map_pick)
+                        if global_vars.random_map_pick:
+                            _clear_selectors(map_select)
+
         Animate_BG.waterfall_night_bg.display(screen, speed=50) if not global_vars.SMOOTH_BG else Animate_BG.smooth_waterfall_night_bg.display(screen, speed=50)
         if not go:
             create_title('Hero Selection', font, default_size, height * 0.1, modify_xpos=width*0.05) if not map_choose else None
@@ -3934,15 +4081,25 @@ def player_selection(net_client=None):
             create_title('Item Selection', font, default_size, height * 0.1, modify_xpos=width*0.05) if not map_choose else None
         menu_button.draw(screen, mouse_pos)
         slot.draw(screen, mouse_pos) if not map_choose else None
+        if _in_draft:
+            _draw_draft_timer(_draft_rem_sec)
 
-        if player_1_choose and (global_vars.active_net_client is None or global_vars.active_net_client.my_player_type == 1): 
-            if not go:                  
-                create_title('PLAYER 1', font, default_size, height * 0.1, modify_xpos=width*0.5) #height*0., default_size - 0.55
-            else: #display selected hero name
+        if player_1_choose and (_nc is None or _nc.my_player_type == 1): 
+            if global_vars.random_pick_p1:
+                create_title('RANDOM HERO', font, default_size, height * 0.1, modify_xpos=width*0.5)
+            elif not go or PLAYER_1_SELECTED_HERO is None:                  
+                create_title('PLAYER 1', font, default_size, height * 0.1, modify_xpos=width*0.5)
+            else:
                 create_title(get_name(PLAYER_1_SELECTED_HERO.__name__), font, default_size, height * 0.1, modify_xpos=width*0.5)
+
+            if _nc is not None:
+                _draw_opponent_preview(
+                    _nc.opponent_draft_hero, _nc.opponent_draft_random,
+                    ready_flag=_nc.p2_draft_ready, label="Opponent", show_ready=True
+                )
                 
             # Toggle Bot: only show in single-player, never in LAN
-            if global_vars.SINGLE_MODE_ACTIVE and global_vars.active_net_client is None:
+            if global_vars.SINGLE_MODE_ACTIVE and _nc is None:
                 toggle_bot_button.update(mouse_pos, global_vars.HERO1_BOT)
                 toggle_bot_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
             
@@ -3951,87 +4108,102 @@ def player_selection(net_client=None):
             random_p1_item.update(mouse_pos, global_vars.random_item_pick_p1)
             random_p1_item.draw(screen, global_vars.TEXT_ANTI_ALIASING)
 
-            # print(pygame.mouse.get_pressed())
-            
-            # fire_wizard_select.update(mouse_pos, mouse_press)
-            # wanderer_magician_select.update(mouse_pos, mouse_press)
-
+            prev_sel_p1 = {id(s): s.selected for s in p1_select}
+            eff_press_p1 = (False, False, False) if _locked_self else mouse_press
             for selector in p1_select:
-                selector.update(mouse_pos, mouse_press, p1_select, max_selected=1)
-                
+                selector.update(mouse_pos, eff_press_p1, p1_select, max_selected=1)
+                if not prev_sel_p1[id(selector)] and selector.selected:
+                    global_vars.random_pick_p1 = False
 
-
+            selected_p1_sel = None
             for selector in p1_select:
                 if selector.hovered:
                     selector.show_hover_tooltip(mouse_pos)
-                    # selector.the_info((width + (width * 0.322), height - 525)) #previous position
-                if selector.is_selected(): # when hero selection
+                if selector.is_selected():
+                    selected_p1_sel = selector
                     PLAYER_1_SELECTED_HERO = selector.get_associated()
-                    create_title(f"{item_page}", font, 0.5, height * 0.78, modify_xpos=width*0.24)
-                    next_page_button.update(mouse_pos, (True if next_page_button.is_clicked(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] else False))
-                    next_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+                    selector.set_position((75, height - (height * 0.07)))
 
-                    back_page_button.update(mouse_pos, (True if back_page_button.is_clicked(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] else False))
-                    back_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
-
-                    if selector.selected:
-                        selector.set_position((75, height- (height * 0.07)))
-
-                    # Draw item selection
-                    for item in p1_items:
-                        item.update(mouse_pos, mouse_press, p1_items, max_selected=MAX_ITEM)
-                        if item.selected:
-                            if item in equipped_items.item:
-                                continue
-                            indexed = len(equipped_items.item)
-                            item.set_position((item_equip_hashmap[indexed], height-(height * 0.139)))
-                            equipped_items.add(item)
-                            
-                        equipped_items.update()
-                        # print(equipped_items.item)
-
-                            # print(item.original_pos)    
-                            # print(item.target_pos)
-                            
-                    for item in p1_items:
-                        item.draw()
-
-
-                    for item in p1_items:
-                        if item.hovered:
-                            # item.class_item.update((width + (width * 0.322), height - 500))
-                            item.class_item.update(mouse_pos)
-
-
-                    # randoms = [1,5,7,8]
-                    # p1_items[randoms[0]].selected = True
-
-
-                    
-                    # print(selector.get_associated())
-                    go = True
-                    break  # Only one can be selected
-                else:
-                    go = False
-                    
+            go = (selected_p1_sel is not None) or global_vars.random_pick_p1
 
             if go:
-                done.draw(screen, mouse_pos)
-                if pygame.mouse.get_pressed()[0] and done.is_clicked(mouse_pos) or keys[pygame.K_SPACE]:
-                    loading.draw(screen, pygame.mouse.get_pos())
-                    pygame.display.update()
-                    pygame.time.delay(100)
+                create_title(f"{item_page}", font, 0.5, height * 0.78, modify_xpos=width*0.24)
+                next_page_button.update(mouse_pos, (True if next_page_button.is_clicked(mouse_pos) and eff_press_p1[0] else False))
+                next_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+                back_page_button.update(mouse_pos, (True if back_page_button.is_clicked(mouse_pos) and eff_press_p1[0] else False))
+                back_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
 
-                    player_1_choose = False
-                    player_2_choose = True
-                    go = False
+                for item in p1_items:
+                    item.update(mouse_pos, eff_press_p1, p1_items, max_selected=MAX_ITEM)
+                    if item.selected:
+                        if item not in equipped_items.item:
+                            indexed = len(equipped_items.item)
+                            item.set_position((item_equip_hashmap[indexed], height - (height * 0.139)))
+                            equipped_items.add(item)
+                    equipped_items.update()
+                for item in p1_items:
+                    item.draw()
+                for item in p1_items:
+                    if item.hovered:
+                        item.class_item.update(mouse_pos)
+
+            if _nc is not None:
+                cur_hero_nm = PLAYER_1_SELECTED_HERO.__name__ if (not global_vars.random_pick_p1 and PLAYER_1_SELECTED_HERO is not None) else None
+                cur_sig = (cur_hero_nm, bool(global_vars.random_pick_p1))
+                if cur_sig != _last_sent_draft:
+                    _nc.send_draft_pick(cur_hero_nm, bool(global_vars.random_pick_p1))
+                    _last_sent_draft = cur_sig
+
+            if not go and _draft_rem_sec == 0:
+                global_vars.random_pick_p1 = True
+                _clear_selectors(p1_select)
+                PLAYER_1_SELECTED_HERO = None
+                go = True
+
+            if go:
+                if _nc is not None:
+                    if _lan_draft_ready_sent:
+                        wait_f = global_vars.get_font(22)
+                        wt = wait_f.render("Waiting for opponent...", global_vars.TEXT_ANTI_ALIASING, gold)
+                        screen.blit(wt, (width - wt.get_width() - 30, height * 0.76))
+                        edit_pick_btn.update(mouse_pos, True)
+                        edit_pick_btn.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+                    else:
+                        done.draw(screen, mouse_pos)
+                        if (mouse_press[0] and done.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or _draft_rem_sec == 0:
+                            _lan_draft_ready_sent = True
+                            _nc.send_draft_ready(True)
+                else:
+                    done.draw(screen, mouse_pos)
+                    if (mouse_press[0] and done.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or _draft_rem_sec == 0:
+                        loading.draw(screen, mouse_pos)
+                        pygame.display.update()
+                        pygame.time.delay(100)
+
+                        player_1_choose = False
+                        player_2_choose = True
+                        go = False
+                        draft_start_ms = pygame.time.get_ticks()
 
 
-        if player_2_choose and (global_vars.active_net_client is None or global_vars.active_net_client.my_player_type == 2):
-            if not go:
+        if player_2_choose and (_nc is None or _nc.my_player_type == 2):
+            if global_vars.random_pick_p2:
+                create_title('RANDOM HERO', font, default_size, height * 0.1, modify_xpos=width*0.5)
+            elif not go or PLAYER_2_SELECTED_HERO is None:
                 create_title('PLAYER 2', font, default_size, height * 0.1, modify_xpos=width*0.5)
             else:
                 create_title(get_name(PLAYER_2_SELECTED_HERO.__name__), font, default_size, height * 0.1, modify_xpos=width*0.5)
+
+            if _nc is not None:
+                _draw_opponent_preview(
+                    _nc.opponent_draft_hero, _nc.opponent_draft_random,
+                    ready_flag=_nc.p1_draft_ready, label="Opponent", show_ready=True
+                )
+            else:
+                _draw_opponent_preview(
+                    PLAYER_1_SELECTED_HERO, global_vars.random_pick_p1,
+                    label="Player 1", show_ready=False
+                )
             
             # Hard Bot Option (has all_items) draws hard mode option
             if global_vars.SINGLE_MODE_ACTIVE:
@@ -4044,181 +4216,176 @@ def player_selection(net_client=None):
             random_p2_item.update(mouse_pos, global_vars.random_item_pick_p2)
             random_p2_item.draw(screen, global_vars.TEXT_ANTI_ALIASING)
 
+            prev_sel_p2 = {id(s): s.selected for s in p2_select}
+            eff_press_p2 = (False, False, False) if _locked_self else mouse_press
             for selector in p2_select:
-                selector.update(mouse_pos, mouse_press, p2_select, max_selected=1)
+                selector.update(mouse_pos, eff_press_p2, p2_select, max_selected=1)
+                if not prev_sel_p2[id(selector)] and selector.selected:
+                    global_vars.random_pick_p2 = False
 
+            selected_p2_sel = None
             for selector in p2_select:
                 if selector.hovered:
                     selector.show_hover_tooltip(mouse_pos)
                 if selector.is_selected():
-                    create_title(f"{item_page}", font, 0.5, height * 0.78, modify_xpos=width*0.24)
+                    selected_p2_sel = selector
                     PLAYER_2_SELECTED_HERO = selector.get_associated()
-                    next_page_button.update(mouse_pos, (True if next_page_button.is_clicked(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] else False))
-                    next_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+                    selector.set_position((75, height - (height * 0.07)))
 
-                    back_page_button.update(mouse_pos, (True if back_page_button.is_clicked(pygame.mouse.get_pos()) and pygame.mouse.get_pressed()[0] else False))
-                    back_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
-
-                    if selector.selected:
-                        selector.set_position((75, height-50))
-
-                
-        
-
-
-
-                    for item in p2_items:
-                        item.update(mouse_pos, mouse_press, p2_items, max_selected=MAX_ITEM)
-                        if item.selected:
-                            if item in equipped_items_p2.item:
-                                continue
-                            indexed = len(equipped_items_p2.item)
-                            item.set_position((item_equip_hashmap[indexed], height-100))
-                            equipped_items_p2.add(item)
-                            
-                        equipped_items_p2.update()
-                        
-
-                    for item in p2_items:
-                        item.draw()
-
-            
-                    for item in p2_items:
-                        if item.hovered:
-                            item.class_item.update(mouse_pos)
-                            # item.class_item.update((-(width * 0.0001), height - 500)) #previous position
-                
-
-                    
-                    
-                    
-                    # print(PLAYER_2_SELECTED_HERO)
-                    go = True
-                    break
-                else:
-                    go = False
-                    
-                    
+            go = (selected_p2_sel is not None) or global_vars.random_pick_p2
 
             if go:
-                done.draw(screen, mouse_pos)
-                if pygame.mouse.get_pressed()[0] and done.is_clicked(mouse_pos) or keys[pygame.K_SPACE]:
-                    loading.draw(screen, pygame.mouse.get_pos())
-                    pygame.display.update()
-                    pygame.time.delay(100)
+                create_title(f"{item_page}", font, 0.5, height * 0.78, modify_xpos=width*0.24)
+                next_page_button.update(mouse_pos, (True if next_page_button.is_clicked(mouse_pos) and eff_press_p2[0] else False))
+                next_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+                back_page_button.update(mouse_pos, (True if back_page_button.is_clicked(mouse_pos) and eff_press_p2[0] else False))
+                back_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
 
-                    player_2_choose = False
-                    map_choose = True
-                    go = False
+                for item in p2_items:
+                    item.update(mouse_pos, eff_press_p2, p2_items, max_selected=MAX_ITEM)
+                    if item.selected:
+                        if item not in equipped_items_p2.item:
+                            indexed = len(equipped_items_p2.item)
+                            item.set_position((item_equip_hashmap[indexed], height - (height * 0.139)))
+                            equipped_items_p2.add(item)
+                    equipped_items_p2.update()
+                for item in p2_items:
+                    item.draw()
+                for item in p2_items:
+                    if item.hovered:
+                        item.class_item.update(mouse_pos)
+
+            if _nc is not None:
+                cur_hero_nm = PLAYER_2_SELECTED_HERO.__name__ if (not global_vars.random_pick_p2 and PLAYER_2_SELECTED_HERO is not None) else None
+                cur_sig = (cur_hero_nm, bool(global_vars.random_pick_p2))
+                if cur_sig != _last_sent_draft:
+                    _nc.send_draft_pick(cur_hero_nm, bool(global_vars.random_pick_p2))
+                    _last_sent_draft = cur_sig
+
+            if not go and _draft_rem_sec == 0:
+                global_vars.random_pick_p2 = True
+                _clear_selectors(p2_select)
+                PLAYER_2_SELECTED_HERO = None
+                go = True
+
+            if go:
+                if _nc is not None:
+                    if _lan_draft_ready_sent:
+                        wait_f = global_vars.get_font(22)
+                        wt = wait_f.render("Waiting for opponent...", global_vars.TEXT_ANTI_ALIASING, gold)
+                        screen.blit(wt, (width - wt.get_width() - 30, height * 0.76))
+                        edit_pick_btn.update(mouse_pos, True)
+                        edit_pick_btn.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+                    else:
+                        done.draw(screen, mouse_pos)
+                        if (mouse_press[0] and done.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or _draft_rem_sec == 0:
+                            _lan_draft_ready_sent = True
+                            _nc.send_draft_ready(True)
+                else:
+                    done.draw(screen, mouse_pos)
+                    if (mouse_press[0] and done.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or _draft_rem_sec == 0:
+                        loading.draw(screen, mouse_pos)
+                        pygame.display.update()
+                        pygame.time.delay(100)
+
+                        player_2_choose = False
+                        map_choose = True
+                        go = False
 
 
         if map_choose:
-            # ── Phase 2: LAN P2 waits for host map selection ──
-            if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2:
-                # waiting_font = global_vars.get_font(40)
-                result = wait_screen(
-                    condition_func=lambda: global_vars.active_net_client.map_selected is not None,
-                    text="Waiting for host to start...",
-                    background=background,
-                    font=40
-                )
+            # Resolve LAN preview hero class for opponent before launch
+            _p1_preview_cls = PLAYER_1_SELECTED_HERO
+            _p1_preview_rand = global_vars.random_pick_p1
+            _p2_preview_cls = PLAYER_2_SELECTED_HERO
+            _p2_preview_rand = global_vars.random_pick_p2
+            if _nc is not None:
+                if _nc.my_player_type == 1:
+                    _p2_preview_rand = _nc.opponent_draft_random
+                    _p2_preview_cls = _hero_map.get(_nc.opponent_draft_hero)
+                else:
+                    _p1_preview_rand = _nc.opponent_draft_random
+                    _p1_preview_cls = _hero_map.get(_nc.opponent_draft_hero)
 
-                if result == 'opponent_left':
-                    return 'opponent_left'
-
-                map_selected = _map_name_to_bg.get(
-                    global_vars.active_net_client.map_selected,
-                    Animate_BG.dark_forest_bg
-                )
-                # Skip map UI, go straight to fight
-                go = True
+            if _nc is not None and _nc.my_player_type == 2:
+                create_title('MAP READY LOBBY', font, default_size, height * 0.1)
+                wait_msg = global_vars.get_font(28).render("Waiting for host to start...", global_vars.TEXT_ANTI_ALIASING, gold)
+                screen.blit(wait_msg, (width // 2 - wait_msg.get_width() // 2, height * 0.45))
+                if _nc.map_selected is not None:
+                    map_selected = _map_name_to_bg.get(_nc.map_selected, Animate_BG.dark_forest_bg)
+                    go = True
+                else:
+                    go = False
             else:
-                # Normal map selection UI (local mode or LAN host)
-                create_title('MAP SELECT', font, default_size, height * 0.1)
+                create_title('RANDOM MAP' if global_vars.random_map_pick else 'MAP SELECT', font, default_size, height * 0.1)
+                prev_map_sel = {id(s): s.selected for s in map_select}
                 for selector in map_select:
                     selector.update(mouse_pos, mouse_press, map_select, max_selected=1)
+                    if not prev_map_sel[id(selector)] and selector.selected:
+                        global_vars.random_map_pick = False
 
-                for selector in map_select:
-                    # if selector.hovered:
-                    #     selector.the_info((-(width * 0.0001), height - 500))
-                    if selector.is_selected():
-                        map_selected = selector.get_associated()
+                random_map_btn.update(mouse_pos, global_vars.random_map_pick)
+                random_map_btn.draw(screen, global_vars.TEXT_ANTI_ALIASING)
 
-                        
+                selected_map_sel = next((s for s in map_select if s.is_selected()), None)
+                if selected_map_sel is not None:
+                    map_selected = selected_map_sel.get_associated()
+                    go = True
+                elif global_vars.random_map_pick:
+                    go = True
+                elif not immediate_run:
+                    go = False
 
-                        # # Draw item selection
-                        # for item in p2_items:
-                        #     item.update(mouse_pos, mouse_press, p2_items, max_selected=MAX_ITEM)
-                        # for item in p2_items:
-                        #     item.draw()
-
-                        # for item in p2_items:
-                        #     if item.hovered:
-                        #         item.class_item.update((-(width * 0.0001), height - 500))
-  
-                        # print(PLAYER_2_SELECTED_HERO)
-                        go = True
-                        break
-                    elif not immediate_run:
-                        go = False
+            # Display both players' hero portraits + equipped items on Map Ready Lobby
+            if not immediate_run:
+                _draw_map_ready_corner(
+                    True, "PLAYER 1", _p1_preview_cls, _p1_preview_rand,
+                    p1_items, global_vars.random_item_pick_p1,
+                    hide_items=(_nc is not None and _nc.my_player_type == 2)
+                )
+                _draw_map_ready_corner(
+                    False, "PLAYER 2", _p2_preview_cls, _p2_preview_rand,
+                    p2_items, global_vars.random_item_pick_p2,
+                    hide_items=(_nc is not None and _nc.my_player_type == 1)
+                )
                 
             if go:
                 fight.draw(screen, mouse_pos)
-                is_p2_lan = global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2
-                if is_p2_lan or (pygame.mouse.get_pressed()[0] and fight.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or immediate_run:
-                    
-                    # ── Phase 2: LAN host sends map choice ──
-                    # if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 1:
-                    #     _map_name = _bg_to_map_name.get(map_selected, 'dark_forest')
-                    #     global_vars.active_net_client.send_map(_map_name)
+                is_p2_lan = _nc is not None and _nc.my_player_type == 2
+                if is_p2_lan or (mouse_press[0] and fight.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or immediate_run:
+                    if global_vars.random_map_pick and not is_p2_lan and not immediate_run:
+                        map_selected = random.choice(list(_map_name_to_bg.values()))
 
                     screen.blit(background, (0, 0))
                     loading.draw(screen, pygame.mouse.get_pos())
                     pygame.display.update()
-                    # pygame.time.delay(500)  # Wait for 2 seconds before showing the player selection screen
 
-                    # for random hero selection if toggled
                     heroes = (Fire_Wizard, Wanderer_Magician,
                               Fire_Knight, Wind_Hashashin,
                               Water_Princess, Forest_Ranger,
-                              Yurei, Chthulu)
-                    # Player type seems to be phased out but is still being used
-                    # ── LAN: use server-confirmed hero classes ──
-                    _hero_map = {
-                        'Fire_Wizard': Fire_Wizard,
-                        'Wanderer_Magician': Wanderer_Magician,
-                        'Fire_Knight': Fire_Knight,
-                        'Wind_Hashashin': Wind_Hashashin,
-                        'Water_Princess': Water_Princess,
-                        'Forest_Ranger': Forest_Ranger,
-                        'Yurei': Yurei,
-                        'Chthulu': Chthulu,
-                        'Phantom_Assassin': Phantom_Assassin,
-                    }
+                              Yurei, Chthulu, Phantom_Assassin)
 
-                    
-
-                    if global_vars.active_net_client is not None:
+                    if _nc is not None:
 
                         # send map (P1 only)
-                        if global_vars.active_net_client.my_player_type == 1:
+                        if _nc.my_player_type == 1:
                             _map_name = _bg_to_map_name.get(map_selected, 'dark_forest')
-                            global_vars.active_net_client.send_map(_map_name)
+                            _nc.send_map(_map_name)
 
                         # load my hero (persist rolled class when random pick is enabled so both peers load identical class)
-                        if global_vars.active_net_client.my_player_type == 1:
-                            chosen_cls = random.choice(heroes) if global_vars.random_pick_p1 else PLAYER_1_SELECTED_HERO
+                        if _nc.my_player_type == 1:
+                            chosen_cls = random.choice(heroes) if (global_vars.random_pick_p1 or PLAYER_1_SELECTED_HERO is None) else PLAYER_1_SELECTED_HERO
                             PLAYER_1_SELECTED_HERO = chosen_cls
                             hero1 = chosen_cls(PLAYER_1, hero2)
                             my_hero_name = chosen_cls.__name__
                         else:
-                            chosen_cls = random.choice(heroes) if global_vars.random_pick_p2 else PLAYER_2_SELECTED_HERO
+                            chosen_cls = random.choice(heroes) if (global_vars.random_pick_p2 or PLAYER_2_SELECTED_HERO is None) else PLAYER_2_SELECTED_HERO
                             PLAYER_2_SELECTED_HERO = chosen_cls
                             hero2 = chosen_cls(PLAYER_2, hero1)
                             my_hero_name = chosen_cls.__name__
 
                         # Handle random item selection BEFORE collecting names, then send
-                        if global_vars.active_net_client.my_player_type == 1:
+                        if _nc.my_player_type == 1:
                             if global_vars.random_item_pick_p1:
                                 equipped_items.populate_random_items(MAX_ITEM)
                             my_item_names = [item.get_associated().name for item in p1_items if item.is_selected()]
@@ -4228,64 +4395,66 @@ def player_selection(net_client=None):
                             my_item_names = [item.get_associated().name for item in p2_items if item.is_selected()]
 
                         # send hero + items, wait for both_ready
-                        global_vars.active_net_client.send_hero_ready(my_hero_name, my_item_names)
-                        result = wait_screen(lambda: global_vars.active_net_client.both_ready, text="Waiting for opponent...")
+                        _nc.send_hero_ready(my_hero_name, my_item_names)
+                        result = wait_screen(lambda: _nc.both_ready, text="Waiting for opponent...")
                         if result == 'opponent_left':
                             return 'opponent_left'
                         
                         # identify opponent hero
-                        PLAYER_1_SELECTED_HERO = _hero_map.get(global_vars.active_net_client.p1_hero, PLAYER_1_SELECTED_HERO)
-                        PLAYER_2_SELECTED_HERO = _hero_map.get(global_vars.active_net_client.p2_hero, PLAYER_2_SELECTED_HERO)
+                        PLAYER_1_SELECTED_HERO = _hero_map.get(_nc.p1_hero, PLAYER_1_SELECTED_HERO)
+                        PLAYER_2_SELECTED_HERO = _hero_map.get(_nc.p2_hero, PLAYER_2_SELECTED_HERO)
 
                         # Sync top-corner HUD selector state for both P1 and P2 in LAN
+                        _clear_selectors(p1_select)
+                        _clear_selectors(p2_select)
                         for _sel in p1_select:
                             _sel.selected = (_sel.class_item == PLAYER_1_SELECTED_HERO)
                         for _sel in p2_select:
                             _sel.selected = (_sel.class_item == PLAYER_2_SELECTED_HERO)
                         
                         # load opponent hero using server-confirmed class only (never re-roll random_pick)
-                        if global_vars.active_net_client.my_player_type == 1:
+                        if _nc.my_player_type == 1:
                             hero2 = PLAYER_2_SELECTED_HERO(PLAYER_2, hero1)
-                        elif global_vars.active_net_client.my_player_type == 2:
+                        elif _nc.my_player_type == 2:
                             hero1 = PLAYER_1_SELECTED_HERO(PLAYER_1, hero2)
                             
-                        # global_vars.active_net_client.send_hero_ready(my_hero_name) # opponent hero done loading
-                        global_vars.active_net_client.send_load_opponent_hero_ready(my_hero_name)
-                        result = wait_screen(lambda: global_vars.active_net_client.ready_to_battle, text="Waiting for opponent...")
+                        _nc.send_load_opponent_hero_ready(my_hero_name)
+                        result = wait_screen(lambda: _nc.ready_to_battle, text="Waiting for opponent...")
                         if result == 'opponent_left':
                             return 'opponent_left'
 
                         # Equip items for both heroes in LAN
-                        hero1.items = get_items_by_names(global_vars.active_net_client.p1_items)
-                        hero2.items = get_items_by_names(global_vars.active_net_client.p2_items)
+                        hero1.items = get_items_by_names(_nc.p1_items)
+                        hero2.items = get_items_by_names(_nc.p2_items)
                         hero1.apply_item_bonuses()
                         hero2.apply_item_bonuses()
-                        
-
-
 
                     else: # Local mode 
-                        if global_vars.active_net_client is None or global_vars.active_net_client.my_player_type == 1:
-                            hero1 = PLAYER_1_SELECTED_HERO(PLAYER_1, hero2) if not global_vars.random_pick_p1 else random.choice(heroes)(PLAYER_1, hero2)
-                        if global_vars.active_net_client is None or global_vars.active_net_client.my_player_type == 2:
-                            hero2 = PLAYER_2_SELECTED_HERO(PLAYER_2, hero1) if not global_vars.random_pick_p2 else random.choice(heroes)(PLAYER_2, hero1)
-                        # print(hero1.enemy)
-                        # print(hero2.enemy)
-                        # hero3 = Wind_Hashashin(PLAYER_1, hero2)
-                    
+                        chosen_1 = random.choice(heroes) if (global_vars.random_pick_p1 or PLAYER_1_SELECTED_HERO is None) else PLAYER_1_SELECTED_HERO
+                        chosen_2 = random.choice(heroes) if (global_vars.random_pick_p2 or PLAYER_2_SELECTED_HERO is None) else PLAYER_2_SELECTED_HERO
+                        PLAYER_1_SELECTED_HERO = chosen_1
+                        PLAYER_2_SELECTED_HERO = chosen_2
+                        for _sel in p1_select:
+                            _sel.selected = (_sel.class_item == PLAYER_1_SELECTED_HERO)
+                        for _sel in p2_select:
+                            _sel.selected = (_sel.class_item == PLAYER_2_SELECTED_HERO)
+
+                        if _nc is None or _nc.my_player_type == 1:
+                            hero1 = chosen_1(PLAYER_1, hero2)
+                        if _nc is None or _nc.my_player_type == 2:
+                            hero2 = chosen_2(PLAYER_2, hero1)
 
                         if global_vars.SINGLE_MODE_ACTIVE:
                             if global_vars.HERO1_BOT:
-                                bot1_class = create_bot(PLAYER_1_SELECTED_HERO if not global_vars.random_pick_p1 else random.choice(heroes), PLAYER_1, hero2)
+                                bot1_class = create_bot(chosen_1, PLAYER_1, hero2)
                                 hero1 = bot1_class(hero2, hero2)  # pass live hero2 reference
 
-                            bot2_class = create_bot(PLAYER_2_SELECTED_HERO if not global_vars.random_pick_p2 else random.choice(heroes), PLAYER_2, hero1)
+                            bot2_class = create_bot(chosen_2, PLAYER_2, hero1)
                             hero2 = bot2_class(hero1, hero1)  # pass live hero1 reference (first is for bot reference, second is for player reference)
                             
                             if global_vars.toggle_hero3: # Create a third enemy (hero3) for single player mode
-                                bot3_class = create_bot(PLAYER_2_SELECTED_HERO if not global_vars.random_pick_p2 else random.choice(heroes), PLAYER_2, hero1)
+                                bot3_class = create_bot(chosen_2, PLAYER_2, hero1)
                                 hero3 = bot3_class(hero1, hero1)  # pass live hero1 reference (both enemies target the player)
-                                # Position hero3 slightly offset from hero2 so they don't overlap
                                 from global_vars import DEFAULT_X_POS, DEFAULT_Y_POS
                                 hero3.x_pos = DEFAULT_X_POS - 50  # Offset hero3 slightly to the left of hero2
                                 hero3.y_pos = DEFAULT_Y_POS
@@ -4295,21 +4464,7 @@ def player_selection(net_client=None):
                             if global_vars.HERO1_BOT:
                                 hero1.player = hero2 # modify hero1 live reference for hero2 to real referenced object
 
-                    
-                        for item in equipped_items.item:
-                            # if item.is_selected():
-                                hero1.items.append(item.get_associated())
-
-                        for item in equipped_items_p2.item:
-                            # if item.is_selected():
-                                hero2.items.append(item.get_associated())
-                                # Also apply to hero3 in single player mode
-                                if global_vars.SINGLE_MODE_ACTIVE:
-                                    if global_vars.toggle_hero3:
-                                        hero3.items.append(item.get_associated())
-
-
-                        # === AUTO-EQUIP RANDOM ITEMS IF TOGGLE IS ON ===
+                        # === AUTO-EQUIP RANDOM ITEMS BEFORE COLLECTING OR BUILDING GROUPS ===
                         if global_vars.random_item_pick_p1:
                             equipped_items.populate_random_items(MAX_ITEM)
                         

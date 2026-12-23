@@ -639,6 +639,20 @@ def show_controls(font=None):
     create_title("Skill 3", font, 0.5, height * ((base_height + 2.5*h_gap) - h_margin), color=white, angle=0, x_offset=width*((base_width + 4*w_gap) + w_margin) + width_half*2)
     create_title("Skill 4", font, 0.5, height * ((base_height + 2.5*h_gap) - h_margin), color=white, angle=0, x_offset=width*((base_width + 6*w_gap) + w_margin) + width_half*2)
 
+    if getattr(global_vars, 'ENABLE_UNIVERSAL_DASH', False) or getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False):
+        kb = key.read_settings()
+        for p_idx, x_off in (('p1', 0), ('p2', width_half * 2)):
+            parts = []
+            if getattr(global_vars, 'ENABLE_UNIVERSAL_DASH', False):
+                d_label = display_inputs(kb.get(f'dash_{p_idx}', (0, 'SHIFT'))[1])
+                parts.append(f"Dash:{d_label}")
+            if getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False):
+                a1 = display_inputs(kb.get(f'active_item_1_{p_idx}', (0, '1'))[1])
+                a2 = display_inputs(kb.get(f'active_item_2_{p_idx}', (0, '2'))[1])
+                parts.append(f"Items:{a1}/{a2}")
+            if parts:
+                create_title("  ".join(parts), font, 0.45, height * 0.815, color=gold, angle=0, x_offset=width * (base_width + 3 * w_gap) + x_off)
+
 
 
 
@@ -1847,6 +1861,7 @@ def game(bg=None, net_client=None):
                         'left': False, 'right': False, 'up': False,
                         'basic': False, 'skill1': False, 'skill2': False,
                         'skill3': False, 'skill4': False, 'special': False,
+                        'dash': False, 'active1': False, 'active2': False,
                     }
                 else:
                     keybinds = key.read_settings()
@@ -1857,6 +1872,9 @@ def game(bg=None, net_client=None):
                         if local_hero is not None and hasattr(local_hero, 'get_mouse_skill_inputs')
                         else {}
                     )
+                    dash_k = keybinds.get('dash_p1', (pygame.K_LSHIFT, 'LSHIFT'))[0]
+                    a1_k = keybinds.get('active_item_1_p1', (pygame.K_1, '1'))[0]
+                    a2_k = keybinds.get('active_item_2_p1', (pygame.K_2, '2'))[0]
                     my_keys = {
                         'left':    bool(raw_keys[keybinds['left_move_p1'][0]]),
                         'right':   bool(raw_keys[keybinds['right_move_p1'][0]]),
@@ -1867,6 +1885,9 @@ def game(bg=None, net_client=None):
                         'skill3':  bool(raw_keys[keybinds['skill_3_p1'][0]]) or bool(m_keys.get('skill3', False)),
                         'skill4':  bool(raw_keys[keybinds['skill_4_p1'][0]]) or bool(m_keys.get('skill4', False)),
                         'special': bool(raw_keys[keybinds['sp_skill_p1'][0]]) or bool(m_keys.get('special', False)),
+                        'dash':    bool(getattr(global_vars, 'ENABLE_UNIVERSAL_DASH', False) and raw_keys[dash_k]),
+                        'active1': bool(getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False) and raw_keys[a1_k]),
+                        'active2': bool(getattr(global_vars, 'ENABLE_ACTIVE_ITEMS', False) and raw_keys[a2_k]),
                     }
                 global_vars.active_net_client.send_input(my_keys)
                 # P1 is the HP authority — report hero HPs only while match is active
@@ -4089,6 +4110,9 @@ def reset_all():
         hero.outgoing_damage_zero_until = 0
         hero._last_breath_active = False
         hero._last_breath_remaining_base = 0.0
+        hero.last_universal_dash_time = -999999
+        hero._prev_dash_key = False
+        hero._prev_active_keys = [False, False]
         if hasattr(hero, '_mana_burn_icd'):
             hero._mana_burn_icd.clear()
         if hasattr(hero, '_damage_group_hits'):
@@ -4169,6 +4193,10 @@ def settings(in_game=False):
     show_hitbox_button = RectButton(width * 0.64, bottom_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Show Hitbox")
     # show_grid_button = RectButton(width * 0.82, bottom_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Show Grid (don't)")
 
+    opt_y = height - height * 0.10
+    short_dash_button = RectButton(width * 0.30, opt_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Short Dash (Beta)")
+    active_items_button = RectButton(width * 0.60, opt_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Active Item Keys")
+
     while True:
         keys = pygame.key.get_pressed()
         mouse_pos = pygame.mouse.get_pos()
@@ -4226,6 +4254,12 @@ def settings(in_game=False):
 
                 if show_special_bar.is_clicked(event.pos):
                     global_vars.SHOW_MINI_SPECIAL_BAR = show_special_bar.toggle(global_vars.SHOW_MINI_SPECIAL_BAR)
+
+                if short_dash_button.is_clicked(event.pos):
+                    global_vars.ENABLE_UNIVERSAL_DASH = short_dash_button.toggle(global_vars.ENABLE_UNIVERSAL_DASH)
+
+                if active_items_button.is_clicked(event.pos):
+                    global_vars.ENABLE_ACTIVE_ITEMS = active_items_button.toggle(global_vars.ENABLE_ACTIVE_ITEMS)
 
             elif event.type == pygame.MOUSEBUTTONUP:
                 volume_clicked = False
@@ -4289,6 +4323,8 @@ def settings(in_game=False):
         show_distance_button.update(mouse_pos, global_vars.DRAW_DISTANCE)
         show_hitbox_button.update(mouse_pos, global_vars.SHOW_HITBOX)
         # show_grid_button.update(mouse_pos, global_vars.SHOW_GRID)
+        short_dash_button.update(mouse_pos, global_vars.ENABLE_UNIVERSAL_DASH)
+        active_items_button.update(mouse_pos, global_vars.ENABLE_ACTIVE_ITEMS)
 
         # Draw all buttons
         show_health_bar.draw(screen, global_vars.TEXT_ANTI_ALIASING)
@@ -4300,6 +4336,8 @@ def settings(in_game=False):
         show_distance_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         show_hitbox_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         # show_grid_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+        short_dash_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+        active_items_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
 
         menu_button.draw(screen, mouse_pos)
 

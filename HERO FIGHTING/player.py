@@ -1251,16 +1251,19 @@ class Player(pygame.sprite.Sprite):
 
         self.damage_reduce = apply_soft_cap(
             self.damage_reduce + bonuses.get('dmg_reduce_per', 0.0),
-            0.25, 0.50, is_campaign=is_campaign,
+            0.20, 0.40, is_campaign=is_campaign,
         )
+        self.damage_reduce = min(self.damage_reduce, 0.55 if is_campaign else 0.40)
         self.armor_per = apply_soft_cap(
             self.armor_per + bonuses.get('armor_per', 0.0),
-            0.25, 0.50, is_campaign=is_campaign,
+            0.20, 0.40, is_campaign=is_campaign,
         )
+        self.armor_per = min(self.armor_per, 0.55 if is_campaign else 0.40)
         self.magic_resist_per = apply_soft_cap(
             self.magic_resist_per + bonuses.get('magic_resist_per', 0.0),
-            0.25, 0.50, is_campaign=is_campaign,
+            0.20, 0.40, is_campaign=is_campaign,
         )
+        self.magic_resist_per = min(self.magic_resist_per, 0.55 if is_campaign else 0.40)
 
         self.speed = max(0.5, self.speed)
         self.default_speed = self.speed
@@ -2460,13 +2463,13 @@ class Player(pygame.sprite.Sprite):
         if not getattr(self, 'has_iron_bulwark', False):
             return 0.0
         if getattr(self, 'frozen', False) or getattr(self, 'stunned', False):
-            return 0.35
-        if getattr(self, 'rooted', False):
-            return 0.25
-        if getattr(self, 'slowed', False):
             return 0.20
-        if getattr(self, 'silenced', False):
+        if getattr(self, 'rooted', False):
             return 0.15
+        if getattr(self, 'slowed', False):
+            return 0.10
+        if getattr(self, 'silenced', False):
+            return 0.08
         return 0.0
 
     def _consume_temp_hp(self, amount: float) -> float:
@@ -2500,15 +2503,22 @@ class Player(pygame.sprite.Sprite):
         current_time = now_ms / 1000.0
         self.last_damage_taken_time = current_time
 
+        # Combined damage reduction cap (base DR + Iron Bulwark Disable Guard + typed armor/MR)
+        # Hard-capped at 40% in PvP (55% in Campaign) so stacking DR items never makes heroes unkillable.
+        dr_mult = 1.0
         if self.damage_reduce > 0:
-            damage *= max(0.0, 1.0 - self.damage_reduce)
+            dr_mult *= max(0.0, 1.0 - self.damage_reduce)
         disable_dr = self._get_disable_guard_dr()
         if disable_dr > 0.0:
-            damage *= (1.0 - disable_dr)
+            dr_mult *= (1.0 - disable_dr)
         if is_basic_attack and getattr(self, 'armor_per', 0.0) > 0:
-            damage *= max(0.0, 1.0 - self.armor_per)
+            dr_mult *= max(0.0, 1.0 - self.armor_per)
         elif (not is_basic_attack) and getattr(self, 'magic_resist_per', 0.0) > 0:
-            damage *= max(0.0, 1.0 - self.magic_resist_per)
+            dr_mult *= max(0.0, 1.0 - self.magic_resist_per)
+        max_total_dr = 0.55 if getattr(self, 'is_campaign', False) else 0.40
+        effective_dr = min(max_total_dr, max(0.0, 1.0 - dr_mult))
+        if effective_dr > 0.0:
+            damage *= (1.0 - effective_dr)
         if self.damage_increase > 0:
             damage += (damage * self.damage_increase)
 
@@ -3864,9 +3874,15 @@ class Player(pygame.sprite.Sprite):
                         frame_cnt = max(1, len(item.attack_frames))
                         per_frame_dmg = (10.0 / frame_cnt) * (1.0 + getattr(self, 'spell_power', 0.0))
                         group_id = f"burning_fury_{id(self)}_{int(current_time_ticks)}"
+                        plat = getattr(self, 'on_platform', None)
                         for x in [-150, -50, 50, 150]:
+                            flame_x = self.rect.centerx + x
+                            if plat is not None and plat.hitbox_rect.left <= flame_x <= plat.hitbox_rect.right:
+                                flame_y = plat.hitbox_rect.top - 28
+                            else:
+                                flame_y = DEFAULT_Y_POS - 28
                             attack_display.add(Attack_Display(
-                                x=self.rect.centerx + x, y=self.y_pos - 28,
+                                x=flame_x, y=flame_y,
                                 frames=item.attack_frames,
                                 frame_duration=item.attack_frame_duration,
                                 repeat_animation=item.attack_repeat,
@@ -4077,7 +4093,13 @@ class Player(pygame.sprite.Sprite):
             if self.stunned:
                 self.stunned = False
             self._sync_rect_to_pos()
-        elif landed_platform is None and self.y_pos < DEFAULT_Y_POS and self.y_velocity > 0:
+        elif (
+            landed_platform is None
+            and self.y_pos < DEFAULT_Y_POS
+            and self.y_velocity > 0
+            and not self.is_busy_attacking()
+            and not getattr(self, 'flying', False)
+        ):
             # Walking off a platform edge triggers falling state
             self.jumping = True
 

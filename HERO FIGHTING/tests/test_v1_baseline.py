@@ -1013,19 +1013,27 @@ class BaselineVerificationTests(unittest.TestCase):
             sc_atk._apply_damage(sc_tgt, 10.0)
             self.assertAlmostEqual(hp_sh_total - (sc_tgt.temp_hp + sc_tgt.health), 13.5, places=2)
 
-            # 4. Iron Bulwark: Silence 15%, Slow 20%, Root 25%, Freeze/Stun 35%
+            # 4. Iron Bulwark: Silence 8%, Slow 10%, Root 15%, Freeze/Stun 20% + 40% total DR cap
             ib = heroes.Fire_Wizard(1, [])
             ib.items = heroes.get_items_by_names(["Iron Bulwark"])
             ib.apply_item_bonuses()
             self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.0, places=3)
             ib.movement_status(4, source="s")
-            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.15, places=3)
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.08, places=3)
             ib.movement_status(3, source="sl")
-            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.20, places=3)
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.10, places=3)
             ib.movement_status(2, source="r")
-            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.25, places=3)
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.15, places=3)
             ib.movement_status(1, source="f")
-            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.35, places=3)
+            self.assertAlmostEqual(ib._get_disable_guard_dr(), 0.20, places=3)
+            # Total DR (Tough Stone x2 + Crimson Hearthstone + Iron Bulwark Freeze) capped at 40%
+            ib_cap = heroes.Fire_Wizard(1, [])
+            ib_cap.items = heroes.get_items_by_names(["Tough Stone", "Tough Stone", "Crimson Hearthstone", "Iron Bulwark"])
+            ib_cap.apply_item_bonuses()
+            ib_cap.movement_status(1, source="f")
+            hp_cap = ib_cap.health
+            ib_cap.take_damage(100.0)
+            self.assertAlmostEqual(hp_cap - ib_cap.health, 60.0, places=2)
 
             # 5. Unbound Shackle: ignores Slow, triggers on Hard Disable (immune + 0% outgoing)
             us = heroes.Fire_Wizard(1, [])

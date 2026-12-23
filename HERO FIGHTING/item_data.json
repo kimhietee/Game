@@ -21,7 +21,7 @@
       "image_path": "assets/item icons/in use/Icons_14.png",
       "bonus_type": ["dmg_reduce_per", "hp_flat", "move_speed_per"],
       "bonus_value": [0.20, 10.0, -0.10],
-      "description": "Reduces incoming damage by 20%@but lowers movement speed."
+      "description": "Reduces incoming damage by 20%@(total DR soft-capped above 20%, max 40%@in PvP) but lowers movement speed."
     },
     {
       "name": "Undead Marrow",
@@ -317,8 +317,8 @@
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_21.png",
       "bonus_type": ["disable_guard", "hp_flat"],
-      "bonus_value": [1, 10.0],
-      "description": "Disable Guard: Reduces incoming damage while@disabled (Silence 15%, Slow 20%, Root 25%,@Freeze/Stun 35%; uses highest active debuff)."
+      "bonus_value": [1, 8.0],
+      "description": "Disable Guard: Reduces incoming damage while@disabled (Silence 8%, Slow 10%, Root 15%,@Freeze/Stun 20%; respects 40% total DR cap)."
     },
     {
       "name": "Titan's Fang",

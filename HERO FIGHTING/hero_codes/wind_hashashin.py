@@ -901,6 +901,19 @@ class Wind_Hashashin(Player):
                 self.trigger_dash('attacking1', speed=self.dash_speed, max_distance=self.dash_max_distance, delay=0)
             else:
                 self.trigger_dash('attacking1', speed=self.special_dash_speed, max_distance=self.special_dash_max_distance, delay=0)
+        elif self.sp_attacking:
+            # Lock onto target (even while target is airborne) without gravity/jump interrupting the ult
+            if self.target is not None and not self.target.is_dead():
+                self.x_pos = self.target.x_pos
+                self.y_pos = self.target.y_pos
+                self.y_velocity = 0
+                self.jumping = False
+                self.on_platform = None
+            else:
+                self.target = None
+                self.sp_attacking = False
+            self.sp_animation()
+            self.atk1_move_speed, self.atk2_move_speed = 1, 1
         elif self.jumping:
             self.jump_animation()
             self.atk1_move_speed, self.atk2_move_speed = 1, 1
@@ -910,25 +923,16 @@ class Wind_Hashashin(Player):
         elif self.attacking3:
             self.atk3_animation(2)  # animation speed increase
             self.atk1_move_speed, self.atk2_move_speed = 1, 1
-        elif self.sp_attacking:
-            # Ensure the target is valid before accessing its attributes
-            if self.target is not None and not self.target.is_dead():
-                self.x_pos = self.target.x_pos
-                self.y_pos = self.target.y_pos
-            else:
-                self.target = None
-                self.sp_attacking = False
-            self.sp_animation()
-            self.atk1_move_speed, self.atk2_move_speed = 1, 1
         elif self.basic_attacking:
             self.basic_animation()
         else:
             self.simple_idle_animation(RUNNING_ANIMATION_SPEED + 3)
             self.atk1_move_speed, self.atk2_move_speed = 1, 1
 
-        # Apply reduced gravity (-2%)
-        self.y_velocity += (DEFAULT_GRAVITY - (DEFAULT_GRAVITY * 0.02))
-        self.y_pos += self.y_velocity
+        # Apply reduced gravity (-2%) unless locked onto target during ultimate
+        if not self.sp_attacking:
+            self.y_velocity += (DEFAULT_GRAVITY - (DEFAULT_GRAVITY * 0.02))
+            self.y_pos += self.y_velocity
 
         # Update the player's position
         self.rect.midbottom = (self.x_pos, self.y_pos)

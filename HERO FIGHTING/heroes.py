@@ -229,7 +229,7 @@ from global_vars import (IMMEDIATE_RUN,
 from sprite_loader import SpriteSheet, SpriteSheet_Flipped, load_attack, load_attack_flipped
 from player import Player
 from player import display_inputs
-from button import ImageButton
+from button import ImageButton, draw_black_screen
 from bot_ai import create_bot
 import Animate_BG
 import global_vars

@@ -347,6 +347,89 @@ GAME_MUSIC_2 = resource_path('assets/audios/z-battle-227609.mp3')
 MENU_FADE_DURATION = 1000  # in milliseconds
 GAME_FADE_IN = 1500
 
+# Centralized music/audio state so menu music never resets needlessly and battle music/SFX always stop on exit.
+_CURRENT_MUSIC_TRACK = None  # None | 'menu' | 'battle_1' | 'battle_2'
+
+
+def sync_music_volume():
+    """Apply live MAIN_VOLUME and MUTE cleanly to the active music track."""
+    if global_vars.MUTE:
+        pygame.mixer.music.set_volume(0.0)
+    else:
+        scale = 0.5 if _CURRENT_MUSIC_TRACK in ('battle_1', 'battle_2') else 1.0
+        pygame.mixer.music.set_volume(max(0.0, min(1.0, float(global_vars.MAIN_VOLUME) * scale)))
+
+
+def ensure_menu_music(fade_ms=1200):
+    """Play MENU_MUSIC without resetting it if already playing in menu screens."""
+    global _CURRENT_MUSIC_TRACK
+    pygame.time.set_timer(pygame.USEREVENT + 1, 0)
+    pygame.time.set_timer(pygame.USEREVENT + 3, 0)
+    pygame.mixer.music.set_endevent()
+    if _CURRENT_MUSIC_TRACK == 'menu' and pygame.mixer.music.get_busy():
+        sync_music_volume()
+        return
+    try:
+        pygame.mixer.music.stop()
+        pygame.mixer.music.load(MENU_MUSIC)
+        _CURRENT_MUSIC_TRACK = 'menu'
+        sync_music_volume()
+        pygame.mixer.music.play(loops=-1, fade_ms=fade_ms)
+    except Exception:
+        pass
+
+
+def start_battle_music(force_restart=False):
+    """Switch cleanly to battle music (Track 1 -> Track 2 via music endevent)."""
+    global _CURRENT_MUSIC_TRACK
+    pygame.time.set_timer(pygame.USEREVENT + 1, 0)
+    pygame.time.set_timer(pygame.USEREVENT + 3, 0)
+    if not force_restart and _CURRENT_MUSIC_TRACK in ('battle_1', 'battle_2') and pygame.mixer.music.get_busy():
+        sync_music_volume()
+        return
+    try:
+        pygame.mixer.stop()
+        pygame.mixer.music.stop()
+        pygame.mixer.music.load(GAME_MUSIC_1)
+        _CURRENT_MUSIC_TRACK = 'battle_1'
+        sync_music_volume()
+        pygame.mixer.music.set_endevent(pygame.USEREVENT)
+        pygame.mixer.music.play(loops=0, fade_ms=GAME_FADE_IN)
+    except Exception:
+        pass
+
+
+def advance_battle_music_if_needed():
+    """Transition from GAME_MUSIC_1 to looping GAME_MUSIC_2 on pygame.USEREVENT."""
+    global _CURRENT_MUSIC_TRACK
+    if _CURRENT_MUSIC_TRACK == 'battle_1':
+        try:
+            pygame.mixer.music.set_endevent()
+            pygame.mixer.music.load(GAME_MUSIC_2)
+            _CURRENT_MUSIC_TRACK = 'battle_2'
+            sync_music_volume()
+            pygame.mixer.music.play(loops=-1, fade_ms=GAME_FADE_IN)
+        except Exception:
+            pass
+
+
+def stop_ingame_audio(restore_menu_music=True):
+    """Stop all lingering in-game SFX channels/timers and optionally restore menu music."""
+    pygame.time.set_timer(pygame.USEREVENT + 1, 0)
+    pygame.time.set_timer(pygame.USEREVENT + 3, 0)
+    pygame.mixer.music.set_endevent()
+    try:
+        pygame.mixer.stop()
+    except Exception:
+        pass
+    if restore_menu_music:
+        ensure_menu_music(fade_ms=1000)
+    else:
+        try:
+            pygame.mixer.music.stop()
+        except Exception:
+            pass
+
 winner = None
 battle_result_recorded = False  # Flag to prevent recording win multiple times per battle
 paused = False
@@ -1503,8 +1586,7 @@ def game(bg=None, net_client=None):
     _last_state_send_2 = 0
 
     
-    game_music_started = False
-    second_track_played = False
+    start_battle_music()
     battle_result_recorded = False  # Reset for new game
     # bg_list = [
     #     r'assets\backgrounds\1.png',
@@ -1547,11 +1629,6 @@ def game(bg=None, net_client=None):
     else:
         print("[CUBE SYNC] No shared seed — using local random (local/offline mode)")
     
-    if game_music_started and not second_track_played:
-        if not pygame.mixer.music.get_busy():
-            pygame.event.post(pygame.event.Event(pygame.USEREVENT))
-            
-            
     FREEZE_SPECIAL = False
     freeze_toggled = True
 
@@ -1625,33 +1702,27 @@ def game(bg=None, net_client=None):
             if global_vars.active_net_client.opponent_left:
                 paused = False
                 global_vars.LAN_PAUSE_OPEN = False
+                stop_ingame_audio(restore_menu_music=True)
                 return 'opponent_left'
                 
             if global_vars.active_net_client.rematch_confirmed:
                 paused = False
                 global_vars.LAN_PAUSE_OPEN = False
                 global_vars.active_net_client.reset_match_state()
+                pygame.mixer.stop()
                 reset_all()
                 return 'rematch'
 
         for event in main.pygame.event.get():
             if event.type == main.pygame.QUIT:
+                stop_ingame_audio(restore_menu_music=False)
                 if global_vars.active_net_client is not None:
                     global_vars.active_net_client.disconnect()
                 main.pygame.quit()
                 exit()
 
-            if event.type == pygame.USEREVENT + 1 and not game_music_started:
-                pygame.mixer.music.load(GAME_MUSIC_1)
-                pygame.mixer.music.set_volume(0 if global_vars.MUTE else global_vars.MAIN_VOLUME * 0.5)  # Apply mute logic
-                pygame.mixer.music.play(1, fade_ms=1500)
-                game_music_started = True
-
-            elif event.type == pygame.USEREVENT and game_music_started and not second_track_played:
-                pygame.mixer.music.load(GAME_MUSIC_2)
-                pygame.mixer.music.set_volume(0 if global_vars.MUTE else global_vars.MAIN_VOLUME * 0.5)  # Apply mute logic
-                pygame.mixer.music.play(loops=-1, fade_ms=1500)
-                second_track_played = True
+            if event.type == pygame.USEREVENT:
+                advance_battle_music_if_needed()
 
             # if keys[pygame.K_ESCAPE]:
             #     return
@@ -2039,6 +2110,17 @@ def game(bg=None, net_client=None):
                         if getattr(_it, 'ingame_rect', None) and _it.ingame_rect.collidepoint(mouse_pos):
                             _it.update(mouse_pos, anchor=_anchor, include_live_cd=True)
 
+            # In-game hero portrait hover tooltips (live dynamic stats, Item Stats, Trait)
+            for _sels, _hero_ref, _anchor in (
+                (main.p1_select, main.hero1, 'topleft'),
+                (main.p2_select, main.hero2, 'topright'),
+            ):
+                if _hero_ref is not None:
+                    for _sel in _sels:
+                        if _sel.is_selected() and getattr(_sel, 'ingame_rect', None) and _sel.ingame_rect.collidepoint(mouse_pos):
+                            _hero_ref.show_ingame_hero_tooltip(main.screen, mouse_pos, anchor=_anchor, icon_surface=_sel.profile)
+                            break
+
             
             
 
@@ -2109,14 +2191,17 @@ def game(bg=None, net_client=None):
             if pause_result == 'opponent_left' or battle_end_result == 'opponent_left':
                 paused = False
                 global_vars.LAN_PAUSE_OPEN = False
+                stop_ingame_audio(restore_menu_music=True)
                 return 'opponent_left'
             if pause_result == 'back_to_menu' or battle_end_result == 'back_to_menu':
                 paused = False
                 global_vars.LAN_PAUSE_OPEN = False
+                stop_ingame_audio(restore_menu_music=True)
                 return 'back_to_menu'
             if pause_result == 'restart':
                 paused = False
                 global_vars.LAN_PAUSE_OPEN = False
+                pygame.mixer.stop()
                 return 'restart'
 
         else: # completely pause if only offline
@@ -2124,14 +2209,17 @@ def game(bg=None, net_client=None):
             if pause_result == 'opponent_left' or battle_end_result == 'opponent_left':
                 paused = False
                 global_vars.LAN_PAUSE_OPEN = False
+                stop_ingame_audio(restore_menu_music=True)
                 return 'opponent_left'
             if pause_result == 'back_to_menu' or battle_end_result == 'back_to_menu':
                 paused = False
                 global_vars.LAN_PAUSE_OPEN = False
+                stop_ingame_audio(restore_menu_music=True)
                 return 'back_to_menu'
             if pause_result == 'restart':
                 paused = False
                 global_vars.LAN_PAUSE_OPEN = False
+                pygame.mixer.stop()
                 return 'restart'
 
         
@@ -2444,20 +2532,7 @@ pygame.mixer.music.set_volume(0.8 * global_vars.MAIN_VOLUME)
 
 
 def menu():
-    
-    pygame.mixer.music.fadeout(1000)
-    pygame.time.set_timer(pygame.USEREVENT + 3, 1000)
-
-    pygame.mixer.music.stop()
-    pygame.mixer.music.load(MENU_MUSIC)
-    # Set volume based on mute state
-    if global_vars.MUTE:
-        pygame.mixer.music.set_volume(0)
-    else:
-        pygame.mixer.music.set_volume(global_vars.MAIN_VOLUME)
-    if not pygame.mixer.music.get_busy():
-        pygame.mixer.music.play(loops=-1, fade_ms=1500)  # Loop indefinitely
-    # print('playing music')
+    ensure_menu_music(fade_ms=1200)
 
     # background = main.pygame.transform.scale(
     #     pygame.image.load(r'assets\backgrounds\9.png').convert(), (main.width, main.height))
@@ -2489,6 +2564,7 @@ def menu():
                     # player chooses to leave the lobby.
                     main.multiplayer_menu()   # Minecraft-style Host / Join
                     _lan_connecting = False
+                    ensure_menu_music(fade_ms=1000)
 
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
@@ -2498,6 +2574,7 @@ def menu():
                 if single_button.is_clicked(event.pos):
                     global_vars.SINGLE_MODE_ACTIVE = True
                     main.player_selection()
+                    ensure_menu_music(fade_ms=1000)
             
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if menu_button.is_clicked(event.pos):
@@ -2508,6 +2585,7 @@ def menu():
                     _lan_connecting = True
                     main.multiplayer_menu()
                     _lan_connecting = False
+                    ensure_menu_music(fade_ms=1000)
                                  
             if event.type == pygame.MOUSEBUTTONDOWN:
                 pass
@@ -2523,6 +2601,7 @@ def menu():
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if campaign_button.is_clicked(event.pos):
                     fade(Animate_BG.waterfall_day_bg.frames[0], campaign, 300, True)
+                    ensure_menu_music(fade_ms=1000)
 
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if login_button.is_clicked(event.pos):
@@ -3917,7 +3996,7 @@ def info():
 
 
 def main_menu():
-    
+    ensure_menu_music(fade_ms=1200)
 
     # background = main.pygame.transform.scale(
         # pygame.image.load(r'assets\backgrounds\8.png').convert(), (main.width, main.height))
@@ -4226,7 +4305,7 @@ def settings(in_game=False):
                 if mute_rect.collidepoint(event.pos):
                     mute_clicked = not mute_clicked
                     global_vars.MUTE = mute_clicked
-                    pygame.mixer.music.set_volume(0 if global_vars.MUTE else global_vars.MAIN_VOLUME)
+                    sync_music_volume()
                 
                 # Volume drag start (knob or anywhere along the slider track)
                 if volume_button_rect.collidepoint(event.pos) or volume_bar_decor_rect.collidepoint(event.pos):
@@ -4278,7 +4357,7 @@ def settings(in_game=False):
             global_vars.MAIN_VOLUME = max(0.0, min(1.0, (volume_button_rect.x - volume_bar_x) / volume_span))
 
         volume_bar_rect = pygame.Rect(volume_bar_x, volume_bar_y, max(0, volume_button_rect.x - volume_bar_x), 20)
-        pygame.mixer.music.set_volume(0 if global_vars.MUTE else global_vars.MAIN_VOLUME)
+        sync_music_volume()
 
         # ====================== BACKGROUND ======================
         Animate_BG.waterfall_rainy_bg.display(screen, speed=50) if not global_vars.SMOOTH_BG else Animate_BG.smooth_waterfall_rainy_bg.display(screen, speed=50)

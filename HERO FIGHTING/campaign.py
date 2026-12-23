@@ -1059,6 +1059,11 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
         frozen_frame = None
 
     try:
+        try:
+            import gameloop as _gl
+            _gl.start_battle_music()
+        except Exception:
+            pass
         while True:
             global_vars.FRAME_COUNTER += 1
             now = pygame.time.get_ticks()
@@ -1066,8 +1071,19 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
 
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
+                    try:
+                        pygame.mixer.stop()
+                        pygame.mixer.music.stop()
+                    except Exception:
+                        pass
                     pygame.quit()
                     sys.exit()
+                if event.type == pygame.USEREVENT:
+                    try:
+                        import gameloop as _gl
+                        _gl.advance_battle_music_if_needed()
+                    except Exception:
+                        pass
 
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     if outcome is not None:
@@ -1138,6 +1154,8 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 for it in hero1.items:
                     if getattr(it, 'ingame_rect', None) and it.ingame_rect.collidepoint(mouse_pos):
                         it.update(mouse_pos, anchor='topleft', include_live_cd=True)
+                if selector_ref is not None and getattr(selector_ref, 'ingame_rect', None) and selector_ref.ingame_rect.collidepoint(mouse_pos):
+                    hero1.show_ingame_hero_tooltip(screen, mouse_pos, anchor='topleft', icon_surface=selector_ref.profile)
 
                 # 7. Pause button, Timer, Level Banner, and Wave HUD
                 campaign_ingame_button.draw(screen, mouse_pos)
@@ -1205,6 +1223,10 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
             clock.tick(FPS)
 
     finally:
+        try:
+            pygame.mixer.stop()
+        except Exception:
+            pass
         wm.cleanup()
         _clear_attacks()
         if global_vars.summon_display:
@@ -1248,8 +1270,18 @@ def start_campaign():
                     level += 1
                     continue
                 if game_res == 'change_hero':
+                    try:
+                        import gameloop as _gl
+                        _gl.stop_ingame_audio(restore_menu_music=True)
+                    except Exception:
+                        pass
                     break
                 # 'back_to_levels' or fallback
+                try:
+                    import gameloop as _gl
+                    _gl.stop_ingame_audio(restore_menu_music=True)
+                except Exception:
+                    pass
                 level = None
                 break
 

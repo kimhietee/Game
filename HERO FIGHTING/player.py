@@ -1094,6 +1094,12 @@ class Player(pygame.sprite.Sprite):
                 bonuses[typ] += val
 
         is_campaign = bool(getattr(self, 'is_campaign', False))
+        # Snapshot true pre-item base attributes once for live hero tooltip breakdowns
+        if not hasattr(self, '_base_strength'):
+            self._base_strength = float(self.strength)
+            self._base_intelligence = float(self.intelligence)
+            self._base_agility = float(self.agility)
+            self._base_speed = float(getattr(self, 'default_speed', self.speed))
         prev_max_health = self.max_health
         prev_max_mana = self.max_mana
         was_full_hp = abs(self.health - prev_max_health) < 1e-6
@@ -1132,6 +1138,11 @@ class Player(pygame.sprite.Sprite):
             self.mana_regen += self.calculate_regen(rate=self.mana_regen_per_int, stat=d_int_total)
         if d_agi_total != 0.0:
             self.basic_attack_damage += d_agi_total * self.agi_mult
+
+        # Snapshot attribute-derived pools BEFORE flat/% health, mana, and attack items
+        self._str_derived_max_health = float(self.max_health)
+        self._int_derived_max_mana = float(self.max_mana)
+        self._agi_derived_atk_dmg = float(self.basic_attack_damage)
 
         # ── Stage 4: Derived Flat ───────────────────────────────────────────
         self.max_health += bonuses.get('hp_flat', 0.0)
@@ -3940,6 +3951,251 @@ class Player(pygame.sprite.Sprite):
         
 
         # print(current_time_ticks, self.immortality_duration, self.immortality_activated)
+
+    def build_ingame_hero_tooltip_data(self):
+        """Build live, dynamically-updating (top_stats, item_stat_rows, trait_text) for in-game hero icon hover."""
+        import math
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        now_s = now_ms / 1000.0
+
+        def _fmt_num(val, dec=1):
+            r = round(float(val), dec)
+            if abs(r - int(round(r))) < 1e-6:
+                return f"{int(round(r))}"
+            return f"{r:g}"
+
+        def _fmt_split(base_v, total_v, dec=1):
+            delta = float(total_v) - float(base_v)
+            if abs(delta) < 0.05:
+                return _fmt_num(total_v, dec)
+            sign = "+" if delta > 0 else "-"
+            return f"{_fmt_num(base_v, dec)} {sign} {_fmt_num(abs(delta), dec)}"
+
+        base_str = float(getattr(self, '_base_strength', self.strength))
+        base_int = float(getattr(self, '_base_intelligence', self.intelligence))
+        base_agi = float(getattr(self, '_base_agility', self.agility))
+        base_spd = float(getattr(self, '_base_speed', getattr(self, 'default_speed', self.speed)))
+
+        str_hp = float(getattr(self, '_str_derived_max_health', self.max_health))
+        int_mana = float(getattr(self, '_int_derived_max_mana', self.max_mana))
+        agi_atk = float(getattr(self, '_agi_derived_atk_dmg', self.basic_attack_damage))
+
+        # Live movement speed (reflects Slow, Special speed boost, and item bonuses)
+        live_speed = float(self.speed)
+        if getattr(self, 'special_active', False) and not getattr(self, 'slowed', False):
+            live_speed = float(self.speed) * 1.1
+        spd_color = 'red' if live_speed < base_spd - 0.05 else ('green' if live_speed > base_spd + 0.05 else 'white')
+
+        # Live health/mana regeneration per second
+        live_hp_regen = float(self.get_effective_health_regen()) * FPS
+        live_mana_regen = float(self.mana_regen) * FPS
+        hp_regen_color = 'red' if now_ms < getattr(self, 'grievous_wounds_until', 0) else 'green'
+
+        # Live attack damage (includes Special mode bonus)
+        sp_atk_mult = global_vars.DEFAULT_BASIC_ATK_DMG_BONUS if getattr(self, 'special_active', False) else 1.0
+        live_atk_dmg = float(self.basic_attack_damage) * sp_atk_mult
+
+        top_stats = {
+            'Strength': (_fmt_split(base_str, self.strength, 1), 'red'),
+            'Intelligence': (_fmt_split(base_int, self.intelligence, 1), 'cyan'),
+            'Agility': (_fmt_split(base_agi, self.agility, 1), 'green'),
+            'Movement Speed': (_fmt_split(base_spd, live_speed, 2), spd_color),
+            'Max Health': (_fmt_split(str_hp, self.max_health, 1), 'red'),
+            'Max Mana': (_fmt_split(int_mana, self.max_mana, 1), 'cyan'),
+            'Health Regeneration': (f"{_fmt_num(live_hp_regen, 2)}/s", hp_regen_color),
+            'Mana Regeneration': (f"{_fmt_num(live_mana_regen, 2)}/s", 'cyan'),
+            'Attack Speed': (f"{int(round(self.attack_speed))}", 'white'),
+            'Base Attack Time': (f"{self.basic_attack_cooldown / 1000.0:.2f}s", 'white'),
+            'Attack Damage': (_fmt_split(agi_atk, live_atk_dmg, 1), 'red'),
+        }
+        if float(getattr(self, 'temp_hp', 0.0)) > 0.05:
+            top_stats['Temporary Health'] = (_fmt_num(self.temp_hp, 1), 'gold')
+
+        # Middle section: Item Stats (live non-base modifiers with mini item icons)
+        equipped = list(getattr(self, 'items', []) or [])
+
+        def _icon_for(*bonus_keys):
+            for it in equipped:
+                btypes = getattr(it, 'bonus_type', ()) or ()
+                if any(k in btypes for k in bonus_keys):
+                    return getattr(it, 'small_image', None) or getattr(it, 'image', None)
+            return None
+
+        item_rows = []
+
+        # Live effective Damage Reduction (base DR + active Disable Guard, capped at 40% PvP / 55% Campaign)
+        disable_dr = self._get_disable_guard_dr()
+        dr_mult = max(0.0, 1.0 - float(getattr(self, 'damage_reduce', 0.0))) * max(0.0, 1.0 - disable_dr)
+        max_dr = 0.55 if getattr(self, 'is_campaign', False) else 0.40
+        eff_dr = min(max_dr, max(0.0, 1.0 - dr_mult))
+        if eff_dr > 0.001:
+            dr_icon = _icon_for('dmg_reduce_per', 'disable_guard')
+            dr_txt = f"{_fmt_num(eff_dr * 100, 1)}%"
+            if eff_dr >= max_dr - 0.001:
+                dr_txt += " (Max)"
+            item_rows.append((dr_icon, 'Damage Reduction', dr_txt, 'green'))
+
+        if float(getattr(self, 'damage_return', 0.0)) > 0.001:
+            item_rows.append((_icon_for('dmg_return_per'), 'Damage Return', f"{_fmt_num(self.damage_return * 100, 1)}%", 'red'))
+
+        if float(getattr(self, 'damage_increase', 0.0)) > 0.001:
+            item_rows.append((_icon_for('dmg_increase_per'), 'Damage Taken', f"+{_fmt_num(self.damage_increase * 100, 1)}%", 'red'))
+
+        # Live Outgoing Damage (dynamically reflects Unbound Shackle 0% lock & campaign buffs)
+        if now_ms < getattr(self, 'outgoing_damage_zero_until', 0):
+            item_rows.append((_icon_for('unbound_shackle'), 'Outgoing Damage', "0% (Locked)", 'red'))
+        else:
+            eff_out = (1.0 + float(getattr(self, 'outgoing_damage_per', 0.0))) * float(getattr(self, 'campaign_damage_mult', 1.0)) - 1.0
+            if abs(eff_out) > 0.001:
+                sign = "+" if eff_out > 0 else ""
+                col = 'green' if eff_out > 0 else 'red'
+                item_rows.append((_icon_for('outgoing_damage_per'), 'Outgoing Damage', f"{sign}{_fmt_num(eff_out * 100, 1)}%", col))
+
+        # Live Spell Power
+        sp_val = float(getattr(self, 'spell_power', 0.0))
+        if abs(sp_val) > 0.001:
+            sign = "+" if sp_val > 0 else ""
+            col = 'cyan' if sp_val > 0 else 'red'
+            item_rows.append((_icon_for('spell_power_per', 'spell_dmg_per'), 'Spell Power', f"{sign}{_fmt_num(sp_val * 100, 1)}%", col))
+
+        # Live Healing Received (includes Grievous Wounds debuff dynamically!)
+        eff_heal_delta = float(self.get_heal_multiplier()) - 1.0
+        if abs(eff_heal_delta) > 0.005:
+            sign = "+" if eff_heal_delta > 0 else ""
+            col = 'green' if eff_heal_delta > 0 else 'red'
+            item_rows.append((_icon_for('heal_received_per'), 'Healing Received', f"{sign}{_fmt_num(eff_heal_delta * 100, 1)}%", col))
+
+        if float(getattr(self, 'mana_reduce_effective', 0.0)) > 0.001:
+            item_rows.append((_icon_for('mana_reduce_per'), 'Mana Cost Reduction', f"{_fmt_num(self.mana_reduce_effective * 100, 1)}%", 'cyan'))
+
+        if float(getattr(self, 'cd_reduce_effective', 0.0)) > 0.001:
+            item_rows.append((_icon_for('cd_reduce_per'), 'Cooldown Reduction', f"{_fmt_num(self.cd_reduce_effective * 100, 1)}%", 'cyan'))
+
+        if float(getattr(self, 'lifesteal', 0.0)) > 0.001:
+            item_rows.append((_icon_for('lifesteal_per'), 'Lifesteal', f"{_fmt_num(self.lifesteal * 100, 1)}%", 'green'))
+
+        if float(getattr(self, 'spell_lifesteal', 0.0)) > 0.001:
+            item_rows.append((_icon_for('spell_lifesteal_per'), 'Spell Lifesteal', f"{_fmt_num(self.spell_lifesteal * 100, 1)}%", 'cyan'))
+
+        if float(getattr(self, 'mana_refund', 0.0)) > 0.001:
+            item_rows.append((_icon_for('mana_refund_per'), 'Mana Refund', f"{_fmt_num(self.mana_refund * 100, 1)}%", 'cyan'))
+
+        # Combined Mana Burn / Damage
+        mb_flat = getattr(self, 'mana_burn_flat', [0, 0])
+        if mb_flat and mb_flat[0] > 0:
+            item_rows.append((
+                _icon_for('mana_burn_flat', 'mana_burn_flat_dmg_per'),
+                'Mana Burn / Damage',
+                f"{_fmt_num(mb_flat[0], 1)} / {_fmt_num(mb_flat[1] * 100, 1)}%",
+                'red',
+            ))
+
+        # Combined Critical Chance / Damage (100% base + bonus crit damage)
+        if float(getattr(self, 'crit_chance', 0.0)) > 0.001:
+            item_rows.append((
+                _icon_for('crit_chance_per', 'crit_dmg_per'),
+                'Critical Chance / Damage',
+                f"{_fmt_num(self.crit_chance * 100, 1)}% / {_fmt_num((1.0 + self.crit_damage) * 100, 1)}%",
+                'orange',
+            ))
+
+        if float(getattr(self, 'special_increase', 0.0)) > 0.001:
+            item_rows.append((_icon_for('sp_increase_per'), 'Special Gain', f"+{_fmt_num(self.special_increase * 100, 1)}%", 'gold'))
+
+        if float(getattr(self, 'special_duration_per', 0.0)) > 0.001:
+            item_rows.append((_icon_for('sp_duration_per'), 'Special Duration', f"+{_fmt_num(self.special_duration_per * 100, 1)}%", 'gold'))
+
+        if getattr(self, 'has_venom_vial', False):
+            item_rows.append((_icon_for('grievous_wounds'), 'Grievous Wounds', f"-{_fmt_num(self.grievous_wounds_apply * 100, 1)}% Healing", 'red'))
+
+        if float(getattr(self, 'shatter_cleaver_shielded', 0.0)) > 0.001:
+            item_rows.append((
+                _icon_for('shatter_cleaver', 'shatter_cleaver_base'),
+                'Shield Bonus Damage',
+                f"+{_fmt_num(self.shatter_cleaver_shielded * 100, 1)}% / +{_fmt_num(self.shatter_cleaver_unshielded * 100, 1)}%",
+                'orange',
+            ))
+
+        if getattr(self, 'has_iron_bulwark', False):
+            dg_txt = f"{_fmt_num(disable_dr * 100, 1)}% Active" if disable_dr > 0 else "8%-20%"
+            item_rows.append((_icon_for('disable_guard'), 'Disable Guard', dg_txt, 'orange'))
+
+        if float(getattr(self, 'titans_fang_pct', 0.0)) > 0.001:
+            item_rows.append((_icon_for('max_hp_on_hit'), 'Target Max Health Damage', f"{_fmt_num(self.titans_fang_pct * 100, 1)}%", 'red'))
+
+        if float(getattr(self, 'mercy_flintlock_max', 0.0)) > 0.001:
+            item_rows.append((_icon_for('execute_basic_atk'), 'Execute Basic Attack', f"up to +{_fmt_num(self.mercy_flintlock_max * 100, 1)}%", 'orange'))
+
+        # Passive cooldown items (live Ready / Xs status)
+        seen_passives = set()
+        for it in equipped:
+            if getattr(it, 'category', 'normal') == 'passive' and getattr(it, 'cooldown', 0) > 0:
+                if it.name in seen_passives:
+                    continue
+                seen_passives.add(it.name)
+                rem = float(it.cooldown) - (now_s - float(getattr(it, 'last_used', -9999)))
+                if rem > 0:
+                    st_txt, st_col = f"{math.ceil(rem)}s", 'red'
+                else:
+                    st_txt, st_col = "Ready", 'green'
+                item_rows.append((getattr(it, 'small_image', None) or getattr(it, 'image', None), it.name, st_txt, st_col))
+
+        # Bottom section: Hero Trait
+        hero_name = self.__class__.__name__.replace('_', ' ')
+        trait_text = ""
+        try:
+            from heroes import HERO_INFO
+            info_str = HERO_INFO.get(hero_name, "")
+            if "Trait: " in info_str:
+                trait_text = info_str.split("Trait: ")[-1]
+        except Exception:
+            pass
+        trait_block = ("Trait:@" + trait_text) if trait_text else None
+
+        return hero_name, top_stats, item_rows, trait_block
+
+    def show_ingame_hero_tooltip(self, screen, mouse_pos, anchor='topleft', icon_surface=None):
+        """Render the cached, live-updating Dota 2-style hero tooltip when hovering the in-game hero icon."""
+        from button import DisplaySkillInfo
+        import heroes as _heroes_mod
+
+        hero_name, top_stats, item_rows, trait_block = self.build_ingame_hero_tooltip_data()
+        cache_key = (
+            hero_name,
+            tuple(top_stats.items()),
+            tuple((lbl, val, col) for _, lbl, val, col in item_rows),
+            trait_block,
+            anchor,
+        )
+        if getattr(self, '_ingame_hero_tooltip', None) is None or cache_key != getattr(self, '_ingame_hero_tooltip_key', None):
+            icon_src = icon_surface
+            if icon_src is None:
+                try:
+                    _, _, icon_src = _heroes_mod.get_hero_display_info(self.__class__)
+                except Exception:
+                    icon_src = None
+            self._ingame_hero_tooltip = DisplaySkillInfo(
+                image_path=_heroes_mod.text_box_img,
+                pos=mouse_pos,
+                skill_name=hero_name,
+                skill_icon_path=icon_src,
+                stats=top_stats,
+                info_text=trait_block,
+                font_path=global_vars.FONT_PATH,
+                font_size=_heroes_mod.font_size * 1.1,
+                text_color='white',
+                anchor=anchor,
+                text_scale=1.05,
+                columns=2,
+                stat_font_bump=2,
+                item_stat_rows=item_rows if item_rows else None,
+                item_section_title="Item Stats",
+            )
+            self._ingame_hero_tooltip_key = cache_key
+        else:
+            self._ingame_hero_tooltip.set_pos(mouse_pos, anchor=anchor)
+
+        self._ingame_hero_tooltip.drawing_info(screen)
 
     def show_skill_info(self, screen, mouse_pos):
         if not self.special_active:

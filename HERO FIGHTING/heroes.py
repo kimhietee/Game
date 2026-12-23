@@ -2084,16 +2084,16 @@ class Item:
             "elixir_restore_hp": "Elixir Heal",
             "elixir_restore_mana": "Elixir Mana",
             "unbound_shackle": "Unbound Shackle",
-            "hp_per": "Max HP",
-            "hp_flat": "Max HP",
-            "hp_regen_per": "HP Regen",
-            "hp_regen_flat": "HP Regen",
+            "hp_per": "Max Health",
+            "hp_flat": "Max Health",
+            "hp_regen_per": "Health Regeneration",
+            "hp_regen_flat": "Health Regeneration",
             "mana_per": "Max Mana",
             "mana_flat": "Max Mana",
-            "mana_regen_per": "Mana Regen",
-            "mana_regen_flat": "Mana Regen",
-            "mana_refund_per": "Mana Steal",
-            "mana_reduce_per": "Mana Cost Red.",
+            "mana_regen_per": "Mana Regeneration",
+            "mana_regen_flat": "Mana Regeneration",
+            "mana_refund_per": "Mana Refund",
+            "mana_reduce_per": "Mana Cost Reduction",
             "atk_per": "Attack Damage",
             "atk_flat": "Attack Damage",
             "atk_speed_flat": "Attack Speed",
@@ -2103,20 +2103,20 @@ class Item:
             "outgoing_damage_per": "Outgoing Damage",
             "heal_received_per": "Healing Received",
             "sp_duration_per": "Special Duration",
-            "move_speed_flat": "Move Speed",
+            "move_speed_flat": "Movement Speed",
             "crit_chance_per": "Critical Chance",
             "crit_dmg_per": "Critical Damage",
-            "max_hp_on_hit": "Target Max HP Dmg",
-            "execute_basic_atk": "Execute Basic ATK",
-            "shatter_cleaver": "Shielded Bonus Dmg",
-            "shatter_cleaver_base": "Base Bonus Dmg",
+            "max_hp_on_hit": "Target Max Health Damage",
+            "execute_basic_atk": "Execute Basic Attack",
+            "shatter_cleaver": "Shielded Bonus Damage",
+            "shatter_cleaver_base": "Base Bonus Damage",
             "dmg_reduce_per": "Damage Reduction",
             "dmg_increase_per": "Damage Taken",
             "dmg_return_per": "Damage Return",
             "lifesteal_per": "Lifesteal",
             "health_cost_per": "Health Cost",
-            "move_speed_per": "Move Speed",
-            "cd_reduce_per": "Cooldown Red.",
+            "move_speed_per": "Movement Speed",
+            "cd_reduce_per": "Cooldown Reduction",
             "sp_increase_per": "Special Gain",
             "mana_burn_per": "Mana Burn",
             "mana_burn_per_dmg": "Burn Damage",
@@ -2218,6 +2218,7 @@ class Item:
                 anchor=anchor,
                 text_scale=1.1,
                 columns=cols,
+                stat_font_bump=2,
             )
             self._tooltip_cache_key = cache_key
         else:
@@ -2479,14 +2480,13 @@ def build_hero_display_cache():
             'Strength': (f"{str_val}", 'red'),
             'Intelligence': (int_val, 'cyan'),
             'Agility': (agi_val, 'green'),
-            'Move Speed': (round(move_speed, 2), 'white'),
-            'Health': (int(max_health), 'red'),
-            'Mana': (int(max_mana), 'cyan'),
-            'Health Regen': (round(hp_regen + str_val * 0.05, 2), 'green'),
-            'Mana Regen': (round(mana_regen + int_val * 0.05, 2), 'cyan'),
+            'Movement Speed': (round(move_speed, 2), 'white'),
+            'Max Health': (int(max_health), 'red'),
+            'Max Mana': (int(max_mana), 'cyan'),
+            'Health Regeneration': (round(hp_regen + str_val * 0.05, 2), 'green'),
+            'Mana Regeneration': (round(mana_regen + int_val * 0.05, 2), 'cyan'),
             'Attack Speed': (atk_spd, 'white'),
             'Base Attack Time': (f"{atk_time // 100 / 10}s", 'white'),
-            'Attack Speed Modifier': (atk_spd_mod, 'white'),
             'Attack Damage': (round(basic_damage, 2), 'red'),
         }
 
@@ -2826,6 +2826,7 @@ class PlayerSelector:
             color = black
 
         rect = profile.get_rect(center=center_pos)
+        self.ingame_rect = rect
         decor = pygame.Rect(rect.centerx - offset[0], rect.centery - offset[1], border[0], border[1])
         pygame.draw.rect(screen, color, decor)
         screen.blit(profile, rect)
@@ -4547,8 +4548,8 @@ def player_selection(net_client=None):
                         for h in hero2_group:
                             h.apply_item_bonuses()
 
-                    pygame.mixer.music.fadeout(1000)
-                    pygame.time.set_timer(pygame.USEREVENT + 1, 1000)
+                    pygame.mixer.music.fadeout(600)
+                    pygame.time.set_timer(pygame.USEREVENT + 1, 0)
 
                     reset_all()
                     

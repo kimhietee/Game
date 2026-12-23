@@ -693,7 +693,8 @@ class DisplaySkillInfo:
     def __init__(self, image_path, pos, skill_name, font_path=None, font_size=16, 
                  skill_icon_path=None, stats=None, info_text=None,
                  text_color='white', padding=(20, 20), min_size=(150, 100), 
-                 anchor='topleft', fixed_size=None, text_scale=1.0, columns=1):
+                 anchor='topleft', fixed_size=None, text_scale=1.0, columns=1,
+                 stat_font_bump=0, item_stat_rows=None, item_section_title="Item Stats"):
         """
         Initialize enhanced skill info display.
         """
@@ -713,11 +714,14 @@ class DisplaySkillInfo:
         self.pos = pos
         self.columns = max(1, columns)  # Ensure at least 1 column
         
-        # Font setup (title larger, base default, stats smaller)
+        # Font setup (title larger, base for description, small for Type, stat optionally bumped +1/+2px)
         self.base_font_size = int(font_size * text_scale)
+        small_sz = int(self.base_font_size * 0.92) if font_path else int(self.base_font_size * 0.9)
+        stat_sz = small_sz + int(stat_font_bump or 0)
         self.font = global_vars.get_font(self.base_font_size, font_path) if font_path else global_vars.get_font(self.base_font_size)
         self.font_large = global_vars.get_font(int(self.base_font_size * 1.4), font_path) if font_path else global_vars.get_font(int(self.base_font_size * 1.5))
-        self.font_small = global_vars.get_font(int(self.base_font_size * 0.92), font_path) if font_path else global_vars.get_font(int(self.base_font_size * 0.9))
+        self.font_small = global_vars.get_font(small_sz, font_path) if font_path else global_vars.get_font(small_sz)
+        self.font_stat = global_vars.get_font(stat_sz, font_path) if font_path else global_vars.get_font(stat_sz)
         self.text_color = self._parse_color(text_color)
         
         # Load and process skill icon
@@ -776,8 +780,9 @@ class DisplaySkillInfo:
                     stat_color = 'red'
 
                 color = self._parse_color(stat_color)
-                stat_name_surf = self.font_small.render(f"{stat_name}: ", global_vars.TEXT_ANTI_ALIASING, self.text_color)
-                stat_value_surf = self.font_small.render(str(stat_value), global_vars.TEXT_ANTI_ALIASING, color)
+                row_font = self.font_small if stat_name == "Type" else self.font_stat
+                stat_name_surf = row_font.render(f"{stat_name}: ", global_vars.TEXT_ANTI_ALIASING, self.text_color)
+                stat_value_surf = row_font.render(str(stat_value), global_vars.TEXT_ANTI_ALIASING, color)
                 all_stats.append((stat_name_surf, stat_value_surf))
             
             # Distribute stats into columns
@@ -810,7 +815,33 @@ class DisplaySkillInfo:
                 col_spacing = 20
                 self.max_content_width = max(self.max_content_width, sum(col_widths) + (len(col_widths) - 1) * col_spacing)
                 # Total height is the max height among columns
-                self.total_content_height += max(col_heights) if col_heights else 0
+                self.total_content_height += (max(col_heights) + 10) if col_heights else 0
+
+        # Middle section: Item Stats rows (optional list of (icon_surf, label, value, color))
+        self.item_section_header = None
+        self.item_stat_surfaces = []
+        if item_stat_rows:
+            self.item_section_header = self.font_stat.render(
+                str(item_section_title), global_vars.TEXT_ANTI_ALIASING, self._parse_color('gold')
+            )
+            self.max_content_width = max(self.max_content_width, self.item_section_header.get_width())
+            self.total_content_height += 12 + self.item_section_header.get_height() + 4
+            icon_dim = max(12, self.font_stat.get_height())
+            for row in item_stat_rows:
+                icon_src, r_label, r_val, r_col = row
+                mini_icon = None
+                if icon_src is not None:
+                    try:
+                        mini_icon = pygame.transform.smoothscale(icon_src, (icon_dim, icon_dim))
+                    except Exception:
+                        mini_icon = None
+                lbl_surf = self.font_stat.render(f"{r_label}: ", global_vars.TEXT_ANTI_ALIASING, self.text_color)
+                val_surf = self.font_stat.render(str(r_val), global_vars.TEXT_ANTI_ALIASING, self._parse_color(r_col))
+                row_w = (icon_dim + 6 if mini_icon is not None else 0) + lbl_surf.get_width() + val_surf.get_width()
+                row_h = max(icon_dim if mini_icon is not None else 0, lbl_surf.get_height(), val_surf.get_height())
+                self.item_stat_surfaces.append((mini_icon, lbl_surf, val_surf, row_h))
+                self.max_content_width = max(self.max_content_width, row_w)
+                self.total_content_height += row_h + 4
 
         # Info text
         self.info_lines = []
@@ -831,8 +862,8 @@ class DisplaySkillInfo:
                     self.total_content_height += info_surf.get_height() + 5
 
         # gap between sections
-        if self.stat_surfaces and self.info_lines:
-            self.total_content_height += 2
+        if (self.stat_surfaces or self.item_stat_surfaces) and self.info_lines:
+            self.total_content_height += 10
         
         # Calculate background size
         if fixed_size:
@@ -911,6 +942,22 @@ class DisplaySkillInfo:
                 max_col_height = max(max_col_height, col_y - y)
             
             y += max_col_height
+
+        # 2b) Middle Item Stats section (optional, with mini item icons)
+        if self.item_section_header is not None and self.item_stat_surfaces:
+            y += 12
+            screen.blit(self.item_section_header, (x_base, y))
+            y += self.item_section_header.get_height() + 4
+            for mini_icon, lbl_surf, val_surf, row_h in self.item_stat_surfaces:
+                rx = x_base
+                if mini_icon is not None:
+                    iy = y + (row_h - mini_icon.get_height()) // 2
+                    screen.blit(mini_icon, (rx, iy))
+                    rx += mini_icon.get_width() + 6
+                ty = y + (row_h - lbl_surf.get_height()) // 2
+                screen.blit(lbl_surf, (rx, ty))
+                screen.blit(val_surf, (rx + lbl_surf.get_width(), ty))
+                y += row_h + 4
 
         # 3) Info text lines below
         if self.info_lines:

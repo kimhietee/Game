@@ -1844,8 +1844,9 @@ item_data = loader.loadFile(item_data)
 # print(item_data["items"])
 
 class Item:
-    def __init__(self, name, image_path, bonus_type, bonus_value, description="", cooldown=0, attack_frames=None, attack_count=None, attack_frame_duration=100, attack_repeat=1, starts_at_zero=False, size=1, sound_path=None, frame_type="frames"):
+    def __init__(self, name, image_path, bonus_type, bonus_value, description="", cooldown=0, attack_frames=None, attack_count=None, attack_frame_duration=100, attack_repeat=1, starts_at_zero=False, size=1, sound_path=None, frame_type="frames", category="normal"):
         self.name = name
+        self.category = (category or "normal").lower()
         self.image = pygame.transform.scale(pygame.image.load(resource_path(image_path)).convert_alpha(), (75, 75))
         self.small_image = pygame.transform.scale(self.image, (25, 25))
         self.bonus_type = bonus_type  # list, e.g., ["str_per", "str_flat", "hp_regen_per"]
@@ -1855,6 +1856,7 @@ class Item:
         self.description = description  # Optional description
         self.cooldown = cooldown  # in seconds
         self.last_used = -self.cooldown if self.cooldown > 0 else 0  # timestamp in seconds
+        self._wrench_init = False
 
         # for items with ability
         self.last_used_time = -cooldown  # raw pygame.time.get_ticks() value when used
@@ -1864,6 +1866,7 @@ class Item:
 
 
         # Attack display properties
+        self.attack_frames = None
         if attack_frames is not None: # load frames if provided
             if attack_count == "immortality_count": # THERES NO OTHER WAY :(
                 attack_count = (5, 10)
@@ -1879,6 +1882,10 @@ class Item:
 
         # Auto-generate display_info (user-friendly strings)
         self.display_info = self.generate_display_info()
+
+    def is_ability_item(self) -> bool:
+        """Return True for Passive or Active ability items subject to the 2-slot limit."""
+        return self.category in ("passive", "active")
 
     
     def load_img_frames_v2(self, folder:str, count:int | tuple, starts_at_zero=False, size=1, typ='frames', flipped=False, rotate=0):
@@ -1941,9 +1948,13 @@ class Item:
 
             # Ability
             "heal_when_low": "Convalescent",
-            "extra_temp_hp": "Absorption",
+            "extra_temp_hp": "Start Shield",
+            "banner_temp_hp": "Banner Shield",
             "immortality": "Immortality",
             "temp_hp_increase": "Safeguard",
+            "elixir_restore_hp": "Elixir Heal",
+            "elixir_restore_mana": "Elixir Mana",
+            "unbound_shackle": "Unbound Shackle",
 
             # Health / Mana
             "hp_per": "Max HP",
@@ -1970,6 +1981,10 @@ class Item:
             "move_speed_flat": "Move Speed",
             "crit_chance_per": "Critical Chance",
             "crit_dmg_per": "Critical Damage",
+            "max_hp_on_hit": "Target Max HP Dmg",
+            "execute_basic_atk": "Execute Basic ATK",
+            "shatter_cleaver": "Shielded Bonus Dmg",
+            "shatter_cleaver_base": "Base Bonus Dmg",
 
             # Defensive / Utility / Special
             "dmg_reduce_per": "Damage Reduction",
@@ -1981,11 +1996,13 @@ class Item:
             "cd_reduce_per": "Cooldown Reduction",
             "sp_increase_per": "Special Increase",
             "mana_burn_per": "Mana Burn",
-            "mana_burn_per_dmg": "Mana Burn to Damage",
+            "mana_burn_per_dmg": "Burn Damage",
             "mana_burn_flat": "Mana Burn",
-            "mana_burn_flat_dmg_per": "Mana Burn to Damage", # force display at percentage
+            "mana_burn_flat_dmg_per": "Burn Damage", # force display at percentage
             "spell_lifesteal_per": "Spell Lifesteal",
-            "spawn_flame": "Heat Wave"
+            "spawn_flame": "Heat Wave",
+            "grievous_wounds": "Grievous Wounds",
+            "disable_guard": "Disable Guard",
         }
         
         # Types that are abilities and should not show values
@@ -1993,9 +2010,15 @@ class Item:
             "heal_when_low": "passive",
             "immortality": "passive",
             "temp_hp_increase": "passive",
-            "spawn_flame": "passive"
+            "spawn_flame": "passive",
+            "unbound_shackle": "passive",
+            "disable_guard": "passive",
             }
         
+        pct_types = {
+            "grievous_wounds", "shatter_cleaver", "shatter_cleaver_base",
+            "max_hp_on_hit", "execute_basic_atk", "spell_power_per",
+        }
         info_list = []
         for typ, val in self.info.items():
             nice_name = display_map.get(typ, typ.replace("_", " ").title())  # Fallback to capitalized type
@@ -2003,15 +2026,16 @@ class Item:
                 info_list.append(f"{nice_name} - {ability_types[typ]} ability")
             else:
                 sign = "+" if val > 0 else ""
-                if "_per" in typ:  # Percentage
-                    formatted_val = f"{sign}{val * 100:.0f}%"
+                if "_per" in typ or typ in pct_types:  # Percentage
+                    formatted_val = f"{sign}{round(val * 100, 1):g}%"
                 else:  # Flat
                     formatted_val = f"{sign}{val:g}"  # :g trims decimals
                 info_list.append(f"{nice_name}: {formatted_val}")
         return info_list
 
     def _stat_color(self, typ, val):
-        if typ in ("heal_when_low", "immortality", "temp_hp_increase", "spawn_flame"):
+        if typ in ("heal_when_low", "immortality", "temp_hp_increase", "spawn_flame",
+                   "unbound_shackle", "elixir_restore_hp", "elixir_restore_mana"):
             return 'orange'
         if val < 0 or typ in ("dmg_increase_per", "health_cost_per"):
             return 'red'
@@ -2019,11 +2043,12 @@ class Item:
                    "mana_reduce_per", "int_per", "int_flat", "spell_power_per", "spell_dmg_per", "cd_reduce_per",
                    "sp_increase_per", "sp_duration_per", "spell_lifesteal_per"):
             return 'cyan'
-        if typ in ("crit_chance_per", "crit_dmg_per"):
+        if typ in ("crit_chance_per", "crit_dmg_per", "shatter_cleaver", "shatter_cleaver_base",
+                   "execute_basic_atk", "disable_guard"):
             return 'orange'
         if typ in ("atk_per", "atk_flat", "atk_speed_flat", "atk_speed_per", "str_per", "str_flat",
                    "dmg_return_per", "mana_burn_per", "mana_burn_per_dmg", "mana_burn_flat",
-                   "mana_burn_flat_dmg_per"):
+                   "mana_burn_flat_dmg_per", "max_hp_on_hit", "grievous_wounds"):
             return 'red'
         return 'green'
 
@@ -2038,9 +2063,13 @@ class Item:
             "all_stats_per": "All Stats",
             "all_stats_flat": "All Stats",
             "heal_when_low": "Convalescent",
-            "extra_temp_hp": "Absorption",
+            "extra_temp_hp": "Start Shield",
+            "banner_temp_hp": "Banner Shield",
             "immortality": "Immortality",
             "temp_hp_increase": "Safeguard",
+            "elixir_restore_hp": "Elixir Heal",
+            "elixir_restore_mana": "Elixir Mana",
+            "unbound_shackle": "Unbound Shackle",
             "hp_per": "Max HP",
             "hp_flat": "Max HP",
             "hp_regen_per": "HP Regen",
@@ -2063,6 +2092,10 @@ class Item:
             "move_speed_flat": "Move Speed",
             "crit_chance_per": "Critical Chance",
             "crit_dmg_per": "Critical Damage",
+            "max_hp_on_hit": "Target Max HP Dmg",
+            "execute_basic_atk": "Execute Basic ATK",
+            "shatter_cleaver": "Shielded Bonus Dmg",
+            "shatter_cleaver_base": "Base Bonus Dmg",
             "dmg_reduce_per": "Damage Reduction",
             "dmg_increase_per": "Damage Taken",
             "dmg_return_per": "Damage Return",
@@ -2077,8 +2110,17 @@ class Item:
             "mana_burn_flat_dmg_per": "Burn Damage",
             "spell_lifesteal_per": "Spell Lifesteal",
             "spawn_flame": "Heat Wave",
+            "grievous_wounds": "Grievous Wounds",
+            "disable_guard": "Disable Guard",
         }
-        ability_types = {"heal_when_low", "immortality", "temp_hp_increase", "spawn_flame"}
+        ability_types = {
+            "heal_when_low", "immortality", "temp_hp_increase", "spawn_flame",
+            "unbound_shackle", "disable_guard",
+        }
+        pct_types = {
+            "grievous_wounds", "shatter_cleaver", "shatter_cleaver_base",
+            "max_hp_on_hit", "execute_basic_atk", "spell_power_per",
+        }
 
         stats = {}
         for typ, val in self.info.items():
@@ -2087,7 +2129,7 @@ class Item:
                 formatted_val = "Passive"
             else:
                 sign = "+" if val > 0 else ""
-                formatted_val = f"{sign}{val * 100:.0f}%" if "_per" in typ else f"{sign}{val:g}"
+                formatted_val = f"{sign}{round(val * 100, 1):g}%" if ("_per" in typ or typ in pct_types) else f"{sign}{val:g}"
             # Avoid overwriting when flat + % share the same display label
             if label in stats:
                 prev_val, prev_col = stats[label]
@@ -2199,8 +2241,6 @@ items = []
 
 
 for item in item_data["items"]:
-    # print(item)
-    # print(item["image_path"])
     items.append(Item(
         name=item.get("name", "Unnamed Item"),
         image_path=item.get("image_path", ""),
@@ -2215,7 +2255,8 @@ for item in item_data["items"]:
         starts_at_zero=item.get("starts_at_zero", False),
         size=item.get("size", 1),
         sound_path=item.get("sound_path"),
-        frame_type=item.get("frame_type")
+        frame_type=item.get("frame_type"),
+        category=item.get("category", "normal")
     ))
 
 

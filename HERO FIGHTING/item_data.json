@@ -2,214 +2,225 @@
   "items": [
     {
       "name": "Curse of Warlord",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_15.png",
-      "bonus_type": ["dmg_return_per", "move_speed_per", "hp_flat"],
-      "bonus_value": [0.25, 0.07, 12],
-      "description": "Returns 25% of damage taken to attacker."
+      "bonus_type": ["dmg_return_per", "hp_flat"],
+      "bonus_value": [0.15, 15.0],
+      "description": "Returns 15% of damage taken to the attacker."
     },
     {
       "name": "War Helmet",
+      "category": "normal",
       "image_path": "assets/item icons/in use/Icons_40.png",
       "bonus_type": ["str_per", "str_flat", "hp_regen_per"],
       "bonus_value": [0.1, 4.0, 0.08]
     },
     {
       "name": "Tough Stone",
+      "category": "normal",
       "image_path": "assets/item icons/in use/Icons_14.png",
       "bonus_type": ["dmg_reduce_per", "hp_flat", "move_speed_per"],
-      "bonus_value": [0.15, 5.0, -0.1],
-      "description": "Reduces damage taken@but lowers movement speed."
+      "bonus_value": [0.20, 10.0, -0.10],
+      "description": "Reduces incoming damage by 20%@but lowers movement speed."
     },
     {
       "name": "Undead Marrow",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_40.png",
-      "bonus_type": ["lifesteal_per", "dmg_increase_per"],
-      "bonus_value": [0.25, 0.05],
-      "description": "Heals the attacker for 25% of the@attack damage dealt to enemy but@increases damage taken from enemies."
-
+      "bonus_type": ["lifesteal_per", "atk_flat"],
+      "bonus_value": [0.20, 0.3],
+      "description": "Heals for 20% of basic attack damage dealt@(20% effective vs non-heroes)."
     },
     {
       "name": "Enchanted Bracelet",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_39.png",
       "bonus_type": ["spell_lifesteal_per", "int_flat"],
-      "bonus_value": [0.25, 4],
-      "description": "Heals the attacker for 25% of the@spell damage dealt to enemy."
-
+      "bonus_value": [0.20, 4.0],
+      "description": "Heals for 20% of spell damage dealt@(20% effective vs non-heroes)."
     },
     {
       "name": "Vitality Booster",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_23.png",
       "bonus_type": ["hp_per", "hp_flat", "hp_regen_flat"],
-      "bonus_value": [0.1, 5.0, 0.1]
+      "bonus_value": [0.20, 5.0, 0.3]
     },
     {
       "name": "Mysterious Mushroom",
+      "category": "normal",
       "image_path": "assets/item icons/in use/Icons_08.png",
-      "bonus_type": ["hp_regen_per", "mana_regen_per"],
-      "bonus_value": [-0.3, 0.3],
-      "description": "Greatly increases mana regeneration@at the cost of health regeneration."
+      "bonus_type": ["outgoing_damage_per", "dmg_increase_per"],
+      "bonus_value": [0.25, 0.20],
+      "description": "Amplifies all hero damage dealt by 25%,@but increases damage taken by 20%."
     },
-
-
-
-
     {
       "name": "Cheese",
+      "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_12.png",
-      "bonus_type": ["sp_increase_per"],
-      "bonus_value": [0.6],
-      "description": "Special meter fills 60% faster."
+      "bonus_type": ["sp_increase_per", "sp_duration_per"],
+      "bonus_value": [0.50, 0.10],
+      "description": "Special meter fills 50% faster@and drains 10% slower."
     },
     {
       "name": "Crimson Hearthstone",
+      "category": "normal",
       "image_path": "assets/item icons/gems/Icons_15.png",
       "bonus_type": ["hp_flat", "dmg_reduce_per", "hp_regen_per"],
-      "bonus_value": [25.0, 0.05, 0.05]
+      "bonus_value": [15.0, 0.07, 0.07]
     },
     {
       "name": "Azure Myststone",
+      "category": "normal",
       "image_path": "assets/item icons/gems/Icons_11.png",
-      "bonus_type": ["mana_flat", "spell_lifesteal_per", "spell_dmg_per"],
-      "bonus_value": [25.0, 0.05, 0.05]
+      "bonus_type": ["mana_flat", "spell_lifesteal_per", "spell_power_per"],
+      "bonus_value": [30.0, 0.07, 0.07]
     },
     {
       "name": "Verdant Fury",
+      "category": "normal",
       "image_path": "assets/item icons/gems/Icons_03.png",
       "bonus_type": ["atk_flat", "atk_speed_per", "move_speed_per"],
-      "bonus_value": [0.25, 0.05, 0.05]
+      "bonus_value": [0.8, 0.07, 0.07]
     },
     {
-      "name": "Elixir",
-      "image_path": "assets/item icons/in use/Icons_30.png",
-      "bonus_type": ["hp_regen_flat", "mana_regen_flat", "move_speed_per"],
-      "bonus_value": [0.3, 0.3, 0.05]
+      "name": "Unwavering Banner",
+      "category": "normal",
+      "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
+      "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
+      "bonus_value": [10.0, 20.0, 10.0],
+      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20."
     },
     {
       "name": "Energy Booster",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_43.png",
       "bonus_type": ["mana_per", "mana_flat", "mana_regen_flat"],
-      "bonus_value": [0.1, 5.0, 0.1]
+      "bonus_value": [0.20, 5.0, 0.3]
     },
     {
       "name": "Mana Essence",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_26.png",
       "bonus_type": ["mana_refund_per"],
-      "bonus_value": [0.60],
-      "description": "Converts 60% damage dealt to enemy into@mana and grants to the attacker."
+      "bonus_value": [0.36],
+      "description": "Restores 36% of hero damage dealt as mana@(20% effective vs non-heroes)."
     },
-
-
-
-
-
     {
       "name": "Mana Leech",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_21.png",
       "bonus_type": ["mana_burn_flat", "mana_burn_flat_dmg_per"],
-      "bonus_value": [5, 0.10],
-      "description": "Burns 5 mana for every attack dealt to enemy.@Additionally, deals 10% of burned mana as damage."
+      "bonus_value": [3, 0.40],
+      "description": "Burns 3 mana on basic attack (0.25s ICD)@and deals 40% of actual mana burned@as bonus damage."
     },
     {
       "name": "Crimson Crystal",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_24.png",
-      "bonus_type": ["spell_dmg_per"],
-      "bonus_value": [0.2],
-      "description": "Increases spell damage output to@enemy."
+      "bonus_type": ["spell_power_per"],
+      "bonus_value": [0.20],
+      "description": "Increases skill damage, healing,@and Burning Fury damage by 20%."
     },
     {
       "name": "Red Crystal",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_06.png",
       "bonus_type": ["mana_reduce_per"],
-      "bonus_value": [0.2],
-      "description": "Reduces mana cost of all spells."
+      "bonus_value": [0.20],
+      "description": "Reduces mana cost of all skills@(soft-capped above 30% in PvP)."
     },
     {
       "name": "Ruby",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_07.png",
       "bonus_type": ["cd_reduce_per"],
-      "bonus_value": [0.2],
-      "description": "Reduces cooldown time of all spells."
+      "bonus_value": [0.20],
+      "description": "Reduces skill cooldowns@(soft-capped above 30% in PvP)."
     },
     {
       "name": "Princess Necklace",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_34.png",
-      "bonus_type": ["mana_flat", "spell_dmg_per"],
-      "bonus_value": [40.0, 0.10]
+      "bonus_type": ["mana_flat", "spell_power_per"],
+      "bonus_value": [50.0, 0.08]
     },
     {
       "name": "Corrupted Booster",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_35.png",
-      "bonus_type": ["health_cost_per", "spell_dmg_per"],
-      "bonus_value": [0.15, 0.3],
-      "description": "Increases damage dealt to enemy but the@percentage of damage dealt costs health."
+      "bonus_type": ["hp_per", "heal_received_per", "outgoing_damage_per"],
+      "bonus_value": [-0.15, 0.25, 0.12],
+      "description": "Sacrifices 15% Max HP for +25% Healing@Received and +12% Outgoing Damage."
     },
     {
       "name": "Emblem Amulet",
+      "category": "normal",
       "image_path": "assets/item icons/in use/Icons_26.png",
       "bonus_type": ["int_per", "int_flat", "mana_regen_per"],
       "bonus_value": [0.1, 4.0, 0.08]
     },
-
-
-
     {
       "name": "Enrichment Booster",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_41.png",
       "bonus_type": ["hp_regen_flat", "mana_regen_flat", "hp_regen_per", "mana_regen_per"],
-      "bonus_value": [0.05, 0.05, 0.1, 0.1]
+      "bonus_value": [0.4, 0.8, 0.18, 0.18]
     },
     {
       "name": "Old Axe",
+      "category": "normal",
       "image_path": "assets/item icons/in use/Icons_09.png",
       "bonus_type": ["atk_per", "hp_flat", "agi_flat"],
-      "bonus_value": [0.1, 5.0, 2.0]
+      "bonus_value": [0.18, 8.0, 2.0]
     },
     {
       "name": "Spirit Feather",
+      "category": "normal",
       "image_path": "assets/item icons/in use/Icons_11.png",
-      "bonus_type": ["move_speed_per", "atk_speed_flat"],
-      "bonus_value": [0.1, 50.0]
+      "bonus_type": ["atk_speed_flat", "move_speed_per"],
+      "bonus_value": [30.0, 0.10]
     },
     {
       "name": "The Great Hilt",
+      "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_23.png",
-      "bonus_type": ["atk_flat", "move_speed_per", "atk_speed_flat"],
-      "bonus_value": [0.1, 0.05, 20.0]
+      "bonus_type": ["atk_flat", "atk_speed_flat", "move_speed_flat"],
+      "bonus_value": [0.8, 15.0, 0.12]
     },
     {
       "name": "Flower Locket",
+      "category": "normal",
       "image_path": "assets/item icons/in use/Icons_13.png",
-      "bonus_type": ["atk_speed_flat", "int_flat"],
-      "bonus_value": [30.0, 4.0]
+      "bonus_type": ["atk_speed_flat", "int_flat", "str_flat", "move_speed_flat"],
+      "bonus_value": [22.0, 3.0, 2.0, 0.10]
     },
     {
       "name": "Mighty Booster",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_12.png",
       "bonus_type": ["all_stats_flat"],
-      "bonus_value": [6]
+      "bonus_value": [5]
     },
     {
       "name": "Machete",
+      "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_27.png",
-      "bonus_type": ["crit_chance_per", "crit_dmg_per"],
-      "bonus_value": [0.2, 0.9],
-      "description": "Grants each attack a 20%@chance to deal 90% more damage."
+      "bonus_type": ["crit_chance_per", "crit_dmg_per", "atk_flat"],
+      "bonus_value": [0.20, 0.90, 0.5],
+      "description": "Grants basic attacks a 20% chance@to deal +90% critical damage."
     },
-
-
-
-
-
     {
       "name": "Burning Fury",
+      "category": "passive",
       "image_path": "assets/item icons/2 Icons with back/Icons_36.png",
       "bonus_type": ["spawn_flame"],
       "bonus_value": [1],
-      "description": "Spawns flame around the hero.@@Total Damage: 10@Duration: 5s@Cooldown: 7s",
-      "cooldown": 7,
+      "description": "Spawns 4 flame pillars around the hero.@Deals 10 base spell damage over 5s@(1 hit per tick max). Cooldown: 10s",
+      "cooldown": 10,
       "attack_frames": "assets\\attacks_item\\Burning Desire\\activation_frames.png",
       "attack_count": "spawn_flame_count",
-      "attack_frame_duration": 78.12, 
+      "attack_frame_duration": 78.12,
       "attack_repeat": 1,
       "starts_at_zero": true,
       "size": 1,
@@ -218,11 +229,12 @@
     },
     {
       "name": "Last Breath",
+      "category": "passive",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_04.png",
       "bonus_type": ["heal_when_low", "all_stats_flat"],
-      "bonus_value": [1.0, 3],
-      "description": "When health falls below 10%, instantly@restores health equal to Strength.@@Cooldown: 100s",
-      "cooldown": 100,
+      "bonus_value": [1.2, 3],
+      "description": "When HP drops to 30% or below (even lethal@burst), restores 1.2x Strength smoothly@over 5s. Cooldown: 50s",
+      "cooldown": 50,
       "attack_frames": "assets/attacks_item/Last Breath/image_",
       "attack_count": 8,
       "attack_frame_duration": 125,
@@ -233,23 +245,17 @@
       "frame_type": "frames"
     },
     {
-      "name": "Unwavering Banner",
-      "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
-      "bonus_type": ["extra_temp_hp", "hp_flat"],
-      "bonus_value": [50.0, 10.0],
-      "description": "Grants 50 temporary HP that absorbs@damage."
-    },
-    {
       "name": "Ancient Elixir",
+      "category": "passive",
       "image_path": "assets/item icons/2 Icons with back/Icons_35.png",
       "bonus_type": ["immortality", "mana_flat", "mana_regen_flat"],
-      "bonus_value": [1, 10, 0.2],
-      "description": "When taking lethal damage, becomes@immune to all damage for 10 seconds.@Increases health regen for the duration.@@Cooldown: 100s@HP Regen Multiplier : 2",
-      "cooldown": 100,
+      "bonus_value": [1, 10, 0.15],
+      "description": "On lethal hit, enters a 5s immune Revive@state (actions & CDs paused) and recovers@to 45% Max HP. Cooldown: 120s",
+      "cooldown": 120,
       "attack_frames": "assets\\attacks_item\\Immortality Elixir\\activation_frames.PNG",
       "attack_count": "immortality_count",
       "attack_frame_duration": 100,
-      "attack_repeat": 2,
+      "attack_repeat": 1,
       "starts_at_zero": true,
       "size": 0.7,
       "sound_path": "pass muna bro",
@@ -257,20 +263,78 @@
     },
     {
       "name": "Wrench of Protection",
+      "category": "passive",
       "image_path": "assets/item icons/2 Icons with back/Icons_34.png",
-      "bonus_type": ["temp_hp_increase", "hp_regen_flat", "dmg_reduce_per"],
-      "bonus_value": [5, 0.1, 0.05],
-      "description": "Grants 5 temporary HP every 25 seconds.@@Cooldown: 25s",
-      "cooldown": 25,
+      "bonus_type": ["temp_hp_increase", "dmg_reduce_per", "hp_regen_flat"],
+      "bonus_value": [10, 0.05, 0.2],
+      "description": "Grants +10 Temp HP every 10s even in combat@(5s initial delay, capped at 30 Wrench shield).@Cooldown: 10s",
+      "cooldown": 10,
       "attack_frames": "assets\\attacks_item\\Wrench of Protection\\activation_frames.PNG",
       "attack_count": "temp_hp_count",
-      "attack_frame_duration": 66.66, 
+      "attack_frame_duration": 66.66,
       "attack_repeat": 1,
       "starts_at_zero": true,
       "size": 0.7,
       "sound_path": "pass muna bro",
       "frame_type": "spritesheet"
+    },
+    {
+      "name": "Elixir",
+      "category": "passive",
+      "image_path": "assets/item icons/in use/Icons_30.png",
+      "bonus_type": ["elixir_restore_hp", "elixir_restore_mana", "hp_regen_flat", "mana_regen_flat"],
+      "bonus_value": [4, 10, 0.15, 0.15],
+      "description": "Passive (5s CD): Restores 4 HP (scales with@Healing Received) and 10 Mana.",
+      "cooldown": 5
+    },
+    {
+      "name": "Unbound Shackle",
+      "category": "passive",
+      "image_path": "assets/item icons/new items/2 Icons with back/Icons_10.png",
+      "bonus_type": ["unbound_shackle", "hp_flat", "move_speed_flat"],
+      "bonus_value": [2.0, 8.0, 0.08],
+      "description": "Passive (20s CD): When hit by a Hard Disable@(Freeze, Stun, Root, Silence), become damage@immune for 2s while dealing 0% damage.",
+      "cooldown": 20
+    },
+    {
+      "name": "Venom Vial",
+      "category": "normal",
+      "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
+      "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
+      "bonus_value": [0.35, 12.0, 0.4],
+      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 35%."
+    },
+    {
+      "name": "Shatter Cleaver",
+      "category": "normal",
+      "image_path": "assets/item icons/new items/2 Icons with back/Icons_29.png",
+      "bonus_type": ["shatter_cleaver", "shatter_cleaver_base"],
+      "bonus_value": [0.35, 0.08],
+      "description": "Increases all hero damage by +35% against@shielded targets (Temp HP or Barrier > 0),@or +8% against unshielded targets."
+    },
+    {
+      "name": "Iron Bulwark",
+      "category": "normal",
+      "image_path": "assets/item icons/2 Icons with back/Icons_21.png",
+      "bonus_type": ["disable_guard", "hp_flat"],
+      "bonus_value": [1, 10.0],
+      "description": "Disable Guard: Reduces incoming damage while@disabled (Silence 15%, Slow 20%, Root 25%,@Freeze/Stun 35%; uses highest active debuff)."
+    },
+    {
+      "name": "Titan's Fang",
+      "category": "normal",
+      "image_path": "assets/item icons/2 Icons with back/Icons_37.png",
+      "bonus_type": ["max_hp_on_hit", "atk_speed_flat", "str_flat"],
+      "bonus_value": [0.012, 10.0, 3.0],
+      "description": "Basic attacks deal bonus damage equal to@1.2% of target Max HP (max 5 vs non-heroes)."
+    },
+    {
+      "name": "Mercy Flintlock",
+      "category": "normal",
+      "image_path": "assets/item icons/new items/2 Icons with back/Icons_30.png",
+      "bonus_type": ["execute_basic_atk", "atk_flat", "atk_speed_flat"],
+      "bonus_value": [0.30, 0.4, 10.0],
+      "description": "Basic attacks deal up to +30% bonus damage@to wounded enemies (ramps up from 50% to 10% HP)."
     }
-    
   ]
 }

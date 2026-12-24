@@ -611,6 +611,8 @@ class Forest_Ranger(Player):
 
                     if not self.atk_hasted:
                         self.atk_hasted = True
+                        self._haste_is_special = False
+                        self._haste_max_s = (self.haste_duration + 611.11) / 1000.0
                         self.haste_value = self.haste_attack_speed
                         self.atk_haste_duration = (pygame.time.get_ticks() + 611.11) + self.haste_duration
                         self.default_atk_speed = self.basic_attack_animation_speed
@@ -663,6 +665,8 @@ class Forest_Ranger(Player):
 
                     if not self.atk_hasted:
                         self.atk_hasted = True
+                        self._haste_is_special = True
+                        self._haste_max_s = (self.haste_duration + 611.11) / 1000.0
                         self.haste_value = self.special_haste_attack_speed
                         self.atk_haste_duration = (pygame.time.get_ticks() + 611.11) + self.haste_duration
                         self.default_atk_speed = self.basic_attack_animation_speed
@@ -734,6 +738,7 @@ class Forest_Ranger(Player):
                                         'mana_mult': self.mana_refund_multiplier,
                                         'hitbox_scale_x': 0.1,
                                         'hitbox_scale_y': 0.1,
+                                        'status_effect': 'enemy_stick',
                                     }
                                 },
                             },
@@ -830,6 +835,7 @@ class Forest_Ranger(Player):
                                                 'mana_mult': self.mana_refund_multiplier * self.attack_mana_refund_reduction,
                                                 'hitbox_scale_x': 0.1,
                                                 'hitbox_scale_y': 0.1,
+                                                'status_effect': 'enemy_stick',
                                             }
                                         },
                                     },
@@ -901,6 +907,7 @@ class Forest_Ranger(Player):
                                 'mana_mult': self.mana_refund_multiplier * self.attack_mana_refund_reduction,
                                 'hitbox_scale_x': 0.1,
                                 'hitbox_scale_y': 0.1,
+                                'status_effect': 'enemy_stick',
                             }
                         },
                     ))
@@ -1057,6 +1064,7 @@ class Forest_Ranger(Player):
                                 'mana_mult': self.mana_refund_multiplier * self.attack_mana_refund_reduction,
                                 'hitbox_scale_x': 0.1,
                                 'hitbox_scale_y': 0.1,
+                                'status_effect': 'enemy_stick',
                             }
                         },
                         is_basic_attack=True,
@@ -1201,13 +1209,16 @@ class Forest_Ranger(Player):
                             'add_mana': True,
                             'hitbox_scale_x': 0.1,
                             'hitbox_scale_y': 0.1,
+                            'status_effect': 'enemy_stick',
                         }
                     },
                 )
-                if len(getattr(self, 'attacks_special', [])) > 2:
-                    _ra_atk._source_skill_icon = getattr(self.attacks_special[2], 'skill_img', None)
-                    _ra_atk._source_skill_name = getattr(self.attacks_special[2], 'skill_name', 'Raining Arrow')
+                if len(getattr(self, 'attacks', [])) > 2:
+                    _ra_atk._source_skill_icon = getattr(self.attacks[2], 'skill_img', None)
+                    _ra_atk._source_skill_name = getattr(self.attacks[2], 'skill_name', 'Arrow Volley')
                     _ra_atk._source_hero_name = 'Forest Ranger'
+                    _ra_atk._source_is_special = False
+                    _ra_atk._source_skill_idx = 2
                 attack_display.add(_ra_atk)
             self.consume_mana(self.attacks, 2)
             self.reset_skill_cooldown(self.attacks, 2, pygame.time.get_ticks())

@@ -634,7 +634,8 @@ class Fire_Knight(Player):
                         sound=(True, self.burn_sound, None, None),
                         delay=(True, self.basic_attack_animation_speed * (700 / DEFAULT_ANIMATION_SPEED)),
                         follow=(True, False),
-                        follow_offset=(0, 80)
+                        follow_offset=(0, 80),
+                        status_effect='enemy_stick'
                     ))
                     attack_display.add(Attack_Display(
                         x=self.attack_position(self.rect, 'x', 70, True),
@@ -717,7 +718,8 @@ class Fire_Knight(Player):
                             sound=(True, self.burn_sound, None, None),
                             delay=(True, i[1]),
                             follow=(True, False),
-                            follow_offset=(0, 80)
+                            follow_offset=(0, 80),
+                            status_effect='enemy_stick'
                         ))
 
                     self.consume_mana(self.attacks_special, 1)
@@ -779,7 +781,8 @@ class Fire_Knight(Player):
                         sound=(True, self.burn_sound, None, None),
                         delay=(True, 700),
                         follow=(True, False),
-                        follow_offset=(0, 80)
+                        follow_offset=(0, 80),
+                        status_effect='enemy_stick'
                     ))
 
                     self.consume_mana(self.attacks_special, 2)
@@ -845,7 +848,8 @@ class Fire_Knight(Player):
                         sound=(True, self.burn_sound, None, None),
                         delay=(True, 1200),
                         follow=(True, False),
-                        follow_offset=(0, 80)
+                        follow_offset=(0, 80),
+                        status_effect='enemy_stick'
                     ))
 
                     self.consume_mana(self.attacks_special, 3)
@@ -911,7 +915,8 @@ class Fire_Knight(Player):
                         sound=(True, self.burn_sound, None, None),
                         delay=(True, self.basic_attack_animation_speed * (700 / DEFAULT_ANIMATION_SPEED)),
                         follow=(True, False),
-                        follow_offset=(0, 80)
+                        follow_offset=(0, 80),
+                        status_effect='enemy_stick'
                     ))
 
                     self.consume_mana(self.attacks_special, 4)

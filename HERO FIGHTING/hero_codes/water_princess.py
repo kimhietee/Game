@@ -733,6 +733,7 @@ class Water_Princess(Player):
                             heal_enemy=i[10],
                             continuous_dmg=i[11],
                             consume_mana=[i[12], self.atk1_mana_consume],
+                            status_effect='enemy_zone' if i[10] else None,
                         ))
 
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
@@ -945,6 +946,7 @@ class Water_Princess(Player):
                         self_kill_collide=False,
                         follow_offset=(0, 70),
                         consume_mana=[True, self.atk3_mana_consume],
+                        status_effect='self_aura',
                     ))
 
                     self.reset_skill_cooldown(self.attacks, 2, current_time)
@@ -1015,6 +1017,7 @@ class Water_Princess(Player):
                         self_kill_collide=False,
                         follow_offset=(0, 70),
                         consume_mana=[False, self.atk3_mana_consume],
+                        status_effect='self_aura',
                     ))
 
                     self.reset_skill_cooldown(self.attacks_special, 2, current_time)

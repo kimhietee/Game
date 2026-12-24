@@ -40,6 +40,64 @@ def apply_soft_cap(raw: float, soft: float, hard: float, is_campaign: bool = Fal
 
 
 _GRIEVOUS_VFX_CACHE = None
+_STATUS_EFFECTS_DATA_CACHE = None
+
+
+def load_status_effects_data(force_reload=False):
+    """Load per-skill and per-item status effect metadata from status_effects_data.json."""
+    global _STATUS_EFFECTS_DATA_CACHE
+    if _STATUS_EFFECTS_DATA_CACHE is not None and not force_reload:
+        return _STATUS_EFFECTS_DATA_CACHE
+    import json as _json
+    try:
+        path = resource_path('status_effects_data.json')
+        with open(path, 'r', encoding='utf-8') as f:
+            _STATUS_EFFECTS_DATA_CACHE = _json.load(f) or {}
+    except Exception:
+        _STATUS_EFFECTS_DATA_CACHE = {}
+    return _STATUS_EFFECTS_DATA_CACHE
+
+
+def get_skill_status_meta(hero_name, is_special, skill_name, status_key,
+                          fallback_name, fallback_desc,
+                          fallback_is_buff=False, fallback_border_mode='drain'):
+    """Look up (name, is_buff, border_mode, desc) for a hero's skill status effect."""
+    data = load_status_effects_data()
+    skills_root = data.get('skill_status_effects', {})
+    hero_tbl = skills_root.get(hero_name or '', {})
+    mode_key = 'special' if is_special else 'basic'
+    other_key = 'basic' if is_special else 'special'
+    entry = (
+        hero_tbl.get(mode_key, {}).get(skill_name or '', {}).get(status_key)
+        or hero_tbl.get(other_key, {}).get(skill_name or '', {}).get(status_key)
+    )
+    if isinstance(entry, dict):
+        return (
+            entry.get('name', fallback_name),
+            bool(entry.get('is_buff', fallback_is_buff)),
+            entry.get('border_mode', fallback_border_mode),
+            entry.get('desc', fallback_desc),
+        )
+    return fallback_name, fallback_is_buff, fallback_border_mode, fallback_desc
+
+
+def _lookup_named_status_meta(section, key, fallback_name, fallback_desc,
+                              fallback_is_buff, fallback_border_mode='drain', **fmt):
+    """Look up (name, is_buff, border_mode, desc) from item_status_effects or global_status_effects."""
+    data = load_status_effects_data()
+    entry = data.get(section, {}).get(key, {})
+    if isinstance(entry, dict) and entry:
+        name = entry.get('name', fallback_name)
+        is_buff = bool(entry.get('is_buff', fallback_is_buff))
+        bmode = entry.get('border_mode', fallback_border_mode)
+        desc = entry.get('desc', fallback_desc)
+        if fmt:
+            try:
+                desc = desc.format(**fmt)
+            except Exception:
+                pass
+        return name, is_buff, bmode, desc
+    return fallback_name, fallback_is_buff, fallback_border_mode, fallback_desc
 
 
 def _get_grievous_vfx_frames():
@@ -3396,11 +3454,14 @@ class Player(pygame.sprite.Sprite):
             sk_icon = getattr(sk_obj, 'skill_img', None)
             sk_name = getattr(sk_obj, 'skill_name', None)
             hero_name = self.__class__.__name__.replace('_', ' ')
+            is_sp_skill = (attack_mode is getattr(self, 'attacks_special', None))
             for atk in attack_display:
                 if getattr(atk, 'who_attacks', None) is self and getattr(atk, '_source_skill_icon', None) is None:
                     atk._source_skill_icon = sk_icon
                     atk._source_skill_name = sk_name
                     atk._source_hero_name = hero_name
+                    atk._source_is_special = is_sp_skill
+                    atk._source_skill_idx = skill
         except Exception:
             pass
         nc = global_vars.active_net_client
@@ -4279,276 +4340,448 @@ class Player(pygame.sprite.Sprite):
             return best_rem, best_max
 
         def _source_skill_meta(sources):
-            """Return (icon_surf, skill_name, hero_name) persisted on the applying Attack_Display source."""
+            """Return (icon_surf, skill_name, hero_name, is_special) from Attack_Display sources."""
             for src in reversed(sources or []):
                 if src is None:
                     continue
                 ic = getattr(src, '_source_skill_icon', None)
                 sk_name = getattr(src, '_source_skill_name', None)
                 h_name = getattr(src, '_source_hero_name', None)
+                is_sp = getattr(src, '_source_is_special', None)
                 if ic is not None or sk_name:
-                    return ic, sk_name, h_name
+                    caster = getattr(src, 'who_attacks', None)
+                    if is_sp is None:
+                        is_sp = bool(getattr(caster, 'special_active', False)) if caster is not None else False
+                    if not h_name and caster is not None:
+                        h_name = caster.__class__.__name__.replace('_', ' ')
+                    return ic, sk_name, h_name, bool(is_sp)
                 caster = getattr(src, 'who_attacks', None)
                 if caster is not None:
-                    is_sp = bool(getattr(caster, 'special_active', False))
+                    is_sp2 = bool(getattr(caster, 'special_active', False))
                     for flag, idx in (('attacking1', 0), ('attacking2', 1), ('attacking3', 2), ('sp_attacking', 3)):
                         if getattr(caster, flag, False):
-                            ic2 = _skill_icon(caster, idx, special=is_sp)
-                            lst = getattr(caster, 'attacks_special' if is_sp else 'attacks', None) or []
+                            ic2 = _skill_icon(caster, idx, special=is_sp2)
+                            lst = getattr(caster, 'attacks_special' if is_sp2 else 'attacks', None) or []
                             sn2 = getattr(lst[idx], 'skill_name', None) if 0 <= idx < len(lst) else None
-                            return ic2, sn2, caster.__class__.__name__.replace('_', ' ')
-            return None, None, None
+                            return ic2, sn2, caster.__class__.__name__.replace('_', ' '), is_sp2
+            return None, None, None, False
 
-        def _flavor_desc(status_key, skill_name, hero_name, fallback):
-            """Return rich per-skill flavor description for active buffs & debuffs."""
-            sn = (skill_name or '').strip()
-            hn = (hero_name or '').strip()
-            skill_flavors = {
-                # Water Princess
-                ("Leviathan's Vortex", 'Frozen'): 'Flowing with the water.',
-                ("Leviathan's Vortex", 'Stunned'): 'Flowing with the water.',
-                ('Maelstrom Surge', 'Frozen'): 'Flowing with the water.',
-                ('Maelstrom Surge', 'Stunned'): 'Flowing with the water.',
-                ('Monsoon Torrent', 'Frozen'): 'Swept away by a crashing torrent.',
-                ('Monsoon Torrent', 'Stunned'): 'Swept away by a crashing torrent.',
-                ('Abyssal Deluge', 'Frozen'): 'Swept away by a crashing torrent.',
-                ('Abyssal Deluge', 'Stunned'): 'Swept away by a crashing torrent.',
-                ('Glacial Surge', 'Frozen'): 'Encased in surging glacial ice.',
-                ('Glacial Surge', 'Stunned'): 'Encased in surging glacial ice.',
-                # Wind Hashashin
-                ('Wind Dash', 'Slowed'): 'Clipped by a razor gust of wind.',
-                ('Tornado Slash', 'Slowed'): 'Caught in a slicing cyclone.',
-                ('Tornado Slash', 'Stunned'): 'Launched skyward by a blazing cyclone.',
-                ('Enslice', 'Stunned'): 'Carved up by rapid twin wind blades.',
-                # Forest Ranger
-                ('Magic Arrow', 'Rooted'): 'Pinned down by arcane woodland vines.',
-                ('Magic Arrow', 'Slowed'): 'Weakened by venomous woodland toxins.',
-                ('Arrow Volley', 'Rooted'): 'Snared beneath a volley of thorn arrows.',
-                ('Raining Arrow', 'Rooted'): 'Snared beneath a rain of thorn arrows.',
-                ('Powershot', 'Rooted'): 'Pinned in place by a piercing shot.',
-                ('Death Beam', 'Rooted'): 'Locked down by a piercing forest beam.',
-                # Wanderer Magician
-                ('Energy Blast', 'Slowed'): 'Weighed down by surging arcane energy.',
-                ('Curse of Affliction', 'Slowed'): 'Cursed and slowed by dark magic.',
-                ('Arcane Orb', 'Stunned'): 'Suspended in volatile arcane force.',
-                ('Curse of Affliction', 'Stunned'): 'Suspended in volatile dark energy.',
-                # Chthulu
-                ('Abyssal Mire', 'Slowed'): 'Dragged down by abyssal dread.',
-                ('Tide of Dread', 'Slowed'): 'Dragged down by a tide of dread.',
-                ('Void Miasma', 'Silenced'): 'Mind shattered by eldritch whispers.',
-                ('Plague of Silence', 'Silenced'): 'Silenced by an eldritch plague.',
-                ('Cataclysmic Burst', 'Frozen'): 'Frozen in cosmic terror.',
-                ('Eldritch Cataclysm', 'Frozen'): 'Frozen in cosmic terror.',
-                # Yurei
-                ('Cursed Seal', 'Rooted'): 'Bound in place by a cursed seal.',
-                ('Abyssal Seal', 'Rooted'): 'Bound in place by an abyssal seal.',
-                ("Banshee's Wail", 'Frozen'): 'Paralyzed by a haunting wail.',
-                ('Soul Shatter', 'Frozen'): 'Paralyzed by a shattering spirit.',
-                # Phantom Assassin
-                ('Void Slash', 'Frozen'): 'Pinned by lethal phantom strikes.',
-                ('Step Back', 'Frozen'): 'Pinned by lethal phantom strikes.',
-                ('Iaido Casualty', 'Frozen'): 'Pinned by a deadly iaido draw.',
-                ('Iaijutsu', 'Frozen'): 'Pinned by a deadly iaijutsu strike.',
-                ('Thousand Cuts', 'Frozen'): 'Overwhelmed by a flurry of cuts.',
-                # Fire Knight / Fire Wizard knock-ups
-                ('Eruption', 'Stunned'): 'Blasted skyward by scorching flames.',
-                ('Incendiary', 'Stunned'): 'Blasted skyward by scorching flames.',
-                ('Scorching Tornado', 'Stunned'): 'Lifted by a scorching firestorm.',
-                ('Fire of Destruction', 'Stunned'): 'Blasted skyward by destructive fire.',
-                ('Hellfire Blast', 'Stunned'): 'Blasted skyward by hellfire.',
-            }
-            if (sn, status_key) in skill_flavors:
-                return skill_flavors[(sn, status_key)]
-            if hn == 'Water Princess' and status_key in ('Frozen', 'Stunned'):
-                return 'Flowing with the water.'
-            if hn == 'Wind Hashashin' and status_key == 'Stunned':
-                return 'Carved up by slicing wind blades.'
-            return fallback
+        self_hero_name = self.__class__.__name__.replace('_', ' ')
 
-        # ── DEBUFFS (Red draining border) ──
+        # ── DEBUFFS ──
         gw_until = int(getattr(self, 'grievous_wounds_until', 0) or 0)
         if now_ms < gw_until:
             rem_s = max(0.0, (gw_until - now_ms) / 1000.0)
             max_s = max(0.1, float(getattr(self, 'grievous_wounds_duration_ms', 4000)) / 1000.0)
             red_pct = int(round(float(getattr(self, 'grievous_wounds_reduction', 0.50)) * 100))
+            gw_name, gw_buff, gw_bmode, gw_desc = _lookup_named_status_meta(
+                'item_status_effects', 'grievous_wounds',
+                'Grievous Wounds', f'Poisoned. Healing and health regeneration cut by {red_pct}%.',
+                False, 'drain', pct=red_pct,
+            )
             effects.append({
-                'name': 'Grievous Wounds',
-                'is_buff': False,
+                'name': gw_name,
+                'is_buff': gw_buff,
                 'icon': _global_item_icon('grievous_wounds'),
-                'remaining_s': rem_s,
-                'max_s': max_s,
-                'desc': f'Poisoned. Healing and health regeneration cut by {red_pct}%.',
+                'remaining_s': None if gw_bmode == 'solid' else rem_s,
+                'max_s': None if gw_bmode == 'solid' else max_s,
+                'border_mode': gw_bmode,
+                'desc': gw_desc,
             })
 
         if getattr(self, 'stunned', False):
             stun_src = getattr(self, '_stun_source', None)
             stun_srcs = [stun_src] if stun_src is not None else []
-            s_ic, s_name, s_hero = _source_skill_meta(stun_srcs)
+            s_ic, s_name, s_hero, s_sp = _source_skill_meta(stun_srcs)
             rem_s, max_s = _source_timing([s for s in stun_srcs if hasattr(s, 'alive') and s.alive()])
+            st_title, _, st_bmode, st_desc = get_skill_status_meta(
+                s_hero, s_sp, s_name, 'Stunned',
+                'Stunned', 'Airborne lockdown. Cannot move, attack, or cast.',
+                fallback_is_buff=False, fallback_border_mode='drain',
+            )
+            if st_bmode == 'solid':
+                rem_s, max_s = None, None
             effects.append({
-                'name': 'Stunned',
+                'name': st_title,
                 'is_buff': False,
                 'icon': s_ic,
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'label_time': 'Airborne',
-                'desc': _flavor_desc('Stunned', s_name, s_hero, 'Airborne lockdown. Cannot move, attack, or cast.'),
+                'border_mode': st_bmode,
+                'label_time': 'Airborne' if st_bmode != 'solid' else None,
+                'desc': st_desc,
             })
 
         if getattr(self, 'frozen', False):
             f_srcs = getattr(self, '_freeze_sources', None)
             rem_s, max_s = _source_timing(f_srcs)
-            f_ic, f_name, f_hero = _source_skill_meta(f_srcs)
+            f_ic, f_name, f_hero, f_sp = _source_skill_meta(f_srcs)
+            fr_title, _, fr_bmode, fr_desc = get_skill_status_meta(
+                f_hero, f_sp, f_name, 'Frozen',
+                'Frozen', 'Cannot move, attack, or cast.',
+                fallback_is_buff=False, fallback_border_mode='drain',
+            )
+            if fr_bmode == 'solid':
+                rem_s, max_s = None, None
             effects.append({
-                'name': 'Frozen',
+                'name': fr_title,
                 'is_buff': False,
                 'icon': f_ic,
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': _flavor_desc('Frozen', f_name, f_hero, 'Cannot move, attack, or cast.'),
+                'border_mode': fr_bmode,
+                'desc': fr_desc,
             })
 
         if getattr(self, 'rooted', False):
             r_srcs = getattr(self, '_root_sources', None)
             rem_s, max_s = _source_timing(r_srcs)
-            r_ic, r_name, r_hero = _source_skill_meta(r_srcs)
+            r_ic, r_name, r_hero, r_sp = _source_skill_meta(r_srcs)
+            rt_title, _, rt_bmode, rt_desc = get_skill_status_meta(
+                r_hero, r_sp, r_name, 'Rooted',
+                'Rooted', 'Cannot move.',
+                fallback_is_buff=False, fallback_border_mode='drain',
+            )
+            if rt_bmode == 'solid':
+                rem_s, max_s = None, None
             effects.append({
-                'name': 'Rooted',
+                'name': rt_title,
                 'is_buff': False,
                 'icon': r_ic,
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': _flavor_desc('Rooted', r_name, r_hero, 'Cannot move.'),
+                'border_mode': rt_bmode,
+                'desc': rt_desc,
             })
 
         if getattr(self, 'slowed', False) and float(getattr(self, 'speed_multiplier', 1.0)) < 1.0:
-            sl_srcs = getattr(self, '_slow_sources', None)
-            rem_s, max_s = _source_timing(sl_srcs)
-            sl_ic, sl_name, sl_hero = _source_skill_meta(sl_srcs)
-            slow_pct = int(round((1.0 - float(getattr(self, 'speed_multiplier', 1.0))) * 100))
-            effects.append({
-                'name': 'Slowed',
-                'is_buff': False,
-                'icon': sl_ic,
-                'remaining_s': rem_s,
-                'max_s': max_s,
-                'desc': _flavor_desc('Slowed', sl_name, sl_hero, f'Movement speed reduced by {slow_pct}%.'),
-            })
+            raw_sl = getattr(self, '_slow_sources', None) or []
+            sl_srcs = [s for s in raw_sl if getattr(s, 'status_effect', None) != 'enemy_stick']
+            if sl_srcs or not raw_sl:
+                rem_s, max_s = _source_timing(sl_srcs)
+                sl_ic, sl_name, sl_hero, sl_sp = _source_skill_meta(sl_srcs)
+                slow_pct = int(round((1.0 - float(getattr(self, 'speed_multiplier', 1.0))) * 100))
+                sw_title, _, sw_bmode, sw_desc = get_skill_status_meta(
+                    sl_hero, sl_sp, sl_name, 'Slowed',
+                    'Slowed', f'Movement speed reduced by {slow_pct}%.',
+                    fallback_is_buff=False, fallback_border_mode='drain',
+                )
+                if sw_bmode == 'solid':
+                    rem_s, max_s = None, None
+                effects.append({
+                    'name': sw_title,
+                    'is_buff': False,
+                    'icon': sl_ic,
+                    'remaining_s': rem_s,
+                    'max_s': max_s,
+                    'border_mode': sw_bmode,
+                    'desc': sw_desc,
+                })
 
         if getattr(self, 'silenced', False):
             si_srcs = getattr(self, '_silence_sources', None)
             rem_s, max_s = _source_timing(si_srcs)
-            si_ic, si_name, si_hero = _source_skill_meta(si_srcs)
+            si_ic, si_name, si_hero, si_sp = _source_skill_meta(si_srcs)
+            sc_title, _, sc_bmode, sc_desc = get_skill_status_meta(
+                si_hero, si_sp, si_name, 'Silenced',
+                'Silenced', 'Cannot cast skills.',
+                fallback_is_buff=False, fallback_border_mode='drain',
+            )
+            if sc_bmode == 'solid':
+                rem_s, max_s = None, None
             effects.append({
-                'name': 'Silenced',
+                'name': sc_title,
                 'is_buff': False,
                 'icon': si_ic,
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': _flavor_desc('Silenced', si_name, si_hero, 'Cannot cast skills.'),
+                'border_mode': sc_bmode,
+                'desc': sc_desc,
             })
 
-        # ── BUFFS (Green draining border) ──
+        # Scan active Attack_Display instances for sticking/zone/aura skill statuses
+        stick_groups = {}
+        enemy_zone_seen = {}
+        aura_groups = {}
+        self_zone_seen = {}
+        for atk in attack_display:
+            if atk is None or (hasattr(atk, 'alive') and not atk.alive()):
+                continue
+            dly = getattr(atk, 'delay', (False, 0))
+            if dly and dly[0] and not getattr(atk, 'delay_triggered', False):
+                continue
+            se = getattr(atk, 'status_effect', None)
+            if not se:
+                continue
+            ic, sk_name, h_name, is_sp = _source_skill_meta([atk])
+            grp_key = (h_name or '', bool(is_sp), sk_name or '')
+
+            if se == 'enemy_stick':
+                es = getattr(atk, 'enemy_states', {})
+                if self not in es:
+                    continue
+                fo = getattr(atk, 'follow', (False, False))
+                if fo[0]:
+                    is_stuck = bool(es[self].get('following', False))
+                elif fo[1]:
+                    fe = getattr(atk, '_followed_enemy', None)
+                    is_stuck = (fe is self) or (fe is None and atk.hitbox_rect.colliderect(self.hitbox_rect))
+                else:
+                    is_stuck = False
+                if is_stuck:
+                    stick_groups.setdefault(grp_key, []).append(atk)
+            elif se == 'enemy_zone':
+                if self in getattr(atk, 'who_attacked', ()) and atk.hitbox_rect.colliderect(self.hitbox_rect):
+                    if grp_key not in enemy_zone_seen:
+                        enemy_zone_seen[grp_key] = (atk, ic, sk_name, h_name, is_sp)
+            elif se == 'self_aura':
+                if getattr(atk, 'who_attacks', None) is self:
+                    aura_groups.setdefault(grp_key, []).append(atk)
+            elif se == 'self_zone':
+                if getattr(atk, 'who_attacks', None) is self and atk.hitbox_rect.colliderect(self.hitbox_rect):
+                    if grp_key not in self_zone_seen:
+                        self_zone_seen[grp_key] = (atk, ic, sk_name, h_name, is_sp)
+
+        for grp_key, grp_atks in stick_groups.items():
+            h_name, is_sp, sk_name = grp_key
+            ic = getattr(grp_atks[0], '_source_skill_icon', None)
+            rem_s, max_s = _source_timing(grp_atks)
+            st_title, st_buff, st_bmode, st_desc = get_skill_status_meta(
+                h_name, is_sp, sk_name, 'enemy_stick',
+                sk_name or 'Afflicted', f'Affected by {sk_name or "an ability"}.',
+                fallback_is_buff=False, fallback_border_mode='drain',
+            )
+            if len(grp_atks) > 1:
+                st_title = f'{st_title} (x{len(grp_atks)})'
+            effects.append({
+                'name': st_title,
+                'is_buff': st_buff,
+                'icon': ic,
+                'remaining_s': None if st_bmode == 'solid' else rem_s,
+                'max_s': None if st_bmode == 'solid' else max_s,
+                'border_mode': st_bmode,
+                'desc': st_desc,
+            })
+
+        ez_buff_list = []
+        for grp_key, (atk, ic, sk_name, h_name, is_sp) in enemy_zone_seen.items():
+            ez_title, ez_buff, ez_bmode, ez_desc = get_skill_status_meta(
+                h_name, is_sp, sk_name, 'enemy_zone',
+                sk_name or 'Zone Effect', f'Affected by {sk_name or "area effect"}.',
+                fallback_is_buff=False, fallback_border_mode='solid',
+            )
+            entry = {
+                'name': ez_title,
+                'is_buff': ez_buff,
+                'icon': ic,
+                'remaining_s': None,
+                'max_s': None,
+                'border_mode': ez_bmode,
+                'desc': ez_desc,
+            }
+            if ez_buff:
+                ez_buff_list.append(entry)
+            else:
+                effects.append(entry)
+
+        # ── BUFFS ──
+        effects.extend(ez_buff_list)
+
         if getattr(self, 'special_active', False) and float(getattr(self, 'max_special', 0)) > 0:
             drain_per_sec = max(0.001, float(self.get_special_drain()) * FPS)
             rem_s = max(0.0, float(self.special) / drain_per_sec)
             max_s = max(0.1, float(self.max_special) / drain_per_sec)
+            sp_name, sp_buff, sp_bmode, sp_desc = _lookup_named_status_meta(
+                'global_status_effects', 'special_mode',
+                'Special Mode', 'Awakened form: empowered skills, +15% attack damage, bonus speed.',
+                True, 'drain',
+            )
             effects.append({
-                'name': 'Special Mode',
-                'is_buff': True,
+                'name': sp_name,
+                'is_buff': sp_buff,
                 'icon': _skill_icon(self, 5, special=False),
-                'remaining_s': rem_s,
-                'max_s': max_s,
-                'desc': 'Awakened power. Upgraded skills, +15% attack damage, bonus speed.',
+                'remaining_s': None if sp_bmode == 'solid' else rem_s,
+                'max_s': None if sp_bmode == 'solid' else max_s,
+                'border_mode': sp_bmode,
+                'desc': sp_desc,
             })
 
         sh_until = int(getattr(self, '_shackle_immune_until', 0) or 0)
         if now_ms < sh_until:
             rem_s = max(0.0, (sh_until - now_ms) / 1000.0)
             max_s = max(0.1, float(getattr(self, '_shackle_immune_dur_ms', 2000)) / 1000.0)
+            us_name, us_buff, us_bmode, us_desc = _lookup_named_status_meta(
+                'item_status_effects', 'unbound_shackle',
+                'Unbound Shackle', 'Bound in stasis. Damage immune, outgoing damage locked to 0%.',
+                True, 'drain',
+            )
             effects.append({
-                'name': 'Unbound Shackle',
-                'is_buff': True,
+                'name': us_name,
+                'is_buff': us_buff,
                 'icon': _global_item_icon('unbound_shackle'),
-                'remaining_s': rem_s,
-                'max_s': max_s,
-                'desc': 'Bound in stasis. Damage immune, outgoing damage locked to 0%.',
+                'remaining_s': None if us_bmode == 'solid' else rem_s,
+                'max_s': None if us_bmode == 'solid' else max_s,
+                'border_mode': us_bmode,
+                'desc': us_desc,
             })
 
         rev_until = int(getattr(self, '_revive_invuln_until', 0) or 0)
         if getattr(self, 'reviving', False) or now_ms < rev_until:
             rem_s = max(0.0, (rev_until - now_ms) / 1000.0)
             max_s = max(0.1, float(getattr(self, '_revive_invuln_dur_ms', 6000)) / 1000.0)
+            im_name, im_buff, im_bmode, im_desc = _lookup_named_status_meta(
+                'item_status_effects', 'immortality',
+                'Immortality', 'Defying death. Invulnerable while reviving.',
+                True, 'drain',
+            )
             effects.append({
-                'name': 'Immortality',
-                'is_buff': True,
+                'name': im_name,
+                'is_buff': im_buff,
                 'icon': _global_item_icon('immortality'),
-                'remaining_s': rem_s,
-                'max_s': max_s,
-                'desc': 'Defying death. Invulnerable while reviving.',
+                'remaining_s': None if im_bmode == 'solid' else rem_s,
+                'max_s': None if im_bmode == 'solid' else max_s,
+                'border_mode': im_bmode,
+                'desc': im_desc,
             })
 
         if getattr(self, '_last_breath_active', False):
             end_s = float(getattr(self, '_last_breath_end_time_s', now_s))
             rem_s = max(0.0, end_s - now_s)
             max_s = max(0.1, float(getattr(self, '_last_breath_dur_s', 5.0)))
+            cv_name, cv_buff, cv_bmode, cv_desc = _lookup_named_status_meta(
+                'item_status_effects', 'convalescent',
+                'Convalescent', 'Clinging to life. Restoring health rapidly.',
+                True, 'drain',
+            )
             effects.append({
-                'name': 'Convalescent',
-                'is_buff': True,
+                'name': cv_name,
+                'is_buff': cv_buff,
                 'icon': _global_item_icon('heal_when_low'),
-                'remaining_s': rem_s,
-                'max_s': max_s,
-                'desc': 'Clinging to life. Restoring health rapidly.',
+                'remaining_s': None if cv_bmode == 'solid' else rem_s,
+                'max_s': None if cv_bmode == 'solid' else max_s,
+                'border_mode': cv_bmode,
+                'desc': cv_desc,
             })
 
         if getattr(self, 'atk_hasted', False) or (getattr(self, 'slowed', False) and float(getattr(self, 'speed_multiplier', 1.0)) > 1.0):
             haste_end = float(getattr(self, 'atk_haste_duration', 0) or 0)
-            haste_max = max(0.1, float(getattr(self, 'haste_duration', 4000) or 4000) / 1000.0)
-            rem_s = max(0.0, (haste_end - raw_ticks) / 1000.0) if haste_end > raw_ticks else None
+            h_sp = bool(getattr(self, '_haste_is_special', getattr(self, 'special_active', False)))
+            haste_max = max(0.1, float(getattr(self, '_haste_max_s', 0) or (float(getattr(self, 'haste_duration', 4000) or 4000) / 1000.0)))
+            rem_s = min(haste_max, max(0.0, (haste_end - raw_ticks) / 1000.0)) if haste_end > raw_ticks else None
+            h_title, _, h_bmode, h_desc = get_skill_status_meta(
+                self_hero_name, h_sp, 'Haste', 'self_buff',
+                'Haste', 'Swift as the forest wind. Bonus attack & move speed.',
+                fallback_is_buff=True, fallback_border_mode='drain',
+            )
+            if h_bmode == 'solid':
+                rem_s, haste_max = None, None
             effects.append({
-                'name': 'Haste',
+                'name': h_title,
                 'is_buff': True,
-                'icon': _skill_icon(self, 0, special=bool(getattr(self, 'special_active', False))),
+                'icon': _skill_icon(self, 0, special=h_sp),
                 'remaining_s': rem_s,
                 'max_s': haste_max if rem_s is not None else None,
-                'desc': 'Swift as the forest wind. Bonus attack & move speed.',
+                'border_mode': h_bmode,
+                'desc': h_desc,
             })
 
         if getattr(self, 'flying', False):
             fly_end = float(getattr(self, 'flying_duration', 0) or 0)
-            fly_max = 15.0 if getattr(self, 'special_active', False) else 10.0
-            rem_s = max(0.0, (fly_end - raw_ticks) / 1000.0) if fly_end > raw_ticks else None
+            f_sp = bool(getattr(self, '_flying_is_special', getattr(self, 'special_active', False)))
+            fly_max = max(0.1, float(getattr(self, '_flying_max_s', 15.0 if f_sp else 10.0)))
+            rem_s = min(fly_max, max(0.0, (fly_end - raw_ticks) / 1000.0)) if fly_end > raw_ticks else None
+            fl_title, _, fl_bmode, fl_desc = get_skill_status_meta(
+                self_hero_name, f_sp, 'Eldritch Flight', 'self_buff',
+                'Flight', 'Soaring above on eldritch wings.',
+                fallback_is_buff=True, fallback_border_mode='drain',
+            )
+            if fl_bmode == 'solid':
+                rem_s, fly_max = None, None
             effects.append({
-                'name': 'Flight',
+                'name': fl_title,
                 'is_buff': True,
-                'icon': _skill_icon(self, 0, special=bool(getattr(self, 'special_active', False))),
+                'icon': _skill_icon(self, 0, special=f_sp),
                 'remaining_s': rem_s,
                 'max_s': fly_max if rem_s is not None else None,
-                'desc': 'Soaring above on eldritch wings.',
+                'border_mode': fl_bmode,
+                'desc': fl_desc,
             })
 
         if getattr(self, 'invisible', False):
             inv_end = float(getattr(self, 'invisible_duration', 0) or 0)
-            rem_s = max(0.0, (inv_end - raw_ticks) / 1000.0) if inv_end > raw_ticks else None
+            i_sp = bool(getattr(self, '_invisible_is_special', getattr(self, 'special_active', False)))
+            inv_max = max(0.1, float(getattr(self, '_invisible_max_s', 5.82)))
+            rem_s = min(inv_max, max(0.0, (inv_end - raw_ticks) / 1000.0)) if inv_end > raw_ticks else None
+            inv_lst = getattr(self, 'attacks_special' if i_sp else 'attacks', None) or []
+            inv_sk_name = getattr(inv_lst[3], 'skill_name', 'Haunting Vanish' if i_sp else 'Spectral Veil') if len(inv_lst) > 3 else ('Haunting Vanish' if i_sp else 'Spectral Veil')
+            iv_title, _, iv_bmode, iv_desc = get_skill_status_meta(
+                self_hero_name, i_sp, inv_sk_name, 'self_buff',
+                inv_sk_name, 'Vanished into the spirit realm.',
+                fallback_is_buff=True, fallback_border_mode='drain',
+            )
+            if iv_bmode == 'solid':
+                rem_s, inv_max = None, None
             effects.append({
-                'name': 'Invisible',
+                'name': iv_title,
                 'is_buff': True,
-                'icon': _skill_icon(self, 3, special=bool(getattr(self, 'special_active', False))),
+                'icon': _skill_icon(self, 3, special=i_sp),
                 'remaining_s': rem_s,
-                'max_s': max(rem_s, 4.0) if rem_s is not None else None,
-                'desc': 'Vanished into the spirit realm.',
+                'max_s': inv_max if rem_s is not None else None,
+                'border_mode': iv_bmode,
+                'desc': iv_desc,
+            })
+
+        for grp_key, grp_atks in aura_groups.items():
+            h_name, is_sp, sk_name = grp_key
+            ic = getattr(grp_atks[0], '_source_skill_icon', None)
+            rem_s, max_s = _source_timing(grp_atks)
+            au_title, au_buff, au_bmode, au_desc = get_skill_status_meta(
+                h_name, is_sp, sk_name, 'self_aura',
+                sk_name or 'Aura', f'{sk_name or "Ability"} active on self.',
+                fallback_is_buff=True, fallback_border_mode='drain',
+            )
+            effects.append({
+                'name': au_title,
+                'is_buff': au_buff,
+                'icon': ic,
+                'remaining_s': None if au_bmode == 'solid' else rem_s,
+                'max_s': None if au_bmode == 'solid' else max_s,
+                'border_mode': au_bmode,
+                'desc': au_desc,
+            })
+
+        for grp_key, (atk, ic, sk_name, h_name, is_sp) in self_zone_seen.items():
+            sz_title, sz_buff, sz_bmode, sz_desc = get_skill_status_meta(
+                h_name, is_sp, sk_name, 'self_zone',
+                sk_name or 'Zone Buff', f'Empowered while standing inside {sk_name or "zone"}.',
+                fallback_is_buff=True, fallback_border_mode='solid',
+            )
+            effects.append({
+                'name': sz_title,
+                'is_buff': sz_buff,
+                'icon': ic,
+                'remaining_s': None,
+                'max_s': None,
+                'border_mode': sz_bmode,
+                'desc': sz_desc,
             })
 
         if float(getattr(self, 'campaign_damage_mult', 1.0)) > 1.001:
             pct = int(round((float(self.campaign_damage_mult) - 1.0) * 100))
+            ps_name, ps_buff, ps_bmode, ps_desc = _lookup_named_status_meta(
+                'global_status_effects', 'power_shard',
+                'Power Shard', f'Empowered by crystal energy (+{pct}% damage).',
+                True, 'solid', pct=pct,
+            )
             effects.append({
-                'name': 'Power Shard',
-                'is_buff': True,
+                'name': ps_name,
+                'is_buff': ps_buff,
                 'icon': None,
                 'remaining_s': None,
                 'max_s': None,
+                'border_mode': ps_bmode,
                 'label_time': 'Wave',
-                'desc': f'Empowered by crystal energy (+{pct}% damage).',
+                'desc': ps_desc,
             })
 
         return effects
@@ -4588,9 +4821,12 @@ class Player(pygame.sprite.Sprite):
                 pygame.draw.rect(screen, (95, 95, 105), rect)
 
             # Draining square border (top-to-bottom: elapsed = black, remaining = green buff / red debuff)
+            bmode = eff.get('border_mode', 'drain')
             rem_s = eff.get('remaining_s')
             max_s = eff.get('max_s')
-            if rem_s is not None and max_s and max_s > 0:
+            if bmode == 'solid':
+                rem_ratio = 1.0
+            elif rem_s is not None and max_s and max_s > 0:
                 rem_ratio = max(0.0, min(1.0, float(rem_s) / float(max_s)))
             else:
                 rem_ratio = 1.0
@@ -4644,16 +4880,20 @@ class Player(pygame.sprite.Sprite):
                 hovered_entry = eff
                 hovered_rect = outer
 
-        # Hover tooltip: Name | 3.0s | Brief description
+        # Hover tooltip: Name | 3.0s | Brief description (omit timer when border_mode == 'solid')
         if hovered_entry is not None and hovered_rect is not None:
             font = global_vars.get_font(14)
+            bmode = hovered_entry.get('border_mode', 'drain')
             rem_s = hovered_entry.get('remaining_s')
-            if rem_s is not None:
-                time_str = f"{rem_s:.1f}s"
-            else:
-                time_str = hovered_entry.get('label_time', 'Active')
+            lbl_t = hovered_entry.get('label_time')
             accent = (95, 240, 125) if hovered_entry.get('is_buff') else (255, 95, 95)
-            header_s = font.render(f"{hovered_entry['name']}  |  {time_str}", TEXT_ANTI_ALIASING, accent)
+            if rem_s is not None:
+                header_txt = f"{hovered_entry['name']}  |  {rem_s:.1f}s"
+            elif bmode == 'solid' and not lbl_t:
+                header_txt = hovered_entry['name']
+            else:
+                header_txt = f"{hovered_entry['name']}  |  {lbl_t or 'Active'}"
+            header_s = font.render(header_txt, TEXT_ANTI_ALIASING, accent)
             desc_s = font.render(hovered_entry['desc'], TEXT_ANTI_ALIASING, (235, 235, 240))
             pad_x, pad_y = 10, 7
             box_w = max(header_s.get_width(), desc_s.get_width()) + pad_x * 2

@@ -471,6 +471,8 @@ class Chthulu(Player):
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.flying = True
                     self.flying_duration = current_time + 10000
+                    self._flying_is_special = False
+                    self._flying_max_s = 10.0
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 0):
@@ -478,6 +480,8 @@ class Chthulu(Player):
                     self.reset_skill_cooldown(self.attacks_special, 0, current_time)
                     self.flying = True
                     self.flying_duration = current_time + 15000
+                    self._flying_is_special = True
+                    self._flying_max_s = 15.0
 
         elif self.is_pressing(hotkey2) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
@@ -561,6 +565,7 @@ class Chthulu(Player):
                         follow=(False, True),
                         follow_offset=(0, 70),
                         stop_movement=(True, 4, 1),
+                        status_effect='self_aura',
                         periodic_spawn={
                             'attack_kwargs': {
                                 'frames': self.atk3,
@@ -600,6 +605,7 @@ class Chthulu(Player):
                         follow=(False, True),
                         follow_offset=(0, 70),
                         stop_movement=(True, 4, 1),
+                        status_effect='self_aura',
                         periodic_spawn={
                             'attack_kwargs': {
                                 'frames': self.atk3,

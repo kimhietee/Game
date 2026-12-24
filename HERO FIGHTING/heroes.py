@@ -794,6 +794,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 damage_mode='single'#no use for now
                 ,is_basic_attack=False#used to identify basic attacks for crit
                 ,damage_group_id=None
+                ,status_effect=None
                 ):
         super().__init__()
         self.x = x
@@ -808,6 +809,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         self._source_skill_icon = None
         self._source_skill_name = None
         self._source_hero_name = who_attacks.__class__.__name__.replace('_', ' ') if who_attacks is not None else None
+        self._source_is_special = False
+        self._source_skill_idx = None
         # print(who_attacked, type(who_attacked))
         # Always store as a list to handle multiple enemies
         # Only track dynamic enemy-list additions when who_attacked actually is the caster's enemy list
@@ -865,6 +868,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         self.mana_mult = mana_mult
         self.is_basic_attack = is_basic_attack
         self.damage_group_id = damage_group_id
+        self.status_effect = status_effect
 
         self.reduce_mana = reduce_mana
 
@@ -886,6 +890,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         self.damaged_detect = self.damaged
 
         self.following_target = False  # set to True when collided if follow[0] is true
+        self._followed_enemy = None
         
 
         self.delay_start_time = pygame.time.get_ticks()
@@ -1252,6 +1257,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                             new._source_skill_icon = getattr(self, '_source_skill_icon', None)
                             new._source_skill_name = getattr(self, '_source_skill_name', None)
                             new._source_hero_name = getattr(self, '_source_hero_name', None)
+                            new._source_is_special = getattr(self, '_source_is_special', False)
+                            new._source_skill_idx = getattr(self, '_source_skill_idx', None)
                         attack_display.add(new)
                 else:
                     ak = spec.get('attack_kwargs', {}).copy()
@@ -1285,6 +1292,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     child_atk._source_skill_icon = getattr(self, '_source_skill_icon', None)
                     child_atk._source_skill_name = getattr(self, '_source_skill_name', None)
                     child_atk._source_hero_name = getattr(self, '_source_hero_name', None)
+                    child_atk._source_is_special = getattr(self, '_source_is_special', False)
+                    child_atk._source_skill_idx = getattr(self, '_source_skill_idx', None)
                     attack_display.add(child_atk)
                 self._has_spawned_on_collide = True
 
@@ -1304,6 +1313,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     child_atk._source_skill_icon = getattr(self, '_source_skill_icon', None)
                     child_atk._source_skill_name = getattr(self, '_source_skill_name', None)
                     child_atk._source_hero_name = getattr(self, '_source_hero_name', None)
+                    child_atk._source_is_special = getattr(self, '_source_is_special', False)
+                    child_atk._source_skill_idx = getattr(self, '_source_skill_idx', None)
                     attack_display.add(child_atk)
                     self._last_periodic_spawn = now
                     self._periodic_spawn_count += 1
@@ -1599,6 +1610,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                         followed_enemy = enemy
                         break
                 
+                self._followed_enemy = followed_enemy
                 if followed_enemy is not None:
                     self.rect.centerx = followed_enemy.rect.centerx + self.follow_offset[0]
                     self.rect.centery = followed_enemy.rect.centery + self.follow_offset[1]

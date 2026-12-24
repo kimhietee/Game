@@ -1,0 +1,639 @@
+{
+  "_comment": "Edit buff/debuff titles, descriptions, or border_mode ('drain' = animated timer border, 'solid' = static full border with no timer) per hero skill or item.",
+  "global_status_effects": {
+    "special_mode": {
+      "name": "Special Mode",
+      "is_buff": true,
+      "border_mode": "drain",
+      "desc": "Awakened form: empowered skills, +15% attack damage, bonus speed."
+    },
+    "power_shard": {
+      "name": "Power Shard",
+      "is_buff": true,
+      "border_mode": "solid",
+      "desc": "Empowered by crystal energy (+{pct}% damage)."
+    }
+  },
+  "item_status_effects": {
+    "grievous_wounds": {
+      "name": "Grievous Wounds",
+      "is_buff": false,
+      "border_mode": "drain",
+      "desc": "Poisoned. Healing and health regeneration cut by {pct}%."
+    },
+    "unbound_shackle": {
+      "name": "Unbound Shackle",
+      "is_buff": true,
+      "border_mode": "drain",
+      "desc": "Bound in stasis. Damage immune, outgoing damage locked to 0%."
+    },
+    "immortality": {
+      "name": "Immortality",
+      "is_buff": true,
+      "border_mode": "drain",
+      "desc": "Defying death. Invulnerable while reviving."
+    },
+    "convalescent": {
+      "name": "Convalescent",
+      "is_buff": true,
+      "border_mode": "drain",
+      "desc": "Clinging to life. Restoring health rapidly."
+    }
+  },
+  "skill_status_effects": {
+    "Water Princess": {
+      "basic": {
+        "Aqua Mend": {
+          "enemy_zone": {
+            "name": "Soothing Splash",
+            "is_buff": true,
+            "border_mode": "solid",
+            "desc": "Bathed in healing waters that restore health on contact."
+          }
+        },
+        "Tidal Blessing": {
+          "self_aura": {
+            "name": "Tidal Blessing",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Surrounded by restorative ocean tides healing health over time."
+          }
+        },
+        "Leviathan's Vortex": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Trapped inside a crushing abyssal bubble; cannot move or cast."
+          },
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Hurled upward by a spiraling leviathan tide."
+          }
+        }
+      },
+      "special": {
+        "Glacial Surge": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Chilled solid by a glacial wave; cannot act."
+          },
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Knocked off balance by a surging ice crest."
+          }
+        },
+        "Abyssal Deluge": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Caught in freezing deep-sea vortices and water volleys."
+          }
+        },
+        "Oceanic Renewal": {
+          "self_aura": {
+            "name": "Oceanic Renewal",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Empowered twin healing tides steadily regenerating health."
+          }
+        },
+        "Maelstrom Surge": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Engulfed by twin tidal maelstroms draining away all motion."
+          },
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Tossed skyward by a crashing deep-ocean spiral."
+          }
+        },
+        "Basic Attack": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Chilled briefly by Water Princess's empowered finisher."
+          }
+        }
+      }
+    },
+    "Wanderer Magician": {
+      "basic": {
+        "Healing Wind": {
+          "self_zone": {
+            "name": "Healing Wind",
+            "is_buff": true,
+            "border_mode": "solid",
+            "desc": "Standing within the restorative wind zone, rapidly healing health."
+          }
+        },
+        "Energy Blast": {
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Weighed down by lingering arcane shockwaves."
+          }
+        }
+      },
+      "special": {
+        "Healing Wind": {
+          "self_zone": {
+            "name": "Healing Wind+",
+            "is_buff": true,
+            "border_mode": "solid",
+            "desc": "Standing within the surging arcane wind zone, restoring intense health."
+          }
+        },
+        "Energy Blast": {
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Crippled by concentrated arcane energy blasts."
+          }
+        },
+        "Curse of Affliction": {
+          "enemy_stick": {
+            "name": "Curse of Affliction",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Cursed by dark arcane runes: taking heavy damage over time and slowed."
+          },
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Cursed and hindered by dark arcane chains."
+          }
+        }
+      }
+    },
+    "Fire Knight": {
+      "basic": {
+        "Eruption": {
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Launched airward by an explosive magma pillar."
+          }
+        }
+      },
+      "special": {
+        "Scorching Slash": {
+          "enemy_stick": {
+            "name": "Scorching Burn",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Engulfed by a clinging flame lash burning over time."
+          }
+        },
+        "Eruption": {
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Tossed skyward by cascading volcanic eruptions."
+          },
+          "enemy_stick": {
+            "name": "Volcanic Burn",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Seared by volcanic embers clinging after the eruption."
+          }
+        },
+        "Scorching Tornado": {
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Lifted high inside a raging firestorm vortex."
+          },
+          "enemy_stick": {
+            "name": "Inferno Burn",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Torched by swirling flames burning continuously."
+          }
+        },
+        "Hellfire Blast": {
+          "enemy_stick": {
+            "name": "Hellfire Burn",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Consumed by scorching hellfire embers after the blast."
+          }
+        },
+        "Basic Attack": {
+          "enemy_stick": {
+            "name": "Blazing Burn",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Ignited by Fire Knight's empowered blazing blade."
+          }
+        }
+      }
+    },
+    "Fire Wizard": {
+      "basic": {
+        "Inferno Flames": {
+          "enemy_zone": {
+            "name": "Inferno Flames",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Standing in scorching ground flames, taking continuous fire damage."
+          }
+        },
+        "Incineration": {
+          "enemy_zone": {
+            "name": "Incineration",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Engulfed inside a roaring column of searing fire."
+          }
+        }
+      },
+      "special": {
+        "Inferno Flames": {
+          "enemy_zone": {
+            "name": "Inferno Flames+",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Trapped inside a blazing carpet of ground fire."
+          }
+        },
+        "Flame Spire": {
+          "enemy_zone": {
+            "name": "Flame Spire",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Scorched by an advancing ground spire of flame."
+          }
+        }
+      }
+    },
+    "Wind Hashashin": {
+      "basic": {
+        "Wind Dash": {
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Hampered by a razor-sharp wind wake from the dash."
+          }
+        },
+        "Tornado Slash": {
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Dragged inward and slowed by a howling whirlwind."
+          }
+        },
+        "Enslice": {
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Locked down and carved by twin spinning wind blades."
+          }
+        }
+      },
+      "special": {
+        "Wind Dash": {
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Shredded and slowed by a barrage of gale gusts."
+          }
+        },
+        "Enslice": {
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Incapacitated by rapid empowered twin wind slashes."
+          }
+        },
+        "Tornado Slash": {
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Swept airborne inside a towering emerald cyclone."
+          }
+        },
+        "Mark of Death": {
+          "enemy_stick": {
+            "name": "Mark of Death",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Targeted for execution by Wind Hashashin's fatal shadow slashes."
+          }
+        }
+      }
+    },
+    "Forest Ranger": {
+      "basic": {
+        "Haste": {
+          "self_buff": {
+            "name": "Haste",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Swift as the forest wind: +300 attack speed and +50% move speed."
+          }
+        },
+        "Magic Arrow": {
+          "Rooted": {
+            "name": "Rooted",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Bound in place by enchanted forest vines."
+          },
+          "enemy_stick": {
+            "name": "Splinter Arrow",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Impaled by a primed arrow set to detonate in a splinter burst."
+          }
+        },
+        "Arrow Volley": {
+          "Rooted": {
+            "name": "Rooted",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Pinned down beneath a falling barrage of thorn arrows."
+          },
+          "enemy_stick": {
+            "name": "Splinter Arrow",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Impaled by a volley arrow set to shatter into splinters."
+          }
+        }
+      },
+      "special": {
+        "Haste": {
+          "self_buff": {
+            "name": "Haste+",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Empowered forest agility: +350 attack speed and +50% move speed."
+          }
+        },
+        "Magic Arrow": {
+          "Slowed": {
+            "name": "Poisoned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Afflicted by lingering forest venom reducing movement speed."
+          },
+          "enemy_stick": {
+            "name": "Splinter Arrow",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Impaled by a venomous arrow set to detonate in splinters."
+          }
+        },
+        "Raining Arrow": {
+          "Rooted": {
+            "name": "Rooted",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Snared by a massive enchanted skyfall arrow volley."
+          },
+          "enemy_stick": {
+            "name": "Splinter Arrow",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Impaled by a skyfall arrow set to rupture in a splinter blast."
+          }
+        },
+        "Basic Attack": {
+          "enemy_stick": {
+            "name": "Splinter Arrow",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Lodged with an empowered arrow that bursts into splinters on expiry."
+          }
+        }
+      }
+    },
+    "Yurei": {
+      "basic": {
+        "Cursed Seal": {
+          "Rooted": {
+            "name": "Rooted",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Locked down inside a glowing spectral seal."
+          }
+        },
+        "Phantom Apparition": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Chilled motionless by a bursting ghostly decoy."
+          }
+        },
+        "Banshee's Wail": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Paralyzed by a piercing banshee shriek."
+          }
+        },
+        "Spectral Veil": {
+          "self_buff": {
+            "name": "Spectral Veil",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Cloaked in invisibility, untargetable and immune to incoming damage."
+          }
+        }
+      },
+      "special": {
+        "Abyssal Seal": {
+          "Rooted": {
+            "name": "Rooted",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Bound tight by an expanded abyssal spirit seal."
+          }
+        },
+        "Twin Apparitions": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Numbed for an extended duration by twin phantom decoys."
+          }
+        },
+        "Soul Shatter": {
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Spirit shattered by a devastating spectral scream."
+          }
+        },
+        "Haunting Vanish": {
+          "self_buff": {
+            "name": "Haunting Vanish",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Vanished into the spirit realm while launching a haunting decoy."
+          },
+          "Frozen": {
+            "name": "Frozen",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Frozen in dread by Haunting Vanish's ambushing phantom decoy."
+          }
+        }
+      }
+    },
+    "Chthulu": {
+      "basic": {
+        "Eldritch Flight": {
+          "self_buff": {
+            "name": "Eldritch Flight",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Soaring aloft on eldritch wings with +100% move speed."
+          }
+        },
+        "Abyssal Mire": {
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Sinking inside a sticky pool of abyssal tentacles."
+          }
+        },
+        "Void Miasma": {
+          "self_aura": {
+            "name": "Void Miasma",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Shrouded in dark void fog emitting toxic silence clouds around self."
+          },
+          "Silenced": {
+            "name": "Silenced",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Exposed to Void Miasma fog; cannot cast skills."
+          }
+        }
+      },
+      "special": {
+        "Eldritch Flight": {
+          "self_buff": {
+            "name": "Eldritch Flight+",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Soaring effortlessly on empowered wings with +150% move speed."
+          }
+        },
+        "Tide of Dread": {
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Wading through a dark pool of dread; movement heavily slowed."
+          }
+        },
+        "Plague of Silence": {
+          "self_aura": {
+            "name": "Plague of Silence",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Wreathed in dense plague miasma bombarding nearby foes with silence."
+          },
+          "Silenced": {
+            "name": "Silenced",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Suffocated by dense eldritch silence fog; cannot cast skills."
+          }
+        }
+      }
+    },
+    "Phantom Assassin": {
+      "basic": {
+        "Step Back": {
+          "Frozen": {
+            "name": "Pinned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Caught off guard by a sudden phantom blink strike."
+          }
+        },
+        "Iaido Casualty": {
+          "Frozen": {
+            "name": "Locked",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Frozen in place during a razor-quick iaido draw."
+          }
+        },
+        "Thousand Cuts": {
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Suspended mid-air by a blinding storm of phantom slashes."
+          }
+        }
+      },
+      "special": {
+        "Step Back": {
+          "Frozen": {
+            "name": "Pinned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Pursued and pinned by an empowered shadow assault."
+          },
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Staggered airborne by empowered shadow strikes."
+          }
+        },
+        "Iaijutsu": {
+          "Frozen": {
+            "name": "Locked",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Overwhelmed and immobilized by a fatal iaijutsu execution."
+          }
+        },
+        "Thousand Cuts": {
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Trapped in a relentless flurry of lethal cuts."
+          }
+        }
+      }
+    }
+  }
+}

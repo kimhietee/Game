@@ -592,6 +592,7 @@ class Wanderer_Magician(Player):
                         who_attacked=self.enemy,
                         heal=True,
                         sound=(True, self.atk2_sound, None, None),
+                        status_effect='self_zone',
                     ))
 
                     self.consume_mana(self.attacks, 1)
@@ -612,6 +613,7 @@ class Wanderer_Magician(Player):
                         who_attacked=self.enemy,
                         heal=True,
                         sound=(True, self.atk2_sound, None, None),
+                        status_effect='self_zone',
                     ))
 
                     self.consume_mana(self.attacks_special, 1)
@@ -724,6 +726,7 @@ class Wanderer_Magician(Player):
                         kill_collide=False,
                         sound=(True, self.sp_sound, self.atk3_sound, None),
                         delay=(True, 800),
+                        status_effect='enemy_stick',
                     ))
 
                     self.consume_mana(self.attacks_special, 3)

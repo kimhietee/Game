@@ -704,6 +704,8 @@ class Yurei(Player):
                     self.invisible = True
                     self.invisible_duration = (current_time + 820) + 5000
                     self.casting_invisible = True
+                    self._invisible_is_special = False
+                    self._invisible_max_s = 5.82
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 3):
@@ -747,6 +749,8 @@ class Yurei(Player):
                     self.invisible = True
                     self.invisible_duration = (current_time + 820) + 5000
                     self.casting_invisible = True
+                    self._invisible_is_special = True
+                    self._invisible_max_s = 5.82
 
         elif self.is_pressing(basic_hotkey) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():

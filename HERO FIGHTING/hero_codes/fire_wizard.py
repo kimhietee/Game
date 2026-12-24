@@ -436,7 +436,8 @@ class Fire_Wizard(Player):
                             who_attacks=self,
                             who_attacked=self.enemy,
                             delay=(True, 800),
-                            sound=(True, self.atk2_sound, None, None)
+                            sound=(True, self.atk2_sound, None, None),
+                            status_effect='enemy_zone'
                         ))
                     
                     self.consume_mana(self.attacks, 1)
@@ -456,7 +457,8 @@ class Fire_Wizard(Player):
                             final_dmg=self.sp_atk2_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
-                            delay=(True, 800)
+                            delay=(True, 800),
+                            status_effect='enemy_zone'
                         ))
                     self.atk2_sound.play()
                     
@@ -479,7 +481,8 @@ class Fire_Wizard(Player):
                         who_attacks=self,
                         who_attacked=self.enemy,
                         delay=(True, 800),
-                        sound=(True, self.atk3_sound, None, None)
+                        sound=(True, self.atk3_sound, None, None),
+                        status_effect='enemy_zone'
                     ))
                     
                     self.consume_mana(self.attacks, 2)
@@ -502,7 +505,8 @@ class Fire_Wizard(Player):
                         moving=True,
                         continuous_dmg=True,
                         sound=(True, self.atk3_sound, None, None),
-                        delay=(True, 800)
+                        delay=(True, 800),
+                        status_effect='enemy_zone'
                     ))
                     
                     self.consume_mana(self.attacks_special, 2)

@@ -84,12 +84,12 @@
       "bonus_value": [0.8, 0.07, 0.07]
     },
     {
-      "name": "Unwavering Banner",
+      "name": "Venom Vial",
       "category": "normal",
-      "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
-      "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
-      "bonus_value": [10.0, 20.0, 10.0],
-      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20."
+      "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
+      "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
+      "bonus_value": [0.35, 12.0, 0.4],
+      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 35%."
     },
     {
       "name": "Energy Booster",
@@ -283,8 +283,8 @@
       "category": "passive",
       "image_path": "assets/item icons/in use/Icons_30.png",
       "bonus_type": ["elixir_restore_hp", "elixir_restore_mana", "hp_regen_flat", "mana_regen_flat"],
-      "bonus_value": [4, 10, 0.15, 0.15],
-      "description": "Passive (5s CD): Restores 4 HP (scales with@Healing Received) and 10 Mana.",
+      "bonus_value": [7, 15, 0.15, 0.15],
+      "description": "Passive (5s CD): Restores 7 HP (scales with@Healing Received) and 15 Mana.",
       "cooldown": 5
     },
     {
@@ -304,12 +304,13 @@
       "frame_type": "frames"
     },
     {
-      "name": "Venom Vial",
-      "category": "normal",
-      "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
-      "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
-      "bonus_value": [0.35, 12.0, 0.4],
-      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 35%."
+      "name": "Unwavering Banner",
+      "category": "passive",
+      "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
+      "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
+      "bonus_value": [10.0, 20.0, 10.0],
+      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20. Cooldown: 5s",
+      "cooldown": 5
     },
     {
       "name": "Shatter Cleaver",
@@ -332,8 +333,15 @@
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_37.png",
       "bonus_type": ["max_hp_on_hit", "atk_speed_flat", "str_flat"],
-      "bonus_value": [0.012, 10.0, 3.0],
-      "description": "Basic attacks deal bonus damage equal to@1.2% of target Max HP (max 5 vs non-heroes)."
+      "bonus_value": [0.015, 10.0, 3.0],
+      "description": "Basic attacks deal bonus damage equal to@1.5% of target Max HP (max 5 vs non-heroes).",
+      "attack_frames": "assets\\attacks\\phantom assassin\\x slash.PNG",
+      "attack_count": "titans_fang_count",
+      "attack_frame_duration": 30,
+      "attack_repeat": 1,
+      "starts_at_zero": true,
+      "size": 0.45,
+      "frame_type": "spritesheet"
     },
     {
       "name": "Mercy Flintlock",

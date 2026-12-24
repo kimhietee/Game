@@ -919,10 +919,10 @@ class BaselineVerificationTests(unittest.TestCase):
             ew.health = ew.max_health - 20.0
             ew.mana = ew.max_mana - 30.0
             clock_ms[0] += 100
-            ew.item_activation(ew.rect)  # Elixir procs on t=0 ready, Wrench initializes 5s delay
+            ew.item_activation(ew.rect)  # Elixir procs on t=0 ready (+7 HP, +15 Mana), Wrench initializes 5s delay
             self.assertAlmostEqual(ew.wrench_temp_hp, 0.0, places=2)
-            self.assertAlmostEqual(ew.health, ew.max_health - 16.0, places=2)
-            self.assertAlmostEqual(ew.mana, ew.max_mana - 20.0, places=2)
+            self.assertAlmostEqual(ew.health, ew.max_health - 13.0, places=2)
+            self.assertAlmostEqual(ew.mana, ew.max_mana - 15.0, places=2)
             clock_ms[0] += 4000
             ew.item_activation(ew.rect)
             self.assertAlmostEqual(ew.wrench_temp_hp, 0.0, places=2)
@@ -935,16 +935,17 @@ class BaselineVerificationTests(unittest.TestCase):
         from unittest.mock import patch
         import pygame
 
-        # 1. All 39 items loaded & categorized (6 passive on P2 Row 1, 33 normal items)
+        # 1. All 39 items loaded & categorized (7 passive on P2 Row 1, 32 normal items)
         self.assertEqual(len(heroes.items), 39)
         passive_items = [it for it in heroes.items if it.category == "passive"]
         normal_items = [it for it in heroes.items if it.category == "normal"]
-        self.assertEqual(len(passive_items), 6)
-        self.assertEqual(len(normal_items), 33)
+        self.assertEqual(len(passive_items), 7)
+        self.assertEqual(len(normal_items), 32)
         banner = next(it for it in heroes.items if it.name == "Unwavering Banner")
-        self.assertEqual(banner.category, "normal")
-        self.assertEqual(banner.get_border_color(), global_vars.gold)
-        self.assertEqual(banner.generate_tooltip_stats()["Type"], ("Item", "gold"))
+        self.assertEqual(banner.category, "passive")
+        self.assertEqual(banner.cooldown, 5)
+        self.assertEqual(banner.get_border_color(), (224, 102, 255))
+        self.assertEqual(banner.generate_tooltip_stats()["Type"], ("Ability", "light_magenta"))
         vial = next(it for it in heroes.items if it.name == "Venom Vial")
         self.assertEqual(vial.category, "normal")
         self.assertEqual(vial.get_border_color(), global_vars.gold)
@@ -1068,7 +1069,8 @@ class BaselineVerificationTests(unittest.TestCase):
             us_atk._apply_damage(us_tgt, 20.0)
             self.assertAlmostEqual(us_tgt.health, hp_ut, places=3)
 
-            # 6. Titan's Fang: 1.2% Max HP, capped at 5.0 vs CrystalMauler boss
+            # 6. Titan's Fang: 1.5% Max HP, capped at 5.0 vs CrystalMauler boss, spawns on-hit VFX
+            global_vars.attack_display.empty()
             tf_att = heroes.Fire_Wizard(1, [])
             tf_att.items = heroes.get_items_by_names(["Titan's Fang"])
             tf_att.apply_item_bonuses()
@@ -1083,6 +1085,7 @@ class BaselineVerificationTests(unittest.TestCase):
             )
             tf_atk._apply_damage(boss, 10.0)
             self.assertAlmostEqual(1000.0 - boss.health, 15.0, places=2)
+            self.assertEqual(len(global_vars.attack_display), 1)
 
             # 7. Mercy Flintlock Execute ramp (0% at >=50% -> +15% at 30% -> +30% at <=10%)
             mf_att = heroes.Fire_Wizard(1, [])

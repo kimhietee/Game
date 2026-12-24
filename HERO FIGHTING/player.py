@@ -1174,6 +1174,9 @@ class Player(pygame.sprite.Sprite):
             self.banner_temp_hp += b_val
             self.temp_hp += b_val
             self.max_temp_hp = self.temp_hp
+            for _it in self.items:
+                if 'banner_temp_hp' in getattr(_it, 'bonus_type', ()):
+                    _it.last_used = -float(getattr(_it, 'cooldown', 5))
         if 'spell_barrier_flat' in bonuses:
             self.spell_barrier += bonuses['spell_barrier_flat']
             self.max_spell_barrier += bonuses['spell_barrier_flat']
@@ -2477,7 +2480,7 @@ class Player(pygame.sprite.Sprite):
             return 0.20
         if getattr(self, 'rooted', False):
             return 0.15
-        if getattr(self, 'slowed', False):
+        if getattr(self, 'slowed', False) and getattr(self, 'speed_multiplier', 1.0) < 1.0:
             return 0.10
         if getattr(self, 'silenced', False):
             return 0.08
@@ -2513,6 +2516,10 @@ class Player(pygame.sprite.Sprite):
 
         current_time = now_ms / 1000.0
         self.last_damage_taken_time = current_time
+        # Reset Unwavering Banner's 5s out-of-combat cooldown indicator whenever damaged
+        for _it in getattr(self, 'items', []) or []:
+            if 'banner_temp_hp' in getattr(_it, 'bonus_type', ()):
+                _it.last_used = current_time
 
         # Combined damage reduction cap (base DR + Iron Bulwark Disable Guard + typed armor/MR)
         # Hard-capped at 40% in PvP (55% in Campaign) so stacking DR items never makes heroes unkillable.
@@ -2696,6 +2703,8 @@ class Player(pygame.sprite.Sprite):
         if not hasattr(self, "_silence_sources"):
             self._silence_sources = []
 
+        _is_hostile = (source is None) or (getattr(source, 'who_attacks', None) is not self)
+
         if type == 1:  # Freeze
             # add source if not already present
             if source not in self._freeze_sources:
@@ -2704,7 +2713,8 @@ class Player(pygame.sprite.Sprite):
             if not getattr(self, "frozen", False):
                 self.running = False
                 self.frozen = True
-            self._try_trigger_unbound_shackle()
+            if _is_hostile:
+                self._try_trigger_unbound_shackle()
 
         elif type == 2:  # Root
             if source not in self._root_sources:
@@ -2712,9 +2722,10 @@ class Player(pygame.sprite.Sprite):
             if not getattr(self, "rooted", False):
                 self.running = False
                 self.rooted = True
-            self._try_trigger_unbound_shackle()
+            if _is_hostile:
+                self._try_trigger_unbound_shackle()
 
-        if type == 3:  # Slow
+        if type == 3:  # Slow (only slow_rate < 1.0 is an actual slow; >= 1.0 is a speed buff/haste!)
             # add source if not already present
             if source not in self._slow_sources:
                 self._slow_sources.append(source)
@@ -2724,7 +2735,8 @@ class Player(pygame.sprite.Sprite):
                 self.slow_speed = self.speed * self.speed_multiplier
                 if not self.slowed:
                     self.slowed = True
-            self._try_trigger_unbound_shackle()
+            if _is_hostile and float(slow_rate) < 1.0:
+                self._try_trigger_unbound_shackle()
 
         if type == 4:  # Silence (does NOT restrict movement -> does not trigger Unbound Shackle)
             if source not in self._silence_sources:

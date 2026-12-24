@@ -807,7 +807,11 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         self.who_attacks = who_attacks
         # print(who_attacked, type(who_attacked))
         # Always store as a list to handle multiple enemies
-        self._tracks_enemy_list = isinstance(who_attacked, list)
+        # Only track dynamic enemy-list additions when who_attacked actually is the caster's enemy list
+        # (never pull enemies into self-buffs like who_attacked=[self]!).
+        self._tracks_enemy_list = isinstance(who_attacked, list) and (
+            who_attacks is None or who_attacked is getattr(who_attacks, 'enemy', None)
+        )
         if isinstance(who_attacked, list):
             self.who_attacked = who_attacked.copy()  # Make a copy to avoid modifying the original list
         else:
@@ -1018,13 +1022,35 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     t = min(1.0, (0.50 - hp_ratio) / 0.40)
                     damage_amount *= (1.0 + execute_max * t)
 
-            # Titan's Fang: +1.2% of target's Max HP (capped vs non-heroes/bosses)
+            # Titan's Fang: +1.5% of target's Max HP (capped vs non-heroes/bosses) + on-hit slash VFX
             tf_pct = getattr(attacker, 'titans_fang_pct', 0.0)
             if tf_pct > 0.0 and getattr(enemy, 'max_health', 0.0) > 0.0 and damage_amount > 0:
                 bonus_hp_dmg = enemy.max_health * tf_pct
                 if is_non_hero_target:
                     bonus_hp_dmg = min(bonus_hp_dmg, getattr(attacker, 'titans_fang_boss_cap', 5.0))
                 damage_amount += bonus_hp_dmg
+                # Spawn Titan's Fang on-hit fang-slash animation on the struck target
+                tf_item = next(
+                    (it for it in (getattr(attacker, 'items', []) or [])
+                     if 'max_hp_on_hit' in getattr(it, 'bonus_type', ()) and getattr(it, 'attack_frames', None)),
+                    None,
+                )
+                if tf_item is not None:
+                    ex = enemy.hitbox_rect.centerx if hasattr(enemy, 'hitbox_rect') else enemy.rect.centerx
+                    ey = enemy.hitbox_rect.centery if hasattr(enemy, 'hitbox_rect') else enemy.rect.centery
+                    attack_display.add(Attack_Display(
+                        x=ex, y=ey,
+                        frames=tf_item.attack_frames,
+                        frame_duration=getattr(tf_item, 'attack_frame_duration', 30),
+                        repeat_animation=getattr(tf_item, 'attack_repeat', 1),
+                        dmg=0, final_dmg=0,
+                        who_attacks=attacker, who_attacked=enemy,
+                        speed=0, moving=False, heal=False,
+                        continuous_dmg=False, per_end_dmg=(False, False),
+                        disable_collide=True, stun=(False, 0),
+                        sound=(False, None, None, None), kill_collide=False,
+                        follow=(False, True), follow_self=False, follow_offset=(0, 20),
+                    ))
 
             if hasattr(attacker, 'crit_chance') and hasattr(attacker, 'crit_damage'):
                 crit_roll = random.random()
@@ -1896,7 +1922,11 @@ class Item:
                 attack_count = (5, 9)
             elif attack_count == "spawn_flame_count":
                 attack_count = (8, 8)
+            elif attack_count == "titans_fang_count":
+                attack_count = (5, 3)
             self.attack_frames = self.load_img_frames_v2(attack_frames, attack_count, starts_at_zero, size, frame_type)
+            if attack_count == (5, 3) and self.attack_frames and len(self.attack_frames) > 10:
+                self.attack_frames = self.attack_frames[:10]
         self.attack_frame_duration = attack_frame_duration
         self.attack_repeat = attack_repeat
 
@@ -2158,16 +2188,16 @@ class Item:
 
         stats = {}
         if self.category == 'passive':
-            stats['Type'] = ("Passive", 'light_magenta')
+            stats['Type'] = ("Ability", 'light_magenta')
         elif self.category == 'active':
-            stats['Type'] = ("Active", 'electric_cyan')
+            stats['Type'] = ("Ability", 'electric_cyan')
         else:
             stats['Type'] = ("Item", 'gold')
 
         for typ, val in self.info.items():
             label = display_map.get(typ, typ.replace("_", " ").title())
             if typ in ability_types:
-                formatted_val = "Passive"
+                formatted_val = "Active" if self.category == 'active' else "Passive"
             else:
                 sign = "+" if val > 0 else ""
                 formatted_val = f"{sign}{round(val * 100, 1):g}%" if ("_per" in typ or typ in pct_types) else f"{sign}{val:g}"
@@ -3973,9 +4003,10 @@ def player_selection(net_client=None):
     random_p1 = RectButton((width/2), height*0.7, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Hero")
     random_p2 = RectButton((width/2), height*0.7, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Hero")
 
+    global_vars.random_map_pick = False
     random_p1_item = RectButton((width/2), height*0.6, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Item")
     random_p2_item = RectButton((width/2), height*0.6, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Item")
-    random_map_btn = RectButton((width/2), height*0.84, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Map")
+    random_map_btn = RectButton((width/2), int(height * 0.84) - 10, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Map")
     edit_pick_btn = RectButton((width - 170), height*0.84, global_vars.FONT_PATH, int(height * 0.025), (255, 200, 60), "Edit Pick")
 
     next_page_button = RectButton((width/3.5), height*0.75, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), ">", height_position=0)
@@ -4387,7 +4418,8 @@ def player_selection(net_client=None):
             if go:
                 fight.draw(screen, mouse_pos)
                 is_p2_lan = _nc is not None and _nc.my_player_type == 2
-                if is_p2_lan or (mouse_press[0] and fight.is_clicked(mouse_pos)) or keys[pygame.K_SPACE] or immediate_run:
+                fight_clicked = (mouse_click_down and fight.is_clicked(mouse_pos) and not random_map_btn.is_clicked(mouse_pos))
+                if is_p2_lan or fight_clicked or space_pressed_down or immediate_run:
                     if global_vars.random_map_pick and not is_p2_lan and not immediate_run:
                         map_selected = random.choice(list(_map_name_to_bg.values()))
 

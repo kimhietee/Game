@@ -438,8 +438,8 @@ class Water_Princess(Player):
                 cooldown=self.atk2_cooldown,
                 damage=[
                     2 * (self.atk2_damage[0] * len(self.atk2_rain))
-                    + 5 * (self.atk2_damage_2nd[0] * len(self.atk2)),
-                    5 * self.atk2_damage_2nd[1],
+                    + (self.atk2_damage_2nd[0] * len(self.atk2)),
+                    self.atk2_damage_2nd[1],
                 ],
                 skill_name='Monsoon Torrent',
                 skill_stats={
@@ -451,8 +451,8 @@ class Water_Princess(Player):
                     'Summons 2 heavy rainstorms and 5 circling water@'
                     'vortices across the arena, damaging enemies@'
                     'caught in the storm. Drains mana over time.@'
-                    '- Rainstorms: 2 (25 total dmg)@'
-                    '- Water Vortices: 5 (3 + 5 final dmg each)'
+                    '- Rainstorms: 2 (25 total) | Vortices: 5 (8 dmg each)@'
+                    '- Shown damage: 2 rains + 1 vortex hit'
                 ),
             ),
             Attacks(
@@ -571,9 +571,9 @@ class Water_Princess(Player):
                 cooldown=self.atk2_cooldown,
                 damage=[
                     2 * (self.sp_atk2_damage * len(self.atk2_rain))
-                    + 5 * (self.sp_atk2_damage_2nd[0] * len(self.sp_atk2))
-                    + 10 * (self.sp_atk2_damage_3rd[0] * len(self.watershot)),
-                    5 * self.sp_atk2_damage_2nd[1] + 10 * self.sp_atk2_damage_3rd[1],
+                    + (self.sp_atk2_damage_2nd[0] * len(self.sp_atk2))
+                    + 2 * (self.sp_atk2_damage_3rd[0] * len(self.watershot)),
+                    self.sp_atk2_damage_2nd[1] + 2 * self.sp_atk2_damage_3rd[1],
                 ],
                 skill_name='Abyssal Deluge',
                 skill_stats={
@@ -585,8 +585,8 @@ class Water_Princess(Player):
                     'Calls down amplified rainstorms, 5 freezing@'
                     'vortices, and 10 rapid water shots across the@'
                     'arena. Freezes enemies in contact.@'
-                    '- Rainstorms: 2 (24 dmg) | Vortices: 5 (7 dmg each)@'
-                    '- Water Shots: 10 (7 dmg each) | 25% mana reduction'
+                    '- 2 rains (24) | 5 vortices (7 ea) | 10 shots (7 ea)@'
+                    '- Shown damage: 1 lane (2 rains + 1 vortex + 2 shots)'
                 ),
             ),
             Attacks(
@@ -620,11 +620,11 @@ class Water_Princess(Player):
                 mana_cost=self.mana_cost_list[3],
                 cooldown=self.sp_cooldown,
                 damage=[
-                    3 * (self.sp_damage[0] * len(self.sp))
-                    + self.sp_damage_2nd[0]
+                    (self.sp_damage[0] * len(self.sp))
+                    + (self.sp_damage_2nd[0] * len(self.sp1))
                     + (self.sp_damage_3rd[0] * len(self.sp2))
-                    + 5 * self.sp_atk2_damage_3rd[1],
-                    0,
+                    + 2 * self.sp_atk2_damage_3rd[1],
+                    self.sp_damage_2nd[1],
                 ],
                 skill_name='Maelstrom Surge',
                 skill_stats={
@@ -763,7 +763,7 @@ class Water_Princess(Player):
                             heal=i[9],
                             heal_enemy=i[10],
                             continuous_dmg=i[11],
-                            stun=(i[11], 40),
+                            stun=(i[11], 0),
                             consume_mana=[i[12], self.atk1_special_mana_consume],
                             stop_movement=(True, 1, 2),
                         ))
@@ -1025,7 +1025,7 @@ class Water_Princess(Player):
                 if self.is_skill_ready(self.attacks, 3):
                     for i in [
                         (self.sp, 100, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage),
-                        (self.sp1, 40, (120, 60), (True, 60), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd),
+                        (self.sp1, 40, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd),
                         (self.sp2, 80, (120, 60), (True, 5), (True, 1500), (0.3, 0.5), False, self.sp_damage_3rd),
                     ]:
                         attack_display.add(Attack_Display(
@@ -1057,7 +1057,7 @@ class Water_Princess(Player):
                         (self.sp, 100, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage, (False, 0)),
                         (self.sp_atk4, 50, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage, (False, 0)),
                         (self.sp_atk4, 50, (550, -100), (False, 0), (True, 1600), (0.55, 0.5), False, self.sp_damage, (False, 0)),
-                        (self.sp1, 40, (120, 60), (True, 60), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd, (True, 4.5)),
+                        (self.sp1, 40, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd, (True, 4.5)),
                         (self.sp2, 80, (550, 60), (True, 5), (True, 1500), (0.3, 0.5), False, self.sp_damage_3rd, (False, 0)),
                     ]:
                         attack_display.add(Attack_Display(

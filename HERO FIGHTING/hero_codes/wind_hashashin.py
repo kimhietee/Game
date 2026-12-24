@@ -717,7 +717,7 @@ class Wind_Hashashin(Player):
                             who_attacked=self.enemy,
                             moving=i[1],
                             continuous_dmg=i[1],
-                            stun=(i[5], 40),
+                            stun=(i[5], 10),
                             sound=(True, self.atk3_sound_special, self.x_slash_sound, None)
                         ))
 

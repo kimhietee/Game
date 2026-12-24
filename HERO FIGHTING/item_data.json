@@ -340,7 +340,7 @@
       "attack_frame_duration": 30,
       "attack_repeat": 1,
       "starts_at_zero": true,
-      "size": 0.45,
+      "size": 0.28,
       "frame_type": "spritesheet"
     },
     {

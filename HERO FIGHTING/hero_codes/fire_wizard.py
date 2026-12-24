@@ -311,10 +311,11 @@ class Fire_Wizard(Player):
         self.attacks_special = [
             Attacks(
                 skill_rect=self.special_skill_1_rect, skill_img=special_skill_1_icon, mana=self.mana,
-                mana_cost=self.special_mana_cost_list[0], cooldown=self.special_atk1_cooldown, damage=[self.base_damage['sp_atk1dmg'][0], self.base_damage['sp_atk1dmg'][1]],
+                mana_cost=self.special_mana_cost_list[0], cooldown=self.special_atk1_cooldown,
+                damage=[self.base_damage['sp_atk1dmg'][0] * len(self.special_fireball_offsets), self.base_damage['sp_atk1dmg'][1] * len(self.special_fireball_offsets)],
                 skill_name='Fireball',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red'], 'Distance': [f'{self.special_fireball_distance}' + ' units', 'green']},
-                skill_desc=f'Casts a barrage of fireballs in a short@distance but damage is reduced. Enemies@hit are damaged.@- Fireball count: {len(self.special_fireball_offsets)}@- Damage per fireball: {self.special_fireball_damage_mult*100:.0f}%'
+                skill_desc=f'Casts a barrage of fireballs in a short@distance. Enemies hit along the line take@cumulative barrage damage.@- Fireball count: {len(self.special_fireball_offsets)} ({self.special_fireball_damage_mult*100:.0f}% dmg each)'
             ),
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=skill_2_icon, mana=self.mana,

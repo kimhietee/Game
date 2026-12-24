@@ -467,7 +467,7 @@ class Fire_Knight(Player):
                     'Damage': [0, 'red'],
                     'Distance': [f'{self.eruption_distance}' + ' units', 'green'],
                 },
-                skill_desc=f'Strikes the ground, causing multiple moving eruptions@of fire that damages enemies along the way. Enemies@caught are airborne for a short duration.@- Eruption count: {len(self.special_eruption_count)}@- Eruption interval: 1s@- Airborne duration: {(self.eruption_airborne_duration)/1000} seconds@- Burn damage: {(self.atk2_burn_damage) * self.burn_repeat}@- Burn duration: {(self.burn_duration/1000) * self.burn_repeat} seconds'
+                skill_desc=f'Strikes the ground, causing multiple moving eruptions@of fire that damages enemies along the way. Enemies@caught are airborne for a short duration.@- Eruption count: {len(self.special_eruption_count)} (damage shown per eruption)@- Eruption interval: 1s@- Airborne duration: {(self.eruption_airborne_duration)/1000} seconds@- Burn damage: {(self.atk2_burn_damage) * self.burn_repeat}@- Burn duration: {(self.burn_duration/1000) * self.burn_repeat} seconds'
             ),
             Attacks(
                 skill_rect=self.special_skill_3_rect,
@@ -695,7 +695,7 @@ class Fire_Knight(Player):
                             final_dmg=self.sp_atk2_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
-                            stun=(True, 50),
+                            stun=(True, 15),
                             sound=(True, self.atk2_sound, None, None),
                             delay=(True, i[1]),
                             moving=True,

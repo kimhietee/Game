@@ -97,7 +97,7 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50):
 
     from heroes import Attack_Display
     vfx = Attack_Display(
-        x=target.rect.centerx, y=target.rect.centery + 40,
+        x=target.rect.centerx, y=target.rect.centery + 85,
         frames=frames,
         frame_duration=per_frame_ms,
         repeat_animation=repeat_count,
@@ -107,7 +107,7 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50):
         continuous_dmg=False, per_end_dmg=(False, False),
         disable_collide=True, stun=(False, 0),
         sound=(False, None, None, None), kill_collide=False,
-        follow=(False, True), follow_self=True, follow_offset=(0, 40)
+        follow=(False, True), follow_self=True, follow_offset=(0, 85)
     )
     target._grievous_vfx = vfx
     attack_display.add(vfx)
@@ -2680,7 +2680,6 @@ class Player(pygame.sprite.Sprite):
             self.y_velocity = 0
             self.y_pos = y_pos - adjust_y_pos
             self.x_pos = x_pos
-            self._sync_rect_to_pos()
             if source is None or getattr(source, 'who_attacks', None) is not self:
                 self._try_trigger_unbound_shackle()
             
@@ -2984,7 +2983,7 @@ class Player(pygame.sprite.Sprite):
                 if frames:
                     from heroes import Attack_Display
                     attack_display.add(Attack_Display(
-                        x=self.rect.centerx, y=self.rect.centery,
+                        x=self.rect.centerx, y=self.rect.centery + 85,
                         frames=frames,
                         frame_duration=item.attack_frame_duration,
                         repeat_animation=item.attack_repeat,
@@ -2994,7 +2993,7 @@ class Player(pygame.sprite.Sprite):
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=True, follow_offset=(0, 50)
+                        follow=(False, True), follow_self=True, follow_offset=(0, 85)
                     ))
                 return True
         return False
@@ -3040,7 +3039,7 @@ class Player(pygame.sprite.Sprite):
                 if frames:
                     from heroes import Attack_Display
                     attack_display.add(Attack_Display(
-                        x=self.rect.centerx, y=self.rect.centery,
+                        x=self.rect.centerx, y=self.rect.centery + 80,
                         frames=frames,
                         frame_duration=item.attack_frame_duration,
                         repeat_animation=item.attack_repeat,
@@ -3050,7 +3049,7 @@ class Player(pygame.sprite.Sprite):
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=True, follow_offset=(0, 30)
+                        follow=(False, True), follow_self=True, follow_offset=(0, 80)
                     ))
                 return True
         return False
@@ -3086,7 +3085,7 @@ class Player(pygame.sprite.Sprite):
                         repeat_cnt += 1
                         frame_dur = max(16.0, dur_ms / float(n_frames * repeat_cnt))
                     attack_display.add(Attack_Display(
-                        x=self.rect.centerx, y=self.rect.centery + 35,
+                        x=self.rect.centerx, y=self.rect.centery + 85,
                         frames=frames,
                         frame_duration=frame_dur,
                         repeat_animation=repeat_cnt,
@@ -3096,7 +3095,7 @@ class Player(pygame.sprite.Sprite):
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=True, follow_offset=(0, 35)
+                        follow=(False, True), follow_self=True, follow_offset=(0, 85)
                     ))
                 return True
         return False
@@ -3925,7 +3924,7 @@ class Player(pygame.sprite.Sprite):
                     if gain > 0.0 and getattr(item, 'attack_frames', None):
                         from heroes import Attack_Display
                         attack_display.add(Attack_Display(
-                            x=self.rect.centerx, y=self.rect.centery,
+                            x=self.rect.centerx, y=self.rect.centery + 80,
                             frames=item.attack_frames,
                             frame_duration=item.attack_frame_duration,
                             repeat_animation=item.attack_repeat,
@@ -3935,7 +3934,7 @@ class Player(pygame.sprite.Sprite):
                             continuous_dmg=False, per_end_dmg=(False, False),
                             disable_collide=True, stun=(False, 0),
                             sound=(False, None, None, None), kill_collide=False,
-                            follow=(False, True), follow_self=True, follow_offset=(0, 30)
+                            follow=(False, True), follow_self=True, follow_offset=(0, 80)
                         ))
 
             if 'elixir_restore_hp' in item.bonus_type or 'elixir_restore_mana' in item.bonus_type:
@@ -4666,7 +4665,7 @@ class Player(pygame.sprite.Sprite):
             bg = pygame.Surface((box_w, box_h), pygame.SRCALPHA)
             bg.fill((16, 18, 24, 230))
             screen.blit(bg, tip_rect.topleft)
-            pygame.draw.rect(screen, accent, tip_rect, 2)
+            pygame.draw.rect(screen, (78, 82, 92), tip_rect, 2)
             screen.blit(header_s, (tip_rect.left + pad_x, tip_rect.top + pad_y))
             screen.blit(desc_s, (tip_rect.left + pad_x, tip_rect.top + pad_y + header_s.get_height() + 4))
 

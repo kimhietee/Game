@@ -1039,8 +1039,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     None,
                 )
                 if tf_item is not None:
-                    ex = enemy.hitbox_rect.centerx if hasattr(enemy, 'hitbox_rect') else enemy.rect.centerx
-                    ey = enemy.hitbox_rect.centery if hasattr(enemy, 'hitbox_rect') else enemy.rect.centery
+                    ex = enemy.rect.centerx if hasattr(enemy, 'rect') else enemy.hitbox_rect.centerx
+                    ey = (enemy.rect.centery + 90) if hasattr(enemy, 'rect') else enemy.hitbox_rect.centery
                     attack_display.add(Attack_Display(
                         x=ex, y=ey,
                         frames=tf_item.attack_frames,
@@ -1052,7 +1052,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=False, follow_offset=(0, 20),
+                        follow=(False, True), follow_self=False, follow_offset=(0, 90),
                     ))
 
             if hasattr(attacker, 'crit_chance') and hasattr(attacker, 'crit_damage'):

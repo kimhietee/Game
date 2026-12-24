@@ -987,7 +987,7 @@ class BaselineVerificationTests(unittest.TestCase):
             self.assertAlmostEqual(vv_tgt.get_heal_multiplier(), 0.50, places=3)
             self.assertEqual(len(global_vars.attack_display), 1)
             vfx = vv_tgt._grievous_vfx
-            self.assertEqual(vfx.follow_offset, (0, 40))
+            self.assertEqual(vfx.follow_offset, (0, 85))
             self.assertLessEqual(vfx.frame_duration, 100)
             self.assertGreater(vfx.repeat_animation, 1)
             self.assertAlmostEqual(len(vfx.frames) * vfx.frame_duration * vfx.repeat_animation, 4000, delta=150)

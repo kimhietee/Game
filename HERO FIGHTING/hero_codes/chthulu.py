@@ -310,10 +310,10 @@ class Chthulu(Player):
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[1], cooldown=self.atk2_cooldown,
-                damage=[10, 0],
+                damage=[17.5, 0],
                 skill_name='Tide of Dread',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['6.0s', 'white']},
-                skill_desc='Launches a dark wave forward that leaves@20 slowing pools along its path.@- Pool count: 20@- Slow: 70% (7.5 damage, 6.0s per pool)'
+                skill_desc='Launches a dark wave (10 dmg) forward that leaves@20 slowing pools along its path (7.5 dmg each).@- Shown damage: wave + 1 pool hit@- Slow: 70% (6.0s per pool)'
             ),
             Attacks(
                 skill_rect=self.special_skill_3_rect, skill_img=special_skill_3_icon, mana=self.mana,

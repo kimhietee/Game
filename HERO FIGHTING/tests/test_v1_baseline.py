@@ -1154,16 +1154,19 @@ class BaselineVerificationTests(unittest.TestCase):
             self.assertIn("active_item_2_p2", kb)
             self.assertEqual(list(kb.keys())[:18], list(key.data.keys())[:18])
 
-            # 11. Campaign difficulty selector + ForestRangerEnemy ranged archer
+            # 11. Campaign session stars (0 when guest, 1/2/3 on clear) + ForestRangerEnemy ranged archer
             from enemy import ForestRangerEnemy
-            c_view = campaign.CampaignLevelSelectView()
-            self.assertEqual(c_view.selected_difficulty, "NORMAL")
-            easy_rect = next(r for k, *_rest, r in c_view.difficulty_buttons if k == "EASY")
-            hard_rect = next(r for k, *_rest, r in c_view.difficulty_buttons if k == "HARD")
-            self.assertEqual(c_view.handle_click(easy_rect.center), "difficulty_changed")
-            self.assertEqual(c_view.selected_difficulty, "EASY")
-            self.assertEqual(c_view.handle_click(hard_rect.center), "difficulty_changed")
-            self.assertEqual(c_view.selected_difficulty, "HARD")
+            old_stars = dict(getattr(global_vars, "campaign_level_stars", {}))
+            try:
+                global_vars.campaign_level_stars = {}
+                c_view = campaign.CampaignLevelSelectView()
+                self.assertEqual(c_view.get_tiles()[0].stars, 0)
+                campaign.record_campaign_level_clear(1, "EASY")
+                self.assertEqual(campaign.get_earned_level_stars(1), 1)
+                campaign.record_campaign_level_clear(1, "HARD")
+                self.assertEqual(campaign.get_earned_level_stars(1), 3)
+            finally:
+                global_vars.campaign_level_stars = old_stars
             global_vars.campaign_difficulty = "NORMAL"
 
             wm_easy = WaveManager(1, dash_hero, global_vars.width, global_vars.DEFAULT_Y_POS, difficulty="EASY")

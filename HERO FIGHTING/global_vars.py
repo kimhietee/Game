@@ -237,6 +237,7 @@ hero2 = None
 #USER VARIABLE
 username = None
 user_id = None
+campaign_level_stars = {}  # Session-only earned campaign stars per level when not logged in (level_id -> 0..3)
 user_bio = None
 logged_in = False
 current_user_controls = None

@@ -2121,6 +2121,12 @@ def game(bg=None, net_client=None):
                             _hero_ref.show_ingame_hero_tooltip(main.screen, mouse_pos, anchor=_anchor, icon_surface=_sel.profile)
                             break
 
+            # In-game active buff/debuff icons below mana bars (with draining square border + hover tooltip)
+            if main.hero1 is not None:
+                main.hero1.draw_status_effects(main.screen, mouse_pos)
+            if main.hero2 is not None:
+                main.hero2.draw_status_effects(main.screen, mouse_pos)
+
             
             
 

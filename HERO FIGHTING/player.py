@@ -67,13 +67,14 @@ def _get_grievous_vfx_frames():
     return frames
 
 
-def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.35):
+def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50):
     """Apply or refresh Grievous Wounds on any combat entity without duplicating its VFX."""
     if target is None or (hasattr(target, 'is_dead') and target.is_dead()):
         return
     now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
     prev_until = getattr(target, 'grievous_wounds_until', 0)
     target.grievous_wounds_until = max(prev_until, now_ms + int(duration_ms))
+    target.grievous_wounds_duration_ms = int(duration_ms)
     if now_ms < prev_until:
         target.grievous_wounds_reduction = max(getattr(target, 'grievous_wounds_reduction', 0.0), float(reduction))
     else:
@@ -2973,6 +2974,7 @@ class Player(pygame.sprite.Sprite):
                 self._last_breath_active = True
                 self._last_breath_remaining_base = total_base_heal
                 self._last_breath_rate_base = total_base_heal / dur_s
+                self._last_breath_dur_s = dur_s
                 self._last_breath_end_time_s = current_time + dur_s
                 self._last_breath_last_tick_s = current_time
 
@@ -3022,7 +3024,9 @@ class Player(pygame.sprite.Sprite):
                 self.revive_duration_ms = revive_dur
                 self._revive_last_tick_ms = now_ms
                 # Full 6.0s invulnerability (5.0s revive animation + 1.0s free grace after standing up)
-                self.damage_immune_until = max(getattr(self, 'damage_immune_until', 0), now_ms + revive_dur + 1000)
+                self._revive_invuln_dur_ms = revive_dur + 1000
+                self._revive_invuln_until = now_ms + self._revive_invuln_dur_ms
+                self.damage_immune_until = max(getattr(self, 'damage_immune_until', 0), self._revive_invuln_until)
                 self.running = False
                 self.attacking1 = False
                 self.attacking2 = False
@@ -3064,7 +3068,9 @@ class Player(pygame.sprite.Sprite):
             if 'unbound_shackle' in item.bonus_type and (current_time - item.last_used) >= item.cooldown:
                 item.last_used = current_time
                 dur_ms = int(float(getattr(self, 'unbound_shackle_duration', item.info.get('unbound_shackle', 2.0))) * 1000)
-                self.damage_immune_until = now_ms + dur_ms
+                self._shackle_immune_dur_ms = dur_ms
+                self._shackle_immune_until = now_ms + dur_ms
+                self.damage_immune_until = max(getattr(self, 'damage_immune_until', 0), self._shackle_immune_until)
                 self.outgoing_damage_zero_until = now_ms + dur_ms
 
                 frames = getattr(item, 'attack_frames', None)
@@ -4089,7 +4095,16 @@ class Player(pygame.sprite.Sprite):
         if abs(eff_heal_delta) > 0.005:
             sign = "+" if eff_heal_delta > 0 else ""
             col = 'green' if eff_heal_delta > 0 else 'red'
-            item_rows.append((_icon_for('heal_received_per'), 'Healing Received', f"{sign}{_fmt_num(eff_heal_delta * 100, 1)}%", col))
+            heal_icon = _icon_for('heal_received_per')
+            if heal_icon is None and now_ms < getattr(self, 'grievous_wounds_until', 0):
+                try:
+                    import heroes as _hm
+                    _vv = next((it for it in _hm.items if 'grievous_wounds' in getattr(it, 'bonus_type', ())), None)
+                    if _vv is not None:
+                        heal_icon = _vv.small_image
+                except Exception:
+                    pass
+            item_rows.append((heal_icon, 'Healing Received', f"{sign}{_fmt_num(eff_heal_delta * 100, 1)}%", col))
 
         if float(getattr(self, 'mana_reduce_effective', 0.0)) > 0.001:
             item_rows.append((_icon_for('mana_reduce_per'), 'Mana Cost Reduction', f"{_fmt_num(self.mana_reduce_effective * 100, 1)}%", 'cyan'))
@@ -4131,9 +4146,6 @@ class Player(pygame.sprite.Sprite):
         if float(getattr(self, 'special_duration_per', 0.0)) > 0.001:
             item_rows.append((_icon_for('sp_duration_per'), 'Special Duration', f"+{_fmt_num(self.special_duration_per * 100, 1)}%", 'gold'))
 
-        if getattr(self, 'has_venom_vial', False):
-            item_rows.append((_icon_for('grievous_wounds'), 'Grievous Wounds', f"-{_fmt_num(self.grievous_wounds_apply * 100, 1)}% Healing", 'red'))
-
         if float(getattr(self, 'shatter_cleaver_shielded', 0.0)) > 0.001:
             item_rows.append((
                 _icon_for('shatter_cleaver', 'shatter_cleaver_base'),
@@ -4142,29 +4154,11 @@ class Player(pygame.sprite.Sprite):
                 'orange',
             ))
 
-        if getattr(self, 'has_iron_bulwark', False):
-            dg_txt = f"{_fmt_num(disable_dr * 100, 1)}% Active" if disable_dr > 0 else "8%-20%"
-            item_rows.append((_icon_for('disable_guard'), 'Disable Guard', dg_txt, 'orange'))
-
         if float(getattr(self, 'titans_fang_pct', 0.0)) > 0.001:
-            item_rows.append((_icon_for('max_hp_on_hit'), 'Target Max Health Damage', f"{_fmt_num(self.titans_fang_pct * 100, 1)}%", 'red'))
+            item_rows.append((_icon_for('max_hp_on_hit'), 'Max Health Damage', f"{_fmt_num(self.titans_fang_pct * 100, 1)}%", 'red'))
 
         if float(getattr(self, 'mercy_flintlock_max', 0.0)) > 0.001:
-            item_rows.append((_icon_for('execute_basic_atk'), 'Execute Basic Attack', f"up to +{_fmt_num(self.mercy_flintlock_max * 100, 1)}%", 'orange'))
-
-        # Passive cooldown items (live Ready / Xs status)
-        seen_passives = set()
-        for it in equipped:
-            if getattr(it, 'category', 'normal') == 'passive' and getattr(it, 'cooldown', 0) > 0:
-                if it.name in seen_passives:
-                    continue
-                seen_passives.add(it.name)
-                rem = float(it.cooldown) - (now_s - float(getattr(it, 'last_used', -9999)))
-                if rem > 0:
-                    st_txt, st_col = f"{math.ceil(rem)}s", 'red'
-                else:
-                    st_txt, st_col = "Ready", 'green'
-                item_rows.append((getattr(it, 'small_image', None) or getattr(it, 'image', None), it.name, st_txt, st_col))
+            item_rows.append((_icon_for('execute_basic_atk'), 'Execute Damage', f"+{_fmt_num(self.mercy_flintlock_max * 100, 1)}%", 'orange'))
 
         # Bottom section: Hero Trait
         hero_name = self.__class__.__name__.replace('_', ' ')
@@ -4222,6 +4216,333 @@ class Player(pygame.sprite.Sprite):
             self._ingame_hero_tooltip.set_pos(mouse_pos, anchor=anchor)
 
         self._ingame_hero_tooltip.drawing_info(screen)
+
+    def get_active_status_effects(self):
+        """Return ordered list of active buff & debuff dicts for HUD status bar below the mana bar."""
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        raw_ticks = pygame.time.get_ticks()
+        now_s = now_ms / 1000.0
+        effects = []
+
+        def _global_item_icon(bonus_key):
+            try:
+                import heroes as _hm
+                for it in getattr(self, 'items', []) or []:
+                    if bonus_key in getattr(it, 'bonus_type', ()):
+                        return getattr(it, 'small_image', None) or getattr(it, 'image', None)
+                for it in _hm.items:
+                    if bonus_key in getattr(it, 'bonus_type', ()):
+                        return getattr(it, 'small_image', None) or getattr(it, 'image', None)
+            except Exception:
+                pass
+            return None
+
+        def _skill_icon(hero_obj, idx, special=False):
+            try:
+                lst = getattr(hero_obj, 'attacks_special' if special else 'attacks', None) or []
+                if 0 <= idx < len(lst):
+                    return getattr(lst[idx], 'skill_img', None)
+            except Exception:
+                pass
+            return None
+
+        def _source_timing(sources):
+            """Estimate (remaining_s, max_s) from active Attack_Display status sources."""
+            best_rem, best_max = None, None
+            for src in (sources or []):
+                frames = getattr(src, 'frames', None)
+                fdur = float(getattr(src, 'frame_duration', 0) or 0)
+                rep = int(getattr(src, 'repeat_animation', 1) or 1)
+                if frames and fdur > 0:
+                    total_frames = max(1, len(frames) * rep)
+                    cur_f = int(getattr(src, 'current_repeat', 0) or 0) * len(frames) + int(getattr(src, 'frame_index', 0) or 0)
+                    max_s = (total_frames * fdur) / 1000.0
+                    rem_s = max(0.0, ((total_frames - cur_f) * fdur) / 1000.0)
+                    if best_rem is None or rem_s > best_rem:
+                        best_rem, best_max = rem_s, max_s
+            return best_rem, best_max
+
+        def _source_skill_icon(sources):
+            """Try to resolve a relevant skill icon from the applying Attack_Display caster."""
+            for src in (sources or []):
+                caster = getattr(src, 'who_attacks', None)
+                if caster is None:
+                    continue
+                is_sp = bool(getattr(caster, 'special_active', False))
+                for flag, idx in (('attacking1', 0), ('attacking2', 1), ('attacking3', 2), ('sp_attacking', 3)):
+                    if getattr(caster, flag, False):
+                        ic = _skill_icon(caster, idx, special=is_sp)
+                        if ic is not None:
+                            return ic
+            return None
+
+        # ── DEBUFFS (Red draining border) ──
+        gw_until = int(getattr(self, 'grievous_wounds_until', 0) or 0)
+        if now_ms < gw_until:
+            rem_s = max(0.0, (gw_until - now_ms) / 1000.0)
+            max_s = max(0.1, float(getattr(self, 'grievous_wounds_duration_ms', 4000)) / 1000.0)
+            red_pct = int(round(float(getattr(self, 'grievous_wounds_reduction', 0.50)) * 100))
+            effects.append({
+                'name': 'Grievous Wounds',
+                'is_buff': False,
+                'icon': _global_item_icon('grievous_wounds'),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': f'Healing and health regeneration reduced by {red_pct}%.',
+            })
+
+        if getattr(self, 'stunned', False):
+            effects.append({
+                'name': 'Stunned',
+                'is_buff': False,
+                'icon': None,
+                'remaining_s': None,
+                'max_s': None,
+                'label_time': 'Airborne',
+                'desc': 'Airborne lockdown. Cannot move, attack, or cast.',
+            })
+
+        if getattr(self, 'frozen', False):
+            rem_s, max_s = _source_timing(getattr(self, '_freeze_sources', None))
+            effects.append({
+                'name': 'Frozen',
+                'is_buff': False,
+                'icon': _source_skill_icon(getattr(self, '_freeze_sources', None)),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': 'Cannot move, attack, or cast.',
+            })
+
+        if getattr(self, 'rooted', False):
+            rem_s, max_s = _source_timing(getattr(self, '_root_sources', None))
+            effects.append({
+                'name': 'Rooted',
+                'is_buff': False,
+                'icon': _source_skill_icon(getattr(self, '_root_sources', None)),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': 'Cannot move.',
+            })
+
+        if getattr(self, 'slowed', False) and float(getattr(self, 'speed_multiplier', 1.0)) < 1.0:
+            rem_s, max_s = _source_timing(getattr(self, '_slow_sources', None))
+            slow_pct = int(round((1.0 - float(getattr(self, 'speed_multiplier', 1.0))) * 100))
+            effects.append({
+                'name': 'Slowed',
+                'is_buff': False,
+                'icon': _source_skill_icon(getattr(self, '_slow_sources', None)),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': f'Movement speed reduced by {slow_pct}%.',
+            })
+
+        if getattr(self, 'silenced', False):
+            rem_s, max_s = _source_timing(getattr(self, '_silence_sources', None))
+            effects.append({
+                'name': 'Silenced',
+                'is_buff': False,
+                'icon': _source_skill_icon(getattr(self, '_silence_sources', None)),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': 'Cannot cast skills.',
+            })
+
+        # ── BUFFS (Green draining border) ──
+        if getattr(self, 'special_active', False) and float(getattr(self, 'max_special', 0)) > 0:
+            drain_per_sec = max(0.001, float(self.get_special_drain()) * FPS)
+            rem_s = max(0.0, float(self.special) / drain_per_sec)
+            max_s = max(0.1, float(self.max_special) / drain_per_sec)
+            effects.append({
+                'name': 'Special Mode',
+                'is_buff': True,
+                'icon': _skill_icon(self, 5, special=False),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': 'Upgraded skills, +15% basic attack damage, and bonus speed.',
+            })
+
+        sh_until = int(getattr(self, '_shackle_immune_until', 0) or 0)
+        if now_ms < sh_until:
+            rem_s = max(0.0, (sh_until - now_ms) / 1000.0)
+            max_s = max(0.1, float(getattr(self, '_shackle_immune_dur_ms', 2000)) / 1000.0)
+            effects.append({
+                'name': 'Unbound Shackle',
+                'is_buff': True,
+                'icon': _global_item_icon('unbound_shackle'),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': 'Damage immune, outgoing damage locked to 0%.',
+            })
+
+        rev_until = int(getattr(self, '_revive_invuln_until', 0) or 0)
+        if getattr(self, 'reviving', False) or now_ms < rev_until:
+            rem_s = max(0.0, (rev_until - now_ms) / 1000.0)
+            max_s = max(0.1, float(getattr(self, '_revive_invuln_dur_ms', 6000)) / 1000.0)
+            effects.append({
+                'name': 'Immortality',
+                'is_buff': True,
+                'icon': _global_item_icon('immortality'),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': 'Invulnerable while reviving and recovering health.',
+            })
+
+        if getattr(self, '_last_breath_active', False):
+            end_s = float(getattr(self, '_last_breath_end_time_s', now_s))
+            rem_s = max(0.0, end_s - now_s)
+            max_s = max(0.1, float(getattr(self, '_last_breath_dur_s', 5.0)))
+            effects.append({
+                'name': 'Convalescent',
+                'is_buff': True,
+                'icon': _global_item_icon('heal_when_low'),
+                'remaining_s': rem_s,
+                'max_s': max_s,
+                'desc': 'Restoring health smoothly over time.',
+            })
+
+        if getattr(self, 'atk_hasted', False) or (getattr(self, 'slowed', False) and float(getattr(self, 'speed_multiplier', 1.0)) > 1.0):
+            haste_end = float(getattr(self, 'atk_haste_duration', 0) or 0)
+            haste_max = max(0.1, float(getattr(self, 'haste_duration', 4000) or 4000) / 1000.0)
+            rem_s = max(0.0, (haste_end - raw_ticks) / 1000.0) if haste_end > raw_ticks else None
+            effects.append({
+                'name': 'Haste',
+                'is_buff': True,
+                'icon': _skill_icon(self, 0, special=bool(getattr(self, 'special_active', False))),
+                'remaining_s': rem_s,
+                'max_s': haste_max if rem_s is not None else None,
+                'desc': 'Increased attack speed and movement speed.',
+            })
+
+        if getattr(self, 'flying', False):
+            fly_end = float(getattr(self, 'flying_duration', 0) or 0)
+            fly_max = 15.0 if getattr(self, 'special_active', False) else 10.0
+            rem_s = max(0.0, (fly_end - raw_ticks) / 1000.0) if fly_end > raw_ticks else None
+            effects.append({
+                'name': 'Flight',
+                'is_buff': True,
+                'icon': _skill_icon(self, 0, special=bool(getattr(self, 'special_active', False))),
+                'remaining_s': rem_s,
+                'max_s': fly_max if rem_s is not None else None,
+                'desc': 'Flying freely with bonus movement speed.',
+            })
+
+        if getattr(self, 'invisible', False):
+            inv_end = float(getattr(self, 'invisible_duration', 0) or 0)
+            rem_s = max(0.0, (inv_end - raw_ticks) / 1000.0) if inv_end > raw_ticks else None
+            effects.append({
+                'name': 'Invisible',
+                'is_buff': True,
+                'icon': _skill_icon(self, 3, special=bool(getattr(self, 'special_active', False))),
+                'remaining_s': rem_s,
+                'max_s': max(rem_s, 4.0) if rem_s is not None else None,
+                'desc': 'Hidden from enemy sight.',
+            })
+
+        if float(getattr(self, 'campaign_damage_mult', 1.0)) > 1.001:
+            pct = int(round((float(self.campaign_damage_mult) - 1.0) * 100))
+            effects.append({
+                'name': 'Power Shard',
+                'is_buff': True,
+                'icon': None,
+                'remaining_s': None,
+                'max_s': None,
+                'label_time': 'Wave',
+                'desc': f'+{pct}% outgoing damage for this wave.',
+            })
+
+        return effects
+
+    def draw_status_effects(self, screen, mouse_pos=None):
+        """Draw active buff/debuff icons below the mana bar with top-to-bottom draining colored borders + hover tooltip."""
+        if self.is_dead() and not getattr(self, 'reviving', False):
+            return
+        if global_vars.SINGLE_MODE_ACTIVE and self.player_type == 2 and not global_vars.show_bot_stats:
+            return
+        effects = self.get_active_status_effects()
+        if not effects:
+            return
+
+        icon_size = 25
+        border_w = 3
+        step_x = icon_size + 10
+        y_pos = (self.player_1_y if self.player_type == 1 else self.player_2_y) + 98
+        start_x = self.player_1_x if self.player_type == 1 else (width - self.player_2_x - icon_size)
+
+        hovered_entry = None
+        hovered_rect = None
+
+        for idx, eff in enumerate(effects):
+            x_pos = start_x + idx * step_x if self.player_type == 1 else start_x - idx * step_x
+            rect = pygame.Rect(int(x_pos), int(y_pos), icon_size, icon_size)
+
+            # Icon fill (skill/item icon scaled to 25x25, or simple flat gray placeholder)
+            ic = eff.get('icon')
+            if ic is not None:
+                try:
+                    scaled_ic = pygame.transform.smoothscale(ic, (icon_size, icon_size))
+                    screen.blit(scaled_ic, rect)
+                except Exception:
+                    pygame.draw.rect(screen, (95, 95, 105), rect)
+            else:
+                pygame.draw.rect(screen, (95, 95, 105), rect)
+
+            # Draining square border (top-to-bottom: elapsed = black, remaining = green buff / red debuff)
+            rem_s = eff.get('remaining_s')
+            max_s = eff.get('max_s')
+            if rem_s is not None and max_s and max_s > 0:
+                rem_ratio = max(0.0, min(1.0, float(rem_s) / float(max_s)))
+            else:
+                rem_ratio = 1.0
+
+            active_col = (50, 220, 85) if eff.get('is_buff') else (235, 45, 45)
+            dark_col = (15, 15, 18)
+            outer = rect.inflate(border_w * 2, border_w * 2)
+
+            # Base black frame around all 4 sides
+            pygame.draw.rect(screen, dark_col, outer, border_w)
+
+            # Colored remaining portion draining downward from top -> bottom
+            if rem_ratio > 0.01:
+                fill_y = outer.top + int(round((1.0 - rem_ratio) * outer.height))
+                # Top bar only colored when near full (top hasn't drained past top border yet)
+                if fill_y <= outer.top + border_w:
+                    pygame.draw.rect(screen, active_col, (outer.left, outer.top, outer.width, border_w))
+                # Left & right vertical bars from fill_y down to bottom
+                side_h = max(0, outer.bottom - fill_y)
+                if side_h > 0:
+                    pygame.draw.rect(screen, active_col, (outer.left, fill_y, border_w, side_h))
+                    pygame.draw.rect(screen, active_col, (outer.right - border_w, fill_y, border_w, side_h))
+                # Bottom bar always colored while remaining > 0
+                pygame.draw.rect(screen, active_col, (outer.left, outer.bottom - border_w, outer.width, border_w))
+
+            if mouse_pos is not None and outer.collidepoint(mouse_pos):
+                hovered_entry = eff
+                hovered_rect = outer
+
+        # Hover tooltip: Name | 3.0s | Brief description
+        if hovered_entry is not None and hovered_rect is not None:
+            font = global_vars.get_font(14)
+            rem_s = hovered_entry.get('remaining_s')
+            if rem_s is not None:
+                time_str = f"{rem_s:.1f}s"
+            else:
+                time_str = hovered_entry.get('label_time', 'Active')
+            accent = (95, 240, 125) if hovered_entry.get('is_buff') else (255, 95, 95)
+            header_s = font.render(f"{hovered_entry['name']}  |  {time_str}", TEXT_ANTI_ALIASING, accent)
+            desc_s = font.render(hovered_entry['desc'], TEXT_ANTI_ALIASING, (235, 235, 240))
+            pad_x, pad_y = 10, 7
+            box_w = max(header_s.get_width(), desc_s.get_width()) + pad_x * 2
+            box_h = header_s.get_height() + desc_s.get_height() + 4 + pad_y * 2
+            tip_rect = pygame.Rect(hovered_rect.left, hovered_rect.bottom + 6, box_w, box_h)
+            if self.player_type == 2:
+                tip_rect.right = hovered_rect.right
+            tip_rect.clamp_ip(screen.get_rect())
+            bg = pygame.Surface((box_w, box_h), pygame.SRCALPHA)
+            bg.fill((16, 18, 24, 230))
+            screen.blit(bg, tip_rect.topleft)
+            pygame.draw.rect(screen, accent, tip_rect, 2)
+            screen.blit(header_s, (tip_rect.left + pad_x, tip_rect.top + pad_y))
+            screen.blit(desc_s, (tip_rect.left + pad_x, tip_rect.top + pad_y + header_s.get_height() + 4))
 
     def show_skill_info(self, screen, mouse_pos):
         if not self.special_active:

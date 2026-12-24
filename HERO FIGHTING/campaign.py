@@ -398,8 +398,9 @@ class CampaignLevelTooltip:
 
         diff_name = str(self.cfg.get('difficulty', 'NORMAL')).upper()
         tier_header = body_font.render("STAR DIFFICULTY", TEXT_ANTI_ALIASING, (245, 205, 85))
-        rating_color = (110, 235, 140) if self.stars == 1 else ((255, 225, 115) if self.stars == 2 else (255, 125, 105))
-        rating_surf = note_font.render(f"Rating: {diff_name} ({self.stars}/3)", TEXT_ANTI_ALIASING, rating_color)
+        rating_color = (165, 170, 180) if self.stars == 0 else ((110, 235, 140) if self.stars == 1 else ((255, 225, 115) if self.stars == 2 else (255, 125, 105)))
+        rating_label = f"Cleared: {self.stars}/3 Stars" if self.stars > 0 else f"Not Cleared (0/3) - Base: {diff_name}"
+        rating_surf = note_font.render(rating_label, TEXT_ANTI_ALIASING, rating_color)
         baseline_note = note_font.render("Normal is the baseline for all levels", TEXT_ANTI_ALIASING, (180, 178, 170))
 
         tier_rows = []
@@ -517,13 +518,30 @@ class CampaignLevelTooltip:
         surface.blit(self.surface, (x, y))
 
 
+def get_earned_level_stars(level_id: int) -> int:
+    """Return earned stars (0..3) for a campaign level. Starts at 0 when not logged in; persists for session."""
+    stars_map = getattr(global_vars, 'campaign_level_stars', None)
+    if not isinstance(stars_map, dict):
+        return 0
+    return max(0, min(3, int(stars_map.get(level_id, 0))))
+
+
+def record_campaign_level_clear(level_id: int, difficulty: str):
+    """Record earned stars (Easy=1, Normal=2, Hard=3) for this session when completing a campaign level."""
+    diff_stars = {'EASY': 1, 'NORMAL': 2, 'HARD': 3}.get(str(difficulty or 'NORMAL').upper(), 2)
+    if not isinstance(getattr(global_vars, 'campaign_level_stars', None), dict):
+        global_vars.campaign_level_stars = {}
+    prev = int(global_vars.campaign_level_stars.get(level_id, 0))
+    global_vars.campaign_level_stars[level_id] = max(prev, diff_stars)
+
+
 class CampaignLevelTile:
-    """Single campaign level slot: stars on top, numbered box in center, NAME plaque below."""
+    """Single campaign level slot: earned stars on top, numbered box in center, NAME plaque below."""
 
     def __init__(self, level_id: int, cfg: dict, box_center: tuple):
         self.level_id = level_id
         self.cfg = cfg
-        self.stars = get_level_stars(level_id, {level_id: cfg})
+        self.stars = get_earned_level_stars(level_id)
         self.is_boss = is_boss_level(level_id, {level_id: cfg})
         self.base_enemies = get_level_base_enemy_count(level_id, {level_id: cfg})
         self.wave_counts = get_level_wave_counts(level_id)
@@ -541,18 +559,19 @@ class CampaignLevelTile:
             _load_ui_surface('assets/UI/more/Star.png'),
             STAR_TILE_SIZE,
         )
-        total_star_w = self.stars * STAR_TILE_SIZE[0] + max(0, self.stars - 1) * STAR_TILE_GAP
-        star_start_x = box_center[0] - total_star_w // 2
-        star_y = self.box_rect.top - 5 - STAR_TILE_SIZE[1]
-        self.star_positions = [
-            (star_start_x + i * (STAR_TILE_SIZE[0] + STAR_TILE_GAP), star_y)
-            for i in range(self.stars)
-        ]
-
-        stars_rect = pygame.Rect(
-            star_start_x, star_y, max(1, total_star_w), STAR_TILE_SIZE[1]
-        )
-        self.union_rect = self.box_rect.union(self.name_rect).union(stars_rect)
+        if self.stars > 0:
+            total_star_w = self.stars * STAR_TILE_SIZE[0] + max(0, self.stars - 1) * STAR_TILE_GAP
+            star_start_x = box_center[0] - total_star_w // 2
+            star_y = self.box_rect.top - 5 - STAR_TILE_SIZE[1]
+            self.star_positions = [
+                (star_start_x + i * (STAR_TILE_SIZE[0] + STAR_TILE_GAP), star_y)
+                for i in range(self.stars)
+            ]
+            stars_rect = pygame.Rect(star_start_x, star_y, max(1, total_star_w), STAR_TILE_SIZE[1])
+            self.union_rect = self.box_rect.union(self.name_rect).union(stars_rect)
+        else:
+            self.star_positions = []
+            self.union_rect = self.box_rect.union(self.name_rect)
         self.tooltip = CampaignLevelTooltip(
             level_id=level_id,
             cfg=cfg,
@@ -593,21 +612,11 @@ class CampaignLevelSelectView:
 
         self.title_font = global_vars.get_font(48)
         self.page_font = global_vars.get_font(16)
-        self.diff_font = global_vars.get_font(16)
 
         self._next_enabled_btn = _build_arrow_button('right', (width - 88, height - 48), enabled=True)
         self._next_disabled_btn = _build_arrow_button('right', (width - 88, height - 48), enabled=False)
         self._prev_enabled_btn = _build_arrow_button('left', (width - 248, height - 48), enabled=True)
         self._prev_disabled_btn = _build_arrow_button('left', (width - 248, height - 48), enabled=False)
-
-        # Bottom-left clickable difficulty buttons: EASY / NORMAL / HARD
-        self.difficulty_buttons = []
-        btn_w, btn_h = 152, 42
-        start_x = 175
-        btn_y = height - 48 - btn_h // 2
-        for idx, (d_key, d_label, d_stars, _mult, d_mod, d_color) in enumerate(CAMPAIGN_DIFFICULTY_TIERS):
-            rect = pygame.Rect(start_x + idx * (btn_w + 14), btn_y, btn_w, btn_h)
-            self.difficulty_buttons.append((d_key, d_label, d_stars, d_mod, d_color, rect))
 
     @property
     def total_pages(self) -> int:
@@ -652,11 +661,6 @@ class CampaignLevelSelectView:
     def handle_click(self, pos: tuple):
         if campaign_back_button.is_clicked(pos):
             return 'back_to_menu'
-        for d_key, _label, _stars, _mod, _col, rect in self.difficulty_buttons:
-            if rect.collidepoint(pos):
-                self.selected_difficulty = d_key
-                global_vars.campaign_difficulty = d_key
-                return 'difficulty_changed'
         if self._active_next_btn().is_clicked(pos) and self.next_page():
             return 'page_changed'
         if self.total_pages > 1 and self._active_prev_btn().is_clicked(pos) and self.prev_page():
@@ -681,20 +685,6 @@ class CampaignLevelSelectView:
             if is_hov:
                 hovered_tile = tile
             tile.draw(surface, hovered=is_hov)
-
-        # Difficulty selector bar (bottom-left)
-        lbl_surf = self.diff_font.render("DIFFICULTY:", TEXT_ANTI_ALIASING, (235, 225, 195))
-        surface.blit(lbl_surf, (26, height - 48 - lbl_surf.get_height() // 2))
-        for d_key, d_label, _d_stars, d_mod, d_color, rect in self.difficulty_buttons:
-            is_sel = (self.selected_difficulty == d_key)
-            is_hov = rect.collidepoint(mouse_pos)
-            bg_col = (38, 42, 52) if is_sel else ((30, 32, 40) if is_hov else (18, 20, 26))
-            border_col = d_color if is_sel else ((220, 210, 175) if is_hov else (85, 82, 74))
-            pygame.draw.rect(surface, bg_col, rect, border_radius=4)
-            pygame.draw.rect(surface, border_col, rect, 2 if is_sel else 1, border_radius=4)
-            txt = f"{d_label.upper()} ({d_mod})"
-            t_surf = _fit_pixel_text(txt, rect.width - 14, d_color if is_sel else (225, 225, 230), sizes=(14, 12, 10))
-            surface.blit(t_surf, t_surf.get_rect(center=rect.center))
 
         # Pagination controls (bottom-right)
         next_btn = self._active_next_btn()
@@ -1159,6 +1149,7 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                         it.update(mouse_pos, anchor='topleft', include_live_cd=True)
                 if selector_ref is not None and getattr(selector_ref, 'ingame_rect', None) and selector_ref.ingame_rect.collidepoint(mouse_pos):
                     hero1.show_ingame_hero_tooltip(screen, mouse_pos, anchor='topleft', icon_surface=selector_ref.profile)
+                hero1.draw_status_effects(screen, mouse_pos)
 
                 # 7. Pause button, Timer, Level Banner, and Wave HUD
                 campaign_ingame_button.draw(screen, mouse_pos)
@@ -1179,6 +1170,7 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 if wm.is_complete():
                     final_elapsed_sec = elapsed_sec
                     outcome = 'victory'
+                    record_campaign_level_clear(level, difficulty)
                     frozen_frame = screen.copy()
                 elif hero1.is_dead():
                     if hero_death_time is None:

@@ -671,15 +671,15 @@ class BaselineVerificationTests(unittest.TestCase):
         fw = heroes.Fire_Wizard(1, [])
         fw.items = heroes.get_items_by_names(["Old Axe", "Mighty Booster"])
         fw.apply_item_bonuses()
-        expected_atk = (fw_base.basic_attack_damage + (2.0 + 5.0) * fw.agi_mult) * 1.18
+        expected_atk = (fw_base.basic_attack_damage + (2.0 + 6.0) * fw.agi_mult) * 1.18
         self.assertAlmostEqual(fw.basic_attack_damage, expected_atk, places=3)
 
-        # 4. Wanderer Magician Special Mode preserves +50 Mana from Princess Necklace
+        # 4. Wanderer Magician Special Mode preserves +55 Mana from Princess Necklace
         wm_base = heroes.Wanderer_Magician(1, [])
         wm = heroes.Wanderer_Magician(1, [])
         wm.items = heroes.get_items_by_names(["Princess Necklace"])
         wm.apply_item_bonuses()
-        self.assertAlmostEqual(wm.max_mana, wm_base.max_mana + 50.0, places=2)
+        self.assertAlmostEqual(wm.max_mana, wm_base.max_mana + 55.0, places=2)
         self.assertAlmostEqual(wm.base_max_mana, wm.max_mana, places=2)
         self.assertAlmostEqual(wm.special_bonus_mana, wm.max_mana + 60.0, places=2)
 
@@ -800,17 +800,17 @@ class BaselineVerificationTests(unittest.TestCase):
             hp1 = ml_tgt.health
             clock_ms[0] += 500
             ml_atk._apply_damage(ml_tgt, 10.0)
-            # Burns 3 mana + 40% * 3 = 1.2 extra dmg -> 11.2 total
-            self.assertAlmostEqual(ml_tgt.mana, 17.0, places=3)
-            self.assertAlmostEqual(hp1 - ml_tgt.health, 11.2, places=3)
+            # Burns 4 mana + 45% * 4 = 1.8 extra dmg -> 11.8 total
+            self.assertAlmostEqual(ml_tgt.mana, 16.0, places=3)
+            self.assertAlmostEqual(hp1 - ml_tgt.health, 11.8, places=3)
             # Immediate hit within 0.25s ICD does not burn again
             clock_ms[0] += 100
             ml_atk._apply_damage(ml_tgt, 10.0)
-            self.assertAlmostEqual(ml_tgt.mana, 17.0, places=3)
+            self.assertAlmostEqual(ml_tgt.mana, 16.0, places=3)
             # Hit after >= 0.25s burns again
             clock_ms[0] += 200
             ml_atk._apply_damage(ml_tgt, 10.0)
-            self.assertAlmostEqual(ml_tgt.mana, 14.0, places=3)
+            self.assertAlmostEqual(ml_tgt.mana, 12.0, places=3)
 
             # 3. Burning Fury: invisibility + shared damage_group_id + Spell Power
             global_vars.attack_display.empty()
@@ -826,7 +826,7 @@ class BaselineVerificationTests(unittest.TestCase):
             y_hp_before = y_tgt.health
             for fl in flames:
                 fl._apply_damage(y_tgt, fl.dmg)
-            expected_tick = (10.0 / len(flames[0].frames)) * 1.20
+            expected_tick = (16.0 / len(flames[0].frames)) * 1.20
             self.assertAlmostEqual(y_hp_before - y_tgt.health, expected_tick, places=3)
 
             # 4. Last Breath: lethal burst from >30% + smooth 5s heal
@@ -984,7 +984,7 @@ class BaselineVerificationTests(unittest.TestCase):
                 disable_collide=True, is_basic_attack=True,
             )
             vv_atk._apply_damage(vv_tgt, 1.0)
-            self.assertAlmostEqual(vv_tgt.get_heal_multiplier(), 0.65, places=3)
+            self.assertAlmostEqual(vv_tgt.get_heal_multiplier(), 0.50, places=3)
             self.assertEqual(len(global_vars.attack_display), 1)
             vfx = vv_tgt._grievous_vfx
             self.assertEqual(vfx.follow_offset, (0, 40))
@@ -1087,7 +1087,7 @@ class BaselineVerificationTests(unittest.TestCase):
             self.assertAlmostEqual(1000.0 - boss.health, 15.0, places=2)
             self.assertEqual(len(global_vars.attack_display), 1)
 
-            # 7. Mercy Flintlock Execute ramp (0% at >=50% -> +15% at 30% -> +30% at <=10%)
+            # 7. Mercy Flintlock Execute ramp (0% at >=50% -> +17.5% at 30% -> +35% at <=10%)
             mf_att = heroes.Fire_Wizard(1, [])
             mf_att.items = heroes.get_items_by_names(["Mercy Flintlock"])
             mf_att.apply_item_bonuses()
@@ -1102,12 +1102,12 @@ class BaselineVerificationTests(unittest.TestCase):
             mf_tgt.health = 120.0  # 60% -> +0%
             mf_atk._apply_damage(mf_tgt, 10.0)
             self.assertAlmostEqual(120.0 - mf_tgt.health, 10.0, places=2)
-            mf_tgt.health = 60.0   # 30% -> +15%
+            mf_tgt.health = 60.0   # 30% -> +17.5%
             mf_atk._apply_damage(mf_tgt, 10.0)
-            self.assertAlmostEqual(60.0 - mf_tgt.health, 11.5, places=2)
-            mf_tgt.health = 20.0   # 10% -> +30%
+            self.assertAlmostEqual(60.0 - mf_tgt.health, 11.75, places=2)
+            mf_tgt.health = 20.0   # 10% -> +35%
             mf_atk._apply_damage(mf_tgt, 10.0)
-            self.assertAlmostEqual(20.0 - mf_tgt.health, 13.0, places=2)
+            self.assertAlmostEqual(20.0 - mf_tgt.health, 13.5, places=2)
 
             # 8. Stun full lockout across all actions
             st_hero = heroes.Wind_Hashashin(1, [])

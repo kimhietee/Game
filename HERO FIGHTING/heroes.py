@@ -1076,7 +1076,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
 
                 # Venom Vial Grievous Wounds
                 if getattr(attacker, 'has_venom_vial', False) and hasattr(enemy, 'apply_grievous_wounds'):
-                    enemy.apply_grievous_wounds(4000, getattr(attacker, 'grievous_wounds_apply', 0.35), attacker)
+                    enemy.apply_grievous_wounds(4000, getattr(attacker, 'grievous_wounds_apply', 0.50), attacker)
 
             if attacker.lifesteal > 0 and not attacker.is_dead():
                 lifesteal_amount = damage_amount * attacker.lifesteal * non_hero_scale

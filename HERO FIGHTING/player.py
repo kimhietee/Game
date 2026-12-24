@@ -3932,7 +3932,7 @@ class Player(pygame.sprite.Sprite):
                     if getattr(item, 'attack_frames', None):
                         from heroes import Attack_Display
                         frame_cnt = max(1, len(item.attack_frames))
-                        per_frame_dmg = (10.0 / frame_cnt) * (1.0 + getattr(self, 'spell_power', 0.0))
+                        per_frame_dmg = (16.0 / frame_cnt) * (1.0 + getattr(self, 'spell_power', 0.0))
                         group_id = f"burning_fury_{id(self)}_{int(current_time_ticks)}"
                         plat = getattr(self, 'on_platform', None)
                         for x in [-150, -50, 50, 150]:

@@ -5,8 +5,8 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_15.png",
       "bonus_type": ["dmg_return_per", "hp_flat"],
-      "bonus_value": [0.15, 15.0],
-      "description": "Returns 15% of damage taken to the attacker."
+      "bonus_value": [0.20, 18.0],
+      "description": "Returns 20% of damage taken to the attacker."
     },
     {
       "name": "War Helmet",
@@ -28,8 +28,8 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_40.png",
       "bonus_type": ["lifesteal_per", "atk_flat"],
-      "bonus_value": [0.20, 0.3],
-      "description": "Heals for 20% of basic attack damage dealt@(20% effective vs non-heroes)."
+      "bonus_value": [0.25, 0.6],
+      "description": "Heals for 25% of basic attack damage dealt@(20% effective vs non-heroes)."
     },
     {
       "name": "Enchanted Bracelet",
@@ -59,8 +59,8 @@
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_12.png",
       "bonus_type": ["sp_increase_per", "sp_duration_per"],
-      "bonus_value": [0.50, 0.10],
-      "description": "Special meter fills 50% faster@and drains 10% slower."
+      "bonus_value": [0.60, 0.20],
+      "description": "Special meter fills 60% faster@and drains 20% slower."
     },
     {
       "name": "Crimson Hearthstone",
@@ -74,29 +74,29 @@
       "category": "normal",
       "image_path": "assets/item icons/gems/Icons_11.png",
       "bonus_type": ["mana_flat", "spell_lifesteal_per", "spell_power_per"],
-      "bonus_value": [30.0, 0.07, 0.07]
+      "bonus_value": [35.0, 0.10, 0.10]
     },
     {
       "name": "Verdant Fury",
       "category": "normal",
       "image_path": "assets/item icons/gems/Icons_03.png",
       "bonus_type": ["atk_flat", "atk_speed_per", "move_speed_per"],
-      "bonus_value": [0.8, 0.07, 0.07]
+      "bonus_value": [1.0, 0.12, 0.08]
     },
     {
       "name": "Venom Vial",
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
       "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
-      "bonus_value": [0.35, 12.0, 0.4],
-      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 35%."
+      "bonus_value": [0.50, 15.0, 0.6],
+      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 50%."
     },
     {
       "name": "Energy Booster",
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_43.png",
       "bonus_type": ["mana_per", "mana_flat", "mana_regen_flat"],
-      "bonus_value": [0.20, 5.0, 0.3]
+      "bonus_value": [0.20, 15.0, 0.8]
     },
     {
       "name": "Mana Essence",
@@ -110,9 +110,9 @@
       "name": "Mana Leech",
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_21.png",
-      "bonus_type": ["mana_burn_flat", "mana_burn_flat_dmg_per"],
-      "bonus_value": [3, 0.40],
-      "description": "Burns 3 mana on basic attack (0.25s ICD)@and deals 40% of actual mana burned@as bonus damage."
+      "bonus_type": ["mana_burn_flat", "mana_burn_flat_dmg_per", "atk_speed_flat"],
+      "bonus_value": [4, 0.45, 10.0],
+      "description": "Burns 4 mana on basic attack (0.25s ICD)@and deals 45% of actual mana burned@as bonus damage."
     },
     {
       "name": "Crimson Crystal",
@@ -143,7 +143,7 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_34.png",
       "bonus_type": ["mana_flat", "spell_power_per"],
-      "bonus_value": [50.0, 0.08]
+      "bonus_value": [55.0, 0.12]
     },
     {
       "name": "Corrupted Booster",
@@ -193,14 +193,14 @@
       "category": "normal",
       "image_path": "assets/item icons/in use/Icons_13.png",
       "bonus_type": ["atk_speed_flat", "int_flat", "str_flat", "move_speed_flat"],
-      "bonus_value": [22.0, 3.0, 2.0, 0.10]
+      "bonus_value": [25.0, 4.0, 3.0, 0.15]
     },
     {
       "name": "Mighty Booster",
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_12.png",
       "bonus_type": ["all_stats_flat"],
-      "bonus_value": [5]
+      "bonus_value": [6]
     },
     {
       "name": "Machete",
@@ -214,9 +214,9 @@
       "name": "Burning Fury",
       "category": "passive",
       "image_path": "assets/item icons/2 Icons with back/Icons_36.png",
-      "bonus_type": ["spawn_flame"],
-      "bonus_value": [1],
-      "description": "Spawns 4 flame pillars around the hero.@Deals 10 base spell damage over 5s@(1 hit per tick max). Cooldown: 10s",
+      "bonus_type": ["spawn_flame", "hp_flat"],
+      "bonus_value": [1, 10.0],
+      "description": "Spawns 4 flame pillars around the hero.@Deals 16 base spell damage over 5s@(1 hit per tick max). Cooldown: 10s",
       "cooldown": 10,
       "attack_frames": "assets\\attacks_item\\Burning Desire\\activation_frames.png",
       "attack_count": "spawn_flame_count",
@@ -348,8 +348,8 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_30.png",
       "bonus_type": ["execute_basic_atk", "atk_flat", "atk_speed_flat"],
-      "bonus_value": [0.30, 0.4, 10.0],
-      "description": "Basic attacks deal up to +30% bonus damage@to wounded enemies (ramps up from 50% to 10% HP)."
+      "bonus_value": [0.35, 0.6, 12.0],
+      "description": "Basic attacks deal up to +35% bonus damage@to wounded enemies (ramps up from 50% to 10% HP)."
     }
   ]
 }

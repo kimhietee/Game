@@ -491,7 +491,8 @@ class Yurei(Player):
 
         self.last_atk_time -= animation_speed
 
-    def take_damage(self, damage, add_mana_to_self=False, enemy: object = None, add_mana_to_enemy=False, mana_multiplier=1):
+    def take_damage(self, damage, add_mana_to_self=False, enemy:object=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
+        
         if self.invisible:
             return
         super().take_damage(damage, add_mana_to_self, enemy, add_mana_to_enemy, mana_multiplier)

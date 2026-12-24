@@ -1169,7 +1169,7 @@ def _reconstruct_relative_timers(h, s, now_ticks, now_sec):
     if hasattr(h, 'atk_hasted') and 'atk_hasted' in s:
         h.atk_hasted = bool(s['atk_hasted'])
         if h.atk_hasted and 'atk_haste_remaining_ms' in s:
-            h.atk_haste_duration = now_ticks + int(s['atk_haste_remaining_ms'])
+            h.atk_haste_duration = (now_ticks - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)) + int(s['atk_haste_remaining_ms'])
         elif not h.atk_hasted:
             h.atk_haste_duration = 0
 

@@ -542,6 +542,23 @@ class Forest_Ranger(Player):
         # Deprecated: haste now handled through attack_speed bonuses
         return current_atk_speed
 
+    def _activate_haste(self, is_special, haste_as):
+        """Start or refresh Haste buff using pause-adjusted game clock."""
+        now_adj = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        if self.atk_hasted and getattr(self, 'was_hasted', False):
+            old_val = getattr(self, 'haste_value', haste_as)
+            if old_val != haste_as:
+                self.bonus_attack_speed_flat += (haste_as - old_val)
+                self.attack_speed = self.calculate_effective_as()
+                self.basic_attack_cooldown = self.calculate_basic_attack_interval()
+                self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
+        self.atk_hasted = True
+        self._haste_is_special = bool(is_special)
+        self._haste_max_s = (self.haste_duration + 611.11) / 1000.0
+        self.haste_value = haste_as
+        self.atk_haste_duration = (now_adj + 611.11) + self.haste_duration
+        self.default_atk_speed = self.basic_attack_animation_speed
+
     def input(self, hotkey1, hotkey2, hotkey3, hotkey4, right_hotkey, left_hotkey, jump_hotkey, basic_hotkey, special_hotkey):
         """Processes player input each frame, handling movement and skill casting based on state."""
         self.keys = pygame.key.get_pressed()
@@ -608,14 +625,7 @@ class Forest_Ranger(Player):
                     self.consume_mana(self.attacks, 0)
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.modify_current_state(running=False, animation="attacking1", ani_index="player_atk1", ani_index_flipped="player_atk1")
-
-                    if not self.atk_hasted:
-                        self.atk_hasted = True
-                        self._haste_is_special = False
-                        self._haste_max_s = (self.haste_duration + 611.11) / 1000.0
-                        self.haste_value = self.haste_attack_speed
-                        self.atk_haste_duration = (pygame.time.get_ticks() + 611.11) + self.haste_duration
-                        self.default_atk_speed = self.basic_attack_animation_speed
+                    self._activate_haste(False, self.haste_attack_speed)
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 0):
@@ -662,14 +672,7 @@ class Forest_Ranger(Player):
                     self.consume_mana(self.attacks_special, 0)
                     self.reset_skill_cooldown(self.attacks_special, 0, current_time)
                     self.modify_current_state(running=False, animation="attacking1", ani_index="player_atk1", ani_index_flipped="player_atk1")
-
-                    if not self.atk_hasted:
-                        self.atk_hasted = True
-                        self._haste_is_special = True
-                        self._haste_max_s = (self.haste_duration + 611.11) / 1000.0
-                        self.haste_value = self.special_haste_attack_speed
-                        self.atk_haste_duration = (pygame.time.get_ticks() + 611.11) + self.haste_duration
-                        self.default_atk_speed = self.basic_attack_animation_speed
+                    self._activate_haste(True, self.special_haste_attack_speed)
 
         elif self.is_pressing(hotkey2) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():

@@ -2787,16 +2787,16 @@ class Player(pygame.sprite.Sprite):
                 self._try_trigger_unbound_shackle()
 
         if type == 3:  # Slow (only slow_rate < 1.0 is an actual slow; >= 1.0 is a speed buff/haste!)
-            # add source if not already present
+            if not hasattr(self, "_slow_source_rates"):
+                self._slow_source_rates = {}
+            new_rate = float(slow_rate)
+            changed = (source not in self._slow_sources) or (self._slow_source_rates.get(id(source)) != new_rate)
             if source not in self._slow_sources:
                 self._slow_sources.append(source)
-            # set flag if not already
-            if not getattr(self, "slowed", False):
-                self.speed_multiplier = slow_rate
-                self.slow_speed = self.speed * self.speed_multiplier
-                if not self.slowed:
-                    self.slowed = True
-            if _is_hostile and float(slow_rate) < 1.0:
+            self._slow_source_rates[id(source)] = new_rate
+            if changed:
+                self._recompute_slow_state()
+            if _is_hostile and new_rate < 1.0:
                 self._try_trigger_unbound_shackle()
 
         if type == 4:  # Silence (does NOT restrict movement -> does not trigger Unbound Shackle)
@@ -2804,6 +2804,36 @@ class Player(pygame.sprite.Sprite):
                 self._silence_sources.append(source)
             if not getattr(self, "silenced", False):
                 self.silenced = True
+
+    def _recompute_slow_state(self):
+        """Prune dead slow/haste sources and recompute speed_multiplier across remaining sources."""
+        if not hasattr(self, "_slow_sources"):
+            self._slow_sources = []
+        rates = getattr(self, "_slow_source_rates", None)
+        if rates is None:
+            rates = {}
+            self._slow_source_rates = rates
+        alive_sources = []
+        for src in self._slow_sources:
+            if src is not None and hasattr(src, "alive") and not src.alive():
+                rates.pop(id(src), None)
+                continue
+            alive_sources.append(src)
+        self._slow_sources = alive_sources
+        if not alive_sources:
+            self.slowed = False
+            self.speed_multiplier = 1.0
+            try:
+                self.slow_speed = self.speed * self.speed_multiplier
+            except Exception:
+                self.slow_speed = getattr(self, 'default_speed', getattr(self, 'speed', 0))
+            return
+        eff_rate = 1.0
+        for src in alive_sources:
+            eff_rate *= float(rates.get(id(src), 0.5))
+        self.slowed = True
+        self.speed_multiplier = max(0.1, min(2.5, eff_rate))
+        self.slow_speed = self.speed * self.speed_multiplier
 
         # print(f"APPLY status {'freeze' if type == 1 else 'root' if type == 2 else 'slow'} from {source} in {self._freeze_sources if type == 1 else self._root_sources if type == 2 else self._slow_sources}")
     def remove_movement_status(self, type, source=None, slow_rate=1.0):
@@ -2856,22 +2886,18 @@ class Player(pygame.sprite.Sprite):
                 self.running = getattr(self, "running", False)
 
         elif type == 3:
+            if not hasattr(self, "_slow_source_rates"):
+                self._slow_source_rates = {}
             if source is None:
                 self._slow_sources.clear()
+                self._slow_source_rates.clear()
             else:
                 try:
                     self._slow_sources.remove(source)
                 except ValueError:
                     pass
-            if len(self._slow_sources) == 0:
-                # Reset slow-related state when no slow sources remain
-                self.slowed = False
-                self.speed_multiplier = 1.0
-                try:
-                    # restore slow_speed to the base speed value
-                    self.slow_speed = self.speed * self.speed_multiplier
-                except Exception:
-                    self.slow_speed = getattr(self, 'default_speed', getattr(self, 'speed', 0))
+                self._slow_source_rates.pop(id(source), None)
+            self._recompute_slow_state()
             
         elif type == 4:  # Silence
             if source is None:
@@ -4301,6 +4327,22 @@ class Player(pygame.sprite.Sprite):
         now_s = now_ms / 1000.0
         effects = []
 
+        # Prune any dead Attack_Display sources so killed sprites never leave stuck status icons
+        for attr_list, flag_name in (
+            ('_freeze_sources', 'frozen'),
+            ('_root_sources', 'rooted'),
+            ('_silence_sources', 'silenced'),
+        ):
+            lst = getattr(self, attr_list, None)
+            if lst:
+                alive_lst = [s for s in lst if not (s is not None and hasattr(s, 'alive') and not s.alive())]
+                if len(alive_lst) != len(lst):
+                    setattr(self, attr_list, alive_lst)
+                    if not alive_lst:
+                        setattr(self, flag_name, False)
+        if getattr(self, '_slow_sources', None):
+            self._recompute_slow_state()
+
         def _global_item_icon(bonus_key):
             try:
                 import heroes as _hm
@@ -4663,27 +4705,38 @@ class Player(pygame.sprite.Sprite):
                 'desc': cv_desc,
             })
 
-        if getattr(self, 'atk_hasted', False) or (getattr(self, 'slowed', False) and float(getattr(self, 'speed_multiplier', 1.0)) > 1.0):
+        sl_srcs = getattr(self, '_slow_sources', None) or []
+        sl_rates = getattr(self, '_slow_source_rates', None) or {}
+        haste_boost_srcs = [s for s in sl_srcs if float(sl_rates.get(id(s), 0.5)) > 1.0]
+        has_live_haste = bool(getattr(self, 'atk_hasted', False)) or bool(haste_boost_srcs)
+        if has_live_haste:
             haste_end = float(getattr(self, 'atk_haste_duration', 0) or 0)
             h_sp = bool(getattr(self, '_haste_is_special', getattr(self, 'special_active', False)))
             haste_max = max(0.1, float(getattr(self, '_haste_max_s', 0) or (float(getattr(self, 'haste_duration', 4000) or 4000) / 1000.0)))
-            rem_s = min(haste_max, max(0.0, (haste_end - raw_ticks) / 1000.0)) if haste_end > raw_ticks else None
-            h_title, _, h_bmode, h_desc = get_skill_status_meta(
-                self_hero_name, h_sp, 'Haste', 'self_buff',
-                'Haste', 'Swift as the forest wind. Bonus attack & move speed.',
-                fallback_is_buff=True, fallback_border_mode='drain',
-            )
-            if h_bmode == 'solid':
-                rem_s, haste_max = None, None
-            effects.append({
-                'name': h_title,
-                'is_buff': True,
-                'icon': _skill_icon(self, 0, special=h_sp),
-                'remaining_s': rem_s,
-                'max_s': haste_max if rem_s is not None else None,
-                'border_mode': h_bmode,
-                'desc': h_desc,
-            })
+            rem_s = None
+            if getattr(self, 'atk_hasted', False) and haste_end > now_ms:
+                rem_s = min(haste_max, max(0.0, (haste_end - now_ms) / 1000.0))
+            elif haste_boost_srcs:
+                b_rem, b_max = _source_timing(haste_boost_srcs)
+                if b_rem is not None:
+                    rem_s, haste_max = b_rem, b_max
+            if rem_s is not None or haste_boost_srcs:
+                h_title, _, h_bmode, h_desc = get_skill_status_meta(
+                    self_hero_name, h_sp, 'Haste', 'self_buff',
+                    'Haste', 'Swift as the forest wind. Bonus attack & move speed.',
+                    fallback_is_buff=True, fallback_border_mode='drain',
+                )
+                if h_bmode == 'solid':
+                    rem_s, haste_max = None, None
+                effects.append({
+                    'name': h_title,
+                    'is_buff': True,
+                    'icon': _skill_icon(self, 0, special=h_sp),
+                    'remaining_s': rem_s,
+                    'max_s': haste_max if rem_s is not None else None,
+                    'border_mode': h_bmode,
+                    'desc': h_desc,
+                })
 
         if getattr(self, 'flying', False):
             fly_end = float(getattr(self, 'flying_duration', 0) or 0)

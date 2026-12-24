@@ -610,8 +610,10 @@ class Phantom_Assassin(Player):
         if self.is_frozen():
             return
         
-        if self.is_silenced() and not basic_hotkey:
-            return
+        if self.is_silenced():
+            hotkey1 = hotkey2 = hotkey3 = hotkey4 = special_hotkey = False
+            if not basic_hotkey:
+                return
             
         
     

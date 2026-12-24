@@ -2438,6 +2438,8 @@ def create_bot(selected_hero, player_type, enemy):
             debug = False
             self.forcemove_left = False
             self.forcemove_right = False
+            if self.is_silenced() or self.is_frozen() or getattr(self, 'stunned', False):
+                return
             if self.special_ready() and self.special_condition():
                 return
             
@@ -2551,6 +2553,8 @@ def create_bot(selected_hero, player_type, enemy):
                         self.botkey_attack = True
 
         def handle_special(self):
+            if self.is_silenced() or self.is_frozen() or getattr(self, 'stunned', False):
+                return
             if self.special_ready():
                 facing_condition = (
                     (self.x_pos > self.target.x_pos and not self.facing_right) or

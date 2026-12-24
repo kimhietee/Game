@@ -562,8 +562,10 @@ class Wind_Hashashin(Player):
         if self.is_frozen():
             return
 
-        if self.is_silenced() and not basic_hotkey:
-            return
+        if self.is_silenced():
+            hotkey1 = hotkey2 = hotkey3 = hotkey4 = special_hotkey = False
+            if not basic_hotkey:
+                return
 
         if self.is_pressing(hotkey1) and not self.is_busy_attacking():
             # Wind Dash can be cast while jumping/airborne

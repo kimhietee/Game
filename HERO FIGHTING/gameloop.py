@@ -4070,8 +4070,13 @@ def reset_all():
         hero.frozen = False
         hero.rooted = False
         hero.stunned = False
+        hero._stun_source = None
         hero.slowed = False
         hero.silenced = False
+        hero.grievous_wounds_until = 0
+        hero._shackle_immune_until = 0
+        hero._revive_invuln_until = 0
+        hero._last_breath_active = False
 
         for _st_type in (1, 2, 3, 4):
             try:

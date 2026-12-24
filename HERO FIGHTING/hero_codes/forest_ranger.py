@@ -1161,7 +1161,7 @@ class Forest_Ranger(Player):
             self.jumping = False
             for i in self.arrow_volley_offset:
                 self.single_target()
-                attack_display.add(Attack_Display(
+                _ra_atk = Attack_Display(
                     x=self.attack_position(self.rect, 'x', i, True),
                     y=DEFAULT_Y_POS - 20,
                     frames=self.attack_frame_count(self.atk3, self.atk3_flipped),
@@ -1203,7 +1203,12 @@ class Forest_Ranger(Player):
                             'hitbox_scale_y': 0.1,
                         }
                     },
-                ))
+                )
+                if len(getattr(self, 'attacks_special', [])) > 2:
+                    _ra_atk._source_skill_icon = getattr(self.attacks_special[2], 'skill_img', None)
+                    _ra_atk._source_skill_name = getattr(self.attacks_special[2], 'skill_name', 'Raining Arrow')
+                    _ra_atk._source_hero_name = 'Forest Ranger'
+                attack_display.add(_ra_atk)
             self.consume_mana(self.attacks, 2)
             self.reset_skill_cooldown(self.attacks, 2, pygame.time.get_ticks())
             self.modify_current_state(running=False, animation="attacking3", ani_index="player_atk3", ani_index_flipped="player_atk3")

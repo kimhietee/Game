@@ -2662,12 +2662,14 @@ class Player(pygame.sprite.Sprite):
         line_rect = pygame.rect.Rect((left), self.y_pos - 60, enemy_distance, 2)
         pygame.draw.rect(screen, 'Red', line_rect)
     
-    def stun(self, stunned, x_pos, y_pos, adjust_y_pos, jump_force=DEFAULT_JUMP_FORCE, gravity=DEFAULT_GRAVITY):
+    def stun(self, stunned, x_pos, y_pos, adjust_y_pos, jump_force=DEFAULT_JUMP_FORCE, gravity=DEFAULT_GRAVITY, source=None):
         """Highest lockdown: knock-up/airborne stun locks movement, basic attacks, and ALL skills until landing."""
         if self.is_dead():
             return
         if stunned:
             self.stunned = True
+            if source is not None:
+                self._stun_source = source
             self.jumping = True
             self.on_platform = None
             self.running = False
@@ -2679,7 +2681,8 @@ class Player(pygame.sprite.Sprite):
             self.y_pos = y_pos - adjust_y_pos
             self.x_pos = x_pos
             self._sync_rect_to_pos()
-            self._try_trigger_unbound_shackle()
+            if source is None or getattr(source, 'who_attacks', None) is not self:
+                self._try_trigger_unbound_shackle()
             
         
     def movement_status(self, type, source=None, slow_rate=0.5):
@@ -3387,6 +3390,20 @@ class Player(pygame.sprite.Sprite):
             4 - basic attack
             5 - activate special (basic mode only)'''
         attack_mode[skill].last_used_time = current_time
+        # Stamp originating skill icon & name onto all newly spawned Attack_Display sprites for this skill
+        # so debuff/stun icons persist for the full debuff lifetime and never turn gray after cast finishes.
+        try:
+            sk_obj = attack_mode[skill]
+            sk_icon = getattr(sk_obj, 'skill_img', None)
+            sk_name = getattr(sk_obj, 'skill_name', None)
+            hero_name = self.__class__.__name__.replace('_', ' ')
+            for atk in attack_display:
+                if getattr(atk, 'who_attacks', None) is self and getattr(atk, '_source_skill_icon', None) is None:
+                    atk._source_skill_icon = sk_icon
+                    atk._source_skill_name = sk_name
+                    atk._source_hero_name = hero_name
+        except Exception:
+            pass
         nc = global_vars.active_net_client
         if (
             nc is not None
@@ -4262,19 +4279,92 @@ class Player(pygame.sprite.Sprite):
                         best_rem, best_max = rem_s, max_s
             return best_rem, best_max
 
-        def _source_skill_icon(sources):
-            """Try to resolve a relevant skill icon from the applying Attack_Display caster."""
-            for src in (sources or []):
-                caster = getattr(src, 'who_attacks', None)
-                if caster is None:
+        def _source_skill_meta(sources):
+            """Return (icon_surf, skill_name, hero_name) persisted on the applying Attack_Display source."""
+            for src in reversed(sources or []):
+                if src is None:
                     continue
-                is_sp = bool(getattr(caster, 'special_active', False))
-                for flag, idx in (('attacking1', 0), ('attacking2', 1), ('attacking3', 2), ('sp_attacking', 3)):
-                    if getattr(caster, flag, False):
-                        ic = _skill_icon(caster, idx, special=is_sp)
-                        if ic is not None:
-                            return ic
-            return None
+                ic = getattr(src, '_source_skill_icon', None)
+                sk_name = getattr(src, '_source_skill_name', None)
+                h_name = getattr(src, '_source_hero_name', None)
+                if ic is not None or sk_name:
+                    return ic, sk_name, h_name
+                caster = getattr(src, 'who_attacks', None)
+                if caster is not None:
+                    is_sp = bool(getattr(caster, 'special_active', False))
+                    for flag, idx in (('attacking1', 0), ('attacking2', 1), ('attacking3', 2), ('sp_attacking', 3)):
+                        if getattr(caster, flag, False):
+                            ic2 = _skill_icon(caster, idx, special=is_sp)
+                            lst = getattr(caster, 'attacks_special' if is_sp else 'attacks', None) or []
+                            sn2 = getattr(lst[idx], 'skill_name', None) if 0 <= idx < len(lst) else None
+                            return ic2, sn2, caster.__class__.__name__.replace('_', ' ')
+            return None, None, None
+
+        def _flavor_desc(status_key, skill_name, hero_name, fallback):
+            """Return rich per-skill flavor description for active buffs & debuffs."""
+            sn = (skill_name or '').strip()
+            hn = (hero_name or '').strip()
+            skill_flavors = {
+                # Water Princess
+                ("Leviathan's Vortex", 'Frozen'): 'Flowing with the water.',
+                ("Leviathan's Vortex", 'Stunned'): 'Flowing with the water.',
+                ('Maelstrom Surge', 'Frozen'): 'Flowing with the water.',
+                ('Maelstrom Surge', 'Stunned'): 'Flowing with the water.',
+                ('Monsoon Torrent', 'Frozen'): 'Swept away by a crashing torrent.',
+                ('Monsoon Torrent', 'Stunned'): 'Swept away by a crashing torrent.',
+                ('Abyssal Deluge', 'Frozen'): 'Swept away by a crashing torrent.',
+                ('Abyssal Deluge', 'Stunned'): 'Swept away by a crashing torrent.',
+                ('Glacial Surge', 'Frozen'): 'Encased in surging glacial ice.',
+                ('Glacial Surge', 'Stunned'): 'Encased in surging glacial ice.',
+                # Wind Hashashin
+                ('Wind Dash', 'Slowed'): 'Clipped by a razor gust of wind.',
+                ('Tornado Slash', 'Slowed'): 'Caught in a slicing cyclone.',
+                ('Tornado Slash', 'Stunned'): 'Launched skyward by a blazing cyclone.',
+                ('Enslice', 'Stunned'): 'Carved up by rapid twin wind blades.',
+                # Forest Ranger
+                ('Magic Arrow', 'Rooted'): 'Pinned down by arcane woodland vines.',
+                ('Magic Arrow', 'Slowed'): 'Weakened by venomous woodland toxins.',
+                ('Arrow Volley', 'Rooted'): 'Snared beneath a volley of thorn arrows.',
+                ('Raining Arrow', 'Rooted'): 'Snared beneath a rain of thorn arrows.',
+                ('Powershot', 'Rooted'): 'Pinned in place by a piercing shot.',
+                ('Death Beam', 'Rooted'): 'Locked down by a piercing forest beam.',
+                # Wanderer Magician
+                ('Energy Blast', 'Slowed'): 'Weighed down by surging arcane energy.',
+                ('Curse of Affliction', 'Slowed'): 'Cursed and slowed by dark magic.',
+                ('Arcane Orb', 'Stunned'): 'Suspended in volatile arcane force.',
+                ('Curse of Affliction', 'Stunned'): 'Suspended in volatile dark energy.',
+                # Chthulu
+                ('Abyssal Mire', 'Slowed'): 'Dragged down by abyssal dread.',
+                ('Tide of Dread', 'Slowed'): 'Dragged down by a tide of dread.',
+                ('Void Miasma', 'Silenced'): 'Mind shattered by eldritch whispers.',
+                ('Plague of Silence', 'Silenced'): 'Silenced by an eldritch plague.',
+                ('Cataclysmic Burst', 'Frozen'): 'Frozen in cosmic terror.',
+                ('Eldritch Cataclysm', 'Frozen'): 'Frozen in cosmic terror.',
+                # Yurei
+                ('Cursed Seal', 'Rooted'): 'Bound in place by a cursed seal.',
+                ('Abyssal Seal', 'Rooted'): 'Bound in place by an abyssal seal.',
+                ("Banshee's Wail", 'Frozen'): 'Paralyzed by a haunting wail.',
+                ('Soul Shatter', 'Frozen'): 'Paralyzed by a shattering spirit.',
+                # Phantom Assassin
+                ('Void Slash', 'Frozen'): 'Pinned by lethal phantom strikes.',
+                ('Step Back', 'Frozen'): 'Pinned by lethal phantom strikes.',
+                ('Iaido Casualty', 'Frozen'): 'Pinned by a deadly iaido draw.',
+                ('Iaijutsu', 'Frozen'): 'Pinned by a deadly iaijutsu strike.',
+                ('Thousand Cuts', 'Frozen'): 'Overwhelmed by a flurry of cuts.',
+                # Fire Knight / Fire Wizard knock-ups
+                ('Eruption', 'Stunned'): 'Blasted skyward by scorching flames.',
+                ('Incendiary', 'Stunned'): 'Blasted skyward by scorching flames.',
+                ('Scorching Tornado', 'Stunned'): 'Lifted by a scorching firestorm.',
+                ('Fire of Destruction', 'Stunned'): 'Blasted skyward by destructive fire.',
+                ('Hellfire Blast', 'Stunned'): 'Blasted skyward by hellfire.',
+            }
+            if (sn, status_key) in skill_flavors:
+                return skill_flavors[(sn, status_key)]
+            if hn == 'Water Princess' and status_key in ('Frozen', 'Stunned'):
+                return 'Flowing with the water.'
+            if hn == 'Wind Hashashin' and status_key == 'Stunned':
+                return 'Carved up by slicing wind blades.'
+            return fallback
 
         # ── DEBUFFS (Red draining border) ──
         gw_until = int(getattr(self, 'grievous_wounds_until', 0) or 0)
@@ -4288,63 +4378,75 @@ class Player(pygame.sprite.Sprite):
                 'icon': _global_item_icon('grievous_wounds'),
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': f'Healing and health regeneration reduced by {red_pct}%.',
+                'desc': f'Poisoned. Healing and health regeneration cut by {red_pct}%.',
             })
 
         if getattr(self, 'stunned', False):
+            stun_src = getattr(self, '_stun_source', None)
+            stun_srcs = [stun_src] if stun_src is not None else []
+            s_ic, s_name, s_hero = _source_skill_meta(stun_srcs)
+            rem_s, max_s = _source_timing([s for s in stun_srcs if hasattr(s, 'alive') and s.alive()])
             effects.append({
                 'name': 'Stunned',
                 'is_buff': False,
-                'icon': None,
-                'remaining_s': None,
-                'max_s': None,
+                'icon': s_ic,
+                'remaining_s': rem_s,
+                'max_s': max_s,
                 'label_time': 'Airborne',
-                'desc': 'Airborne lockdown. Cannot move, attack, or cast.',
+                'desc': _flavor_desc('Stunned', s_name, s_hero, 'Airborne lockdown. Cannot move, attack, or cast.'),
             })
 
         if getattr(self, 'frozen', False):
-            rem_s, max_s = _source_timing(getattr(self, '_freeze_sources', None))
+            f_srcs = getattr(self, '_freeze_sources', None)
+            rem_s, max_s = _source_timing(f_srcs)
+            f_ic, f_name, f_hero = _source_skill_meta(f_srcs)
             effects.append({
                 'name': 'Frozen',
                 'is_buff': False,
-                'icon': _source_skill_icon(getattr(self, '_freeze_sources', None)),
+                'icon': f_ic,
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': 'Cannot move, attack, or cast.',
+                'desc': _flavor_desc('Frozen', f_name, f_hero, 'Cannot move, attack, or cast.'),
             })
 
         if getattr(self, 'rooted', False):
-            rem_s, max_s = _source_timing(getattr(self, '_root_sources', None))
+            r_srcs = getattr(self, '_root_sources', None)
+            rem_s, max_s = _source_timing(r_srcs)
+            r_ic, r_name, r_hero = _source_skill_meta(r_srcs)
             effects.append({
                 'name': 'Rooted',
                 'is_buff': False,
-                'icon': _source_skill_icon(getattr(self, '_root_sources', None)),
+                'icon': r_ic,
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': 'Cannot move.',
+                'desc': _flavor_desc('Rooted', r_name, r_hero, 'Cannot move.'),
             })
 
         if getattr(self, 'slowed', False) and float(getattr(self, 'speed_multiplier', 1.0)) < 1.0:
-            rem_s, max_s = _source_timing(getattr(self, '_slow_sources', None))
+            sl_srcs = getattr(self, '_slow_sources', None)
+            rem_s, max_s = _source_timing(sl_srcs)
+            sl_ic, sl_name, sl_hero = _source_skill_meta(sl_srcs)
             slow_pct = int(round((1.0 - float(getattr(self, 'speed_multiplier', 1.0))) * 100))
             effects.append({
                 'name': 'Slowed',
                 'is_buff': False,
-                'icon': _source_skill_icon(getattr(self, '_slow_sources', None)),
+                'icon': sl_ic,
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': f'Movement speed reduced by {slow_pct}%.',
+                'desc': _flavor_desc('Slowed', sl_name, sl_hero, f'Movement speed reduced by {slow_pct}%.'),
             })
 
         if getattr(self, 'silenced', False):
-            rem_s, max_s = _source_timing(getattr(self, '_silence_sources', None))
+            si_srcs = getattr(self, '_silence_sources', None)
+            rem_s, max_s = _source_timing(si_srcs)
+            si_ic, si_name, si_hero = _source_skill_meta(si_srcs)
             effects.append({
                 'name': 'Silenced',
                 'is_buff': False,
-                'icon': _source_skill_icon(getattr(self, '_silence_sources', None)),
+                'icon': si_ic,
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': 'Cannot cast skills.',
+                'desc': _flavor_desc('Silenced', si_name, si_hero, 'Cannot cast skills.'),
             })
 
         # ── BUFFS (Green draining border) ──
@@ -4358,7 +4460,7 @@ class Player(pygame.sprite.Sprite):
                 'icon': _skill_icon(self, 5, special=False),
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': 'Upgraded skills, +15% basic attack damage, and bonus speed.',
+                'desc': 'Awakened power. Upgraded skills, +15% attack damage, bonus speed.',
             })
 
         sh_until = int(getattr(self, '_shackle_immune_until', 0) or 0)
@@ -4371,7 +4473,7 @@ class Player(pygame.sprite.Sprite):
                 'icon': _global_item_icon('unbound_shackle'),
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': 'Damage immune, outgoing damage locked to 0%.',
+                'desc': 'Bound in stasis. Damage immune, outgoing damage locked to 0%.',
             })
 
         rev_until = int(getattr(self, '_revive_invuln_until', 0) or 0)
@@ -4384,7 +4486,7 @@ class Player(pygame.sprite.Sprite):
                 'icon': _global_item_icon('immortality'),
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': 'Invulnerable while reviving and recovering health.',
+                'desc': 'Defying death. Invulnerable while reviving.',
             })
 
         if getattr(self, '_last_breath_active', False):
@@ -4397,7 +4499,7 @@ class Player(pygame.sprite.Sprite):
                 'icon': _global_item_icon('heal_when_low'),
                 'remaining_s': rem_s,
                 'max_s': max_s,
-                'desc': 'Restoring health smoothly over time.',
+                'desc': 'Clinging to life. Restoring health rapidly.',
             })
 
         if getattr(self, 'atk_hasted', False) or (getattr(self, 'slowed', False) and float(getattr(self, 'speed_multiplier', 1.0)) > 1.0):
@@ -4410,7 +4512,7 @@ class Player(pygame.sprite.Sprite):
                 'icon': _skill_icon(self, 0, special=bool(getattr(self, 'special_active', False))),
                 'remaining_s': rem_s,
                 'max_s': haste_max if rem_s is not None else None,
-                'desc': 'Increased attack speed and movement speed.',
+                'desc': 'Swift as the forest wind. Bonus attack & move speed.',
             })
 
         if getattr(self, 'flying', False):
@@ -4423,7 +4525,7 @@ class Player(pygame.sprite.Sprite):
                 'icon': _skill_icon(self, 0, special=bool(getattr(self, 'special_active', False))),
                 'remaining_s': rem_s,
                 'max_s': fly_max if rem_s is not None else None,
-                'desc': 'Flying freely with bonus movement speed.',
+                'desc': 'Soaring above on eldritch wings.',
             })
 
         if getattr(self, 'invisible', False):
@@ -4435,7 +4537,7 @@ class Player(pygame.sprite.Sprite):
                 'icon': _skill_icon(self, 3, special=bool(getattr(self, 'special_active', False))),
                 'remaining_s': rem_s,
                 'max_s': max(rem_s, 4.0) if rem_s is not None else None,
-                'desc': 'Hidden from enemy sight.',
+                'desc': 'Vanished into the spirit realm.',
             })
 
         if float(getattr(self, 'campaign_damage_mult', 1.0)) > 1.001:
@@ -4447,7 +4549,7 @@ class Player(pygame.sprite.Sprite):
                 'remaining_s': None,
                 'max_s': None,
                 'label_time': 'Wave',
-                'desc': f'+{pct}% outgoing damage for this wave.',
+                'desc': f'Empowered by crystal energy (+{pct}% damage).',
             })
 
         return effects
@@ -4501,19 +4603,43 @@ class Player(pygame.sprite.Sprite):
             # Base black frame around all 4 sides
             pygame.draw.rect(screen, dark_col, outer, border_w)
 
-            # Colored remaining portion draining downward from top -> bottom
-            if rem_ratio > 0.01:
-                fill_y = outer.top + int(round((1.0 - rem_ratio) * outer.height))
-                # Top bar only colored when near full (top hasn't drained past top border yet)
-                if fill_y <= outer.top + border_w:
-                    pygame.draw.rect(screen, active_col, (outer.left, outer.top, outer.width, border_w))
-                # Left & right vertical bars from fill_y down to bottom
-                side_h = max(0, outer.bottom - fill_y)
-                if side_h > 0:
-                    pygame.draw.rect(screen, active_col, (outer.left, fill_y, border_w, side_h))
-                    pygame.draw.rect(screen, active_col, (outer.right - border_w, fill_y, border_w, side_h))
-                # Bottom bar always colored while remaining > 0
-                pygame.draw.rect(screen, active_col, (outer.left, outer.bottom - border_w, outer.width, border_w))
+            # Smooth symmetric perimeter drain (top-center -> outward -> down both sides -> bottom-center).
+            # Dynamically climbs back upward/inward whenever remaining duration/special rises!
+            if rem_ratio > 0.005:
+                half_w = outer.width / 2.0
+                half_perim = outer.width + outer.height  # half_w (top) + height (side) + half_w (bottom)
+                elapsed = (1.0 - rem_ratio) * half_perim
+                cx = outer.centerx
+
+                if elapsed < half_w:
+                    # Top edge partially/fully colored (draining outward from top-center), full sides & bottom
+                    gap = int(round(elapsed))
+                    left_top_w = max(0, (cx - gap) - outer.left)
+                    right_top_x = cx + gap
+                    right_top_w = max(0, outer.right - right_top_x)
+                    if left_top_w > 0:
+                        pygame.draw.rect(screen, active_col, (outer.left, outer.top, left_top_w, border_w))
+                    if right_top_w > 0:
+                        pygame.draw.rect(screen, active_col, (right_top_x, outer.top, right_top_w, border_w))
+                    pygame.draw.rect(screen, active_col, (outer.left, outer.top, border_w, outer.height))
+                    pygame.draw.rect(screen, active_col, (outer.right - border_w, outer.top, border_w, outer.height))
+                    pygame.draw.rect(screen, active_col, (outer.left, outer.bottom - border_w, outer.width, border_w))
+                elif elapsed < half_w + outer.height:
+                    # Top edge drained (black); both vertical sides drain downward symmetrically; bottom full
+                    drop = int(round(elapsed - half_w))
+                    fill_y = outer.top + drop
+                    side_h = max(0, outer.bottom - fill_y)
+                    if side_h > 0:
+                        pygame.draw.rect(screen, active_col, (outer.left, fill_y, border_w, side_h))
+                        pygame.draw.rect(screen, active_col, (outer.right - border_w, fill_y, border_w, side_h))
+                    pygame.draw.rect(screen, active_col, (outer.left, outer.bottom - border_w, outer.width, border_w))
+                else:
+                    # Top & sides drained (black); bottom edge shrinks inward toward bottom-center
+                    inward = int(round(elapsed - (half_w + outer.height)))
+                    bot_x = outer.left + inward
+                    bot_w = max(0, outer.width - inward * 2)
+                    if bot_w > 0:
+                        pygame.draw.rect(screen, active_col, (bot_x, outer.bottom - border_w, bot_w, border_w))
 
             if mouse_pos is not None and outer.collidepoint(mouse_pos):
                 hovered_entry = eff
@@ -4702,6 +4828,7 @@ class Player(pygame.sprite.Sprite):
                         self.jumping = False
                         if self.stunned:
                             self.stunned = False
+                            self._stun_source = None
                         landed_platform = prev_plat
                     else:
                         self.on_platform = None
@@ -4732,6 +4859,7 @@ class Player(pygame.sprite.Sprite):
             self.on_platform = None
             if self.stunned:
                 self.stunned = False
+                self._stun_source = None
             self._sync_rect_to_pos()
         elif (
             landed_platform is None

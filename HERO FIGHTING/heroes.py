@@ -805,6 +805,9 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         self.dmg = dmg
         self.final_dmg = final_dmg
         self.who_attacks = who_attacks
+        self._source_skill_icon = None
+        self._source_skill_name = None
+        self._source_hero_name = who_attacks.__class__.__name__.replace('_', ' ') if who_attacks is not None else None
         # print(who_attacked, type(who_attacked))
         # Always store as a list to handle multiple enemies
         # Only track dynamic enemy-list additions when who_attacked actually is the caster's enemy list
@@ -1245,6 +1248,10 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 if callable(spec):
                     new = spec(self)
                     if new:
+                        if getattr(new, '_source_skill_icon', None) is None:
+                            new._source_skill_icon = getattr(self, '_source_skill_icon', None)
+                            new._source_skill_name = getattr(self, '_source_skill_name', None)
+                            new._source_hero_name = getattr(self, '_source_hero_name', None)
                         attack_display.add(new)
                 else:
                     ak = spec.get('attack_kwargs', {}).copy()
@@ -1274,7 +1281,11 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                 ak['follow_offset'] = (fx, fy)
                             except Exception:
                                 pass
-                    attack_display.add(Attack_Display(**ak))
+                    child_atk = Attack_Display(**ak)
+                    child_atk._source_skill_icon = getattr(self, '_source_skill_icon', None)
+                    child_atk._source_skill_name = getattr(self, '_source_skill_name', None)
+                    child_atk._source_hero_name = getattr(self, '_source_hero_name', None)
+                    attack_display.add(child_atk)
                 self._has_spawned_on_collide = True
 
             # Spawns attack periodically
@@ -1289,7 +1300,11 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     ak = self.periodic_spawn.get('attack_kwargs', {}).copy()
                     if self.periodic_spawn.get('use_attack_pos', False):
                         ak['x'], ak['y'] = self.rect.center
-                    attack_display.add(Attack_Display(**ak))
+                    child_atk = Attack_Display(**ak)
+                    child_atk._source_skill_icon = getattr(self, '_source_skill_icon', None)
+                    child_atk._source_skill_name = getattr(self, '_source_skill_name', None)
+                    child_atk._source_hero_name = getattr(self, '_source_hero_name', None)
+                    attack_display.add(child_atk)
                     self._last_periodic_spawn = now
                     self._periodic_spawn_count += 1
                     if max_times is not None and self._periodic_spawn_count >= max_times:
@@ -1561,8 +1576,13 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 self._check_and_set_follow(enemy)
                 if self.stun[0] and not _is_lan_p2:
                     try:
-                        enemy.stun(self.stun, self.rect.centerx, self.rect.centery, self.stun[1])
-                    except:
+                        enemy.stun(self.stun, self.rect.centerx, self.rect.centery, self.stun[1], source=self)
+                    except TypeError:
+                        try:
+                            enemy.stun(self.stun, self.rect.centerx, self.rect.centery, self.stun[1])
+                        except Exception:
+                            pass
+                    except Exception:
                         pass
 
             #follow logic - follow the first enemy that was set to follow

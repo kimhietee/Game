@@ -368,10 +368,10 @@ class Enemy(pygame.sprite.Sprite):
             effective_heal = heal * self.get_heal_multiplier()
             self.health = min(self.max_health, self.health + effective_heal)
 
-    def apply_grievous_wounds(self, duration_ms=4000, reduction=0.35, source=None):
-        """Inflict or refresh Grievous Wounds with a single non-duplicating VFX overlay."""
+    def apply_grievous_wounds(self, duration_ms=4000, reduction=0.50, source=None, dps=2.0):
+        """Inflict or refresh Grievous Wounds (+ poison DoT) with a single non-duplicating VFX overlay."""
         from player import apply_grievous_wounds_effect
-        apply_grievous_wounds_effect(self, duration_ms=duration_ms, reduction=reduction)
+        apply_grievous_wounds_effect(self, duration_ms=duration_ms, reduction=reduction, dps=dps, attacker=source)
 
     def take_temp_hp(self, amount):
         if not self.is_dead() and amount > 0:
@@ -461,7 +461,7 @@ class Enemy(pygame.sprite.Sprite):
             self.remove_movement_status(status, source=None)
         self.stunned = False
 
-    def stun(self, stunned, x_pos=None, y_pos=None, adjust_y_pos=0, *args, **kwargs):
+    def stun(self, stunned, x_pos=None, y_pos=None, adjust_y_pos=0, *args, source=None, **kwargs):
         """Knock-up stun, mirrors Player.stun: lifted to the attack position and
         stunned until landing again."""
         if not stunned or self.is_dead():
@@ -474,7 +474,12 @@ class Enemy(pygame.sprite.Sprite):
             self.x_pos = float(x_pos)
         if y_pos is not None:
             try:
-                self.y_pos = min(float(DEFAULT_Y_POS), float(y_pos) - float(adjust_y_pos or 0))
+                target_y = min(float(DEFAULT_Y_POS), float(y_pos) - float(adjust_y_pos or 0))
+                if source is not None and hasattr(source, 'hitbox_rect') and source.hitbox_rect.height > 0:
+                    min_y = source.hitbox_rect.top + 16
+                    if target_y < min_y:
+                        target_y = min_y
+                self.y_pos = target_y
             except (TypeError, ValueError):
                 pass
         self.y_velocity = 0.0
@@ -794,6 +799,11 @@ class Enemy(pygame.sprite.Sprite):
         if self.is_dead() and self._ai_state != DEAD:
             self._enter_death()
 
+        if self._ai_state != DEAD:
+            from player import tick_grievous_wounds_dot
+            tick_grievous_wounds_dot(self)
+            if self.is_dead():
+                self._enter_death()
         if self._ai_state != DEAD:
             if self.health_regen > 0 and self.health < self.max_health and not global_vars.DISABLE_HEAL_REGEN:
                 self.take_heal(self.health_regen)

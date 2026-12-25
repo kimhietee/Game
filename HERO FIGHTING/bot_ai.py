@@ -2348,12 +2348,16 @@ def create_bot(selected_hero, player_type, enemy):
                 self.state = 'idle'
 
         def face_enemy(self):
+            if self.is_busy_attacking():
+                return
             if self.enemy_on_left and self.facing_right:
                 self.facing_right = False
             elif self.enemy_on_right and not self.facing_right:
                 self.facing_right = True
 
         def unface_enemy(self):
+            if self.is_busy_attacking():
+                return
             if self.enemy_on_left and not self.facing_right:
                 self.facing_right = True
             elif self.enemy_on_right and self.facing_right:
@@ -2407,11 +2411,13 @@ def create_bot(selected_hero, player_type, enemy):
 
 
             if self.forcemove_left:
-                self.facing_right = False
+                if not self.is_busy_attacking():
+                    self.facing_right = False
                 self.botkey_left = True
                 self.botkey_right = False
             elif self.forcemove_right:
-                self.facing_right = True
+                if not self.is_busy_attacking():
+                    self.facing_right = True
                 self.botkey_right = True
                 self.botkey_left = False
             elif self.state == 'chase':

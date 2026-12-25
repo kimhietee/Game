@@ -102,7 +102,7 @@ class Fire_Knight(Player):
         self.special_eruption_frame_duration = 150
         self.special_eruption_speed = 1
         self.scorching_tornado_airborne_duration = 4000
-        self.scorching_tornado_airborne_distance = 100
+        self.scorching_tornado_airborne_distance = 50
 
         self.burn_damage = 5
         self.burn_duration = 5000
@@ -771,7 +771,7 @@ class Fire_Knight(Player):
                     self.single_target()
                     attack_display.add(Attack_Display(
                         x=self.attack_position(self.rect, 'x', 130, True),
-                        y=self.attack_position(self.rect, 'y', 100, False),
+                        y=self.attack_position(self.rect, 'y', 30, False),
                         frames=self.burn,
                         frame_duration=self.burn_duration / len(self.burn),
                         repeat_animation=self.burn_repeat,

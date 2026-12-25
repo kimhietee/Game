@@ -1020,15 +1020,36 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 )
                 damage_amount *= (1.0 + (shatter_s if has_shield else shatter_u))
 
-        # Basic-attack-only modifiers (Execute, Titan's Fang, Crit, Venom Vial, Mana Leech, Lifesteal)
+        # Basic-attack-only modifiers (Mercy Flintlock, Titan's Fang, Crit, Venom Vial, Mana Leech, Lifesteal)
         if self.is_basic_attack and attacker is not None:
-            # Mercy Flintlock: ramps UP 0% -> +30% as enemy HP falls 50% -> 10%
+            # Mercy Flintlock: +30% max at 100% enemy HP, scales linearly down to -20% at <=20% enemy HP + on-hit shot VFX
             execute_max = getattr(attacker, 'mercy_flintlock_max', 0.0)
             if execute_max > 0.0 and getattr(enemy, 'max_health', 0.0) > 0.0 and damage_amount > 0:
                 hp_ratio = max(0.0, min(1.0, getattr(enemy, 'health', 0.0) / enemy.max_health))
-                if hp_ratio < 0.50:
-                    t = min(1.0, (0.50 - hp_ratio) / 0.40)
-                    damage_amount *= (1.0 + execute_max * t)
+                t = max(0.0, min(1.0, (hp_ratio - 0.20) / 0.80))
+                flint_mod = -0.20 + (execute_max + 0.20) * t
+                damage_amount *= (1.0 + flint_mod)
+                fl_item = next(
+                    (it for it in (getattr(attacker, 'items', []) or [])
+                     if 'execute_basic_atk' in getattr(it, 'bonus_type', ()) and getattr(it, 'attack_frames', None)),
+                    None,
+                )
+                if fl_item is not None:
+                    ex = enemy.rect.centerx if hasattr(enemy, 'rect') else enemy.hitbox_rect.centerx
+                    ey = (enemy.rect.centery + 90) if hasattr(enemy, 'rect') else enemy.hitbox_rect.centery
+                    attack_display.add(Attack_Display(
+                        x=ex, y=ey,
+                        frames=fl_item.attack_frames,
+                        frame_duration=getattr(fl_item, 'attack_frame_duration', 28),
+                        repeat_animation=getattr(fl_item, 'attack_repeat', 1),
+                        dmg=0, final_dmg=0,
+                        who_attacks=attacker, who_attacked=enemy,
+                        speed=0, moving=False, heal=False,
+                        continuous_dmg=False, per_end_dmg=(False, False),
+                        disable_collide=True, stun=(False, 0),
+                        sound=(False, None, None, None), kill_collide=False,
+                        follow=(False, True), follow_self=False, follow_offset=(0, 90),
+                    ))
 
             # Titan's Fang: +1.5% of target's Max HP (capped vs non-heroes/bosses) + on-hit slash VFX
             tf_pct = getattr(attacker, 'titans_fang_pct', 0.0)
@@ -1082,9 +1103,13 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                         if attacker.mana_burn_per[0] > 0:
                             enemy.take_mana_burn(enemy, burn_per_amt, attacker.mana_burn_per[1])
 
-                # Venom Vial Grievous Wounds
+                # Venom Vial Grievous Wounds (+ poison DoT)
                 if getattr(attacker, 'has_venom_vial', False) and hasattr(enemy, 'apply_grievous_wounds'):
-                    enemy.apply_grievous_wounds(4000, getattr(attacker, 'grievous_wounds_apply', 0.50), attacker)
+                    v_dps = float(getattr(attacker, 'venom_vial_dps', 2.0) or 2.0)
+                    try:
+                        enemy.apply_grievous_wounds(4000, getattr(attacker, 'grievous_wounds_apply', 0.50), attacker, dps=v_dps)
+                    except TypeError:
+                        enemy.apply_grievous_wounds(4000, getattr(attacker, 'grievous_wounds_apply', 0.50), attacker)
 
             if attacker.lifesteal > 0 and not attacker.is_dead():
                 lifesteal_amount = damage_amount * attacker.lifesteal * non_hero_scale
@@ -1206,7 +1231,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
 
                 self.hitbox_width = int(self.rect.width * self.hitbox_scale_x)
                 self.hitbox_height = int(self.rect.height * self.hitbox_scale_y)
-                self.hitbox_rect = pygame.Rect(self.x, self.y, self.hitbox_width, self.hitbox_height)
+                self.hitbox_rect = pygame.Rect(0, 0, self.hitbox_width, self.hitbox_height)
+                self.update_hitbox()
 
                 if self.sound[0] == True and not self.repeat_sound:
                     if self.sound[1] != None:
@@ -1956,6 +1982,8 @@ class Item:
                 attack_count = (8, 8)
             elif attack_count == "titans_fang_count":
                 attack_count = (5, 3)
+            elif attack_count == "flintlock_count":
+                attack_count = (5, 2)
             self.attack_frames = self.load_img_frames_v2(attack_frames, attack_count, starts_at_zero, size, frame_type)
             if attack_count == (5, 3) and self.attack_frames and len(self.attack_frames) > 10:
                 self.attack_frames = self.attack_frames[:10]
@@ -2074,7 +2102,7 @@ class Item:
             "crit_chance_per": "Critical Chance",
             "crit_dmg_per": "Critical Damage",
             "max_hp_on_hit": "Target Max HP Dmg",
-            "execute_basic_atk": "Execute Basic ATK",
+            "execute_basic_atk": "High-HP Basic ATK",
             "shatter_cleaver": "Shielded Bonus Dmg",
             "shatter_cleaver_base": "Base Bonus Dmg",
 
@@ -2094,6 +2122,7 @@ class Item:
             "spell_lifesteal_per": "Spell Lifesteal",
             "spawn_flame": "Heat Wave",
             "grievous_wounds": "Grievous Wounds",
+            "venom_dps": "Poison Damage",
             "disable_guard": "Disable Guard",
         }
         
@@ -2120,6 +2149,8 @@ class Item:
                 sign = "+" if val > 0 else ""
                 if "_per" in typ or typ in pct_types:  # Percentage
                     formatted_val = f"{sign}{round(val * 100, 1):g}%"
+                elif typ == "venom_dps":
+                    formatted_val = f"{val:g}/s"
                 else:  # Flat
                     formatted_val = f"{sign}{val:g}"  # :g trims decimals
                 info_list.append(f"{nice_name}: {formatted_val}")
@@ -2144,7 +2175,7 @@ class Item:
             return 'orange'
         if typ in ("atk_per", "atk_flat", "atk_speed_flat", "atk_speed_per", "str_per", "str_flat",
                    "dmg_return_per", "mana_burn_per", "mana_burn_per_dmg", "mana_burn_flat",
-                   "mana_burn_flat_dmg_per", "max_hp_on_hit", "grievous_wounds"):
+                   "mana_burn_flat_dmg_per", "max_hp_on_hit", "grievous_wounds", "venom_dps"):
             return 'red'
         return 'green'
 
@@ -2189,7 +2220,7 @@ class Item:
             "crit_chance_per": "Critical Chance",
             "crit_dmg_per": "Critical Damage",
             "max_hp_on_hit": "Target Max Health Damage",
-            "execute_basic_atk": "Execute Basic Attack",
+            "execute_basic_atk": "High-HP Basic Attack",
             "shatter_cleaver": "Shielded Bonus Damage",
             "shatter_cleaver_base": "Base Bonus Damage",
             "dmg_reduce_per": "Damage Reduction",
@@ -2207,6 +2238,7 @@ class Item:
             "spell_lifesteal_per": "Spell Lifesteal",
             "spawn_flame": "Heat Wave",
             "grievous_wounds": "Grievous Wounds",
+            "venom_dps": "Poison Damage",
             "disable_guard": "Disable Guard",
         }
         ability_types = {
@@ -2232,7 +2264,12 @@ class Item:
                 formatted_val = "Active" if self.category == 'active' else "Passive"
             else:
                 sign = "+" if val > 0 else ""
-                formatted_val = f"{sign}{round(val * 100, 1):g}%" if ("_per" in typ or typ in pct_types) else f"{sign}{val:g}"
+                if "_per" in typ or typ in pct_types:
+                    formatted_val = f"{sign}{round(val * 100, 1):g}%"
+                elif typ == "venom_dps":
+                    formatted_val = f"{val:g}/s"
+                else:
+                    formatted_val = f"{sign}{val:g}"
             # Avoid overwriting when flat + % share the same display label
             if label in stats:
                 prev_val, prev_col = stats[label]

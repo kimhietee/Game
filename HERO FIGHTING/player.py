@@ -125,8 +125,8 @@ def _get_grievous_vfx_frames():
     return frames
 
 
-def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50):
-    """Apply or refresh Grievous Wounds on any combat entity without duplicating its VFX."""
+def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50, dps=2.0, attacker=None):
+    """Apply or refresh Grievous Wounds (+ poison DoT) on any combat entity without duplicating its VFX."""
     if target is None or (hasattr(target, 'is_dead') and target.is_dead()):
         return
     now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
@@ -135,8 +135,14 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50):
     target.grievous_wounds_duration_ms = int(duration_ms)
     if now_ms < prev_until:
         target.grievous_wounds_reduction = max(getattr(target, 'grievous_wounds_reduction', 0.0), float(reduction))
+        target.grievous_wounds_dps = max(getattr(target, 'grievous_wounds_dps', 0.0), float(dps))
+        if attacker is not None:
+            target._grievous_attacker = attacker
     else:
         target.grievous_wounds_reduction = float(reduction)
+        target.grievous_wounds_dps = float(dps)
+        target._grievous_attacker = attacker
+        target._grievous_next_tick_ms = now_ms + 1000
 
     frames = _get_grievous_vfx_frames()
     n_frames = max(1, len(frames))
@@ -169,6 +175,38 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50):
     )
     target._grievous_vfx = vfx
     attack_display.add(vfx)
+
+
+def tick_grievous_wounds_dot(target):
+    """Deal Venom Vial's 1-second poison damage ticks while Grievous Wounds is active."""
+    if target is None or (hasattr(target, 'is_dead') and target.is_dead()) or getattr(target, 'reviving', False):
+        return
+    if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2:
+        return
+    dps = float(getattr(target, 'grievous_wounds_dps', 0.0) or 0.0)
+    if dps <= 0.0:
+        return
+    now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+    until = int(getattr(target, 'grievous_wounds_until', 0) or 0)
+    next_tick = int(getattr(target, '_grievous_next_tick_ms', 0) or 0)
+    if next_tick <= 0:
+        target._grievous_next_tick_ms = now_ms + 1000
+        return
+    attacker = getattr(target, '_grievous_attacker', None)
+    while next_tick <= now_ms and next_tick <= until:
+        if hasattr(target, 'is_dead') and target.is_dead():
+            break
+        try:
+            target.take_damage(dps, enemy=attacker, damage_source='other')
+        except TypeError:
+            try:
+                target.take_damage(dps, enemy=attacker)
+            except Exception:
+                pass
+        next_tick += 1000
+    target._grievous_next_tick_ms = next_tick
+    if now_ms >= until:
+        target.grievous_wounds_dps = 0.0
 
 
 class _DynamicVolumeSound:
@@ -343,6 +381,10 @@ class Player(pygame.sprite.Sprite):
         self.grievous_wounds_until = 0
         self.grievous_wounds_reduction = 0.0
         self.grievous_wounds_apply = 0.0
+        self.grievous_wounds_dps = 0.0
+        self.venom_vial_dps = 0.0
+        self._grievous_next_tick_ms = 0
+        self._grievous_attacker = None
         self._grievous_vfx = None
         self.damage_immune_until = 0
         self.outgoing_damage_zero_until = 0
@@ -1289,6 +1331,8 @@ class Player(pygame.sprite.Sprite):
         if 'grievous_wounds' in bonuses:
             self.has_venom_vial = True
             self.grievous_wounds_apply = max(self.grievous_wounds_apply, bonuses['grievous_wounds'])
+        if 'venom_dps' in bonuses:
+            self.venom_vial_dps += bonuses['venom_dps']
         if 'shatter_cleaver' in bonuses:
             self.shatter_cleaver_shielded += bonuses['shatter_cleaver']
         if 'shatter_cleaver_base' in bonuses:
@@ -1858,8 +1902,10 @@ class Player(pygame.sprite.Sprite):
     def atk1_animation(self, animation_speed=0):
         if self.facing_right:
             self.player_atk1_index, self.attacking1 = self.animate(self.player_atk1, self.player_atk1_index, loop=False)
+            self.player_atk1_index_flipped = self.player_atk1_index
         else:
             self.player_atk1_index_flipped, self.attacking1 = self.animate(self.player_atk1_flipped, self.player_atk1_index_flipped, loop=False)
+            self.player_atk1_index = self.player_atk1_index_flipped
         self.attacking1 = self._reconcile_p2_attack_flag(self.attacking1, '_host_attacking1')
 
         self.last_atk_time -= animation_speed
@@ -1867,8 +1913,10 @@ class Player(pygame.sprite.Sprite):
     def atk2_animation(self, animation_speed=0):
         if self.facing_right:
             self.player_atk2_index, self.attacking2 = self.animate(self.player_atk2, self.player_atk2_index, loop=False)
+            self.player_atk2_index_flipped = self.player_atk2_index
         else:
             self.player_atk2_index_flipped, self.attacking2 = self.animate(self.player_atk2_flipped, self.player_atk2_index_flipped, loop=False)
+            self.player_atk2_index = self.player_atk2_index_flipped
         self.attacking2 = self._reconcile_p2_attack_flag(self.attacking2, '_host_attacking2')
 
         self.last_atk_time -= animation_speed
@@ -1876,8 +1924,10 @@ class Player(pygame.sprite.Sprite):
     def atk3_animation(self, animation_speed=0):
         if self.facing_right:
             self.player_atk3_index, self.attacking3 = self.animate(self.player_atk3, self.player_atk3_index, loop=False)
+            self.player_atk3_index_flipped = self.player_atk3_index
         else:
             self.player_atk3_index_flipped, self.attacking3 = self.animate(self.player_atk3_flipped, self.player_atk3_index_flipped, loop=False)
+            self.player_atk3_index = self.player_atk3_index_flipped
         self.attacking3 = self._reconcile_p2_attack_flag(self.attacking3, '_host_attacking3')
 
         self.last_atk_time -= animation_speed
@@ -1885,8 +1935,10 @@ class Player(pygame.sprite.Sprite):
     def sp_animation(self, animation_speed=0):
         if self.facing_right:
             self.player_sp_index, self.sp_attacking = self.animate(self.player_sp, self.player_sp_index, loop=False)
+            self.player_sp_index_flipped = self.player_sp_index
         else:
             self.player_sp_index_flipped, self.sp_attacking = self.animate(self.player_sp_flipped, self.player_sp_index_flipped, loop=False)
+            self.player_sp_index = self.player_sp_index_flipped
         self.sp_attacking = self._reconcile_p2_attack_flag(self.sp_attacking, '_host_sp_attacking')
 
         self.last_atk_time -= animation_speed
@@ -1894,8 +1946,10 @@ class Player(pygame.sprite.Sprite):
     def basic_animation(self, animation_speed=0):
         if self.facing_right:
             self.player_basic_index, self.basic_attacking = self.animate(self.player_basic, self.player_basic_index, loop=False, basic_atk=True)
+            self.player_basic_index_flipped = self.player_basic_index
         else:
             self.player_basic_index_flipped, self.basic_attacking = self.animate(self.player_basic_flipped, self.player_basic_index_flipped, loop=False, basic_atk=True)
+            self.player_basic_index = self.player_basic_index_flipped
         self.basic_attacking = self._reconcile_p2_attack_flag(self.basic_attacking, '_host_basic_attacking')
 
         self.last_atk_time -= animation_speed
@@ -2736,7 +2790,14 @@ class Player(pygame.sprite.Sprite):
             self.attacking3 = False
             self.basic_attacking = False
             self.y_velocity = 0
-            self.y_pos = y_pos - adjust_y_pos
+            target_y = y_pos - adjust_y_pos
+            # Ensure knock-up/airborne stun never lifts any hero's hitbox above the stun attack's hitbox
+            if source is not None and hasattr(source, 'hitbox_rect') and source.hitbox_rect.height > 0:
+                hb_bot_offset = self.hitbox_rect.bottom - self.rect.bottom
+                min_y = source.hitbox_rect.top + 16 - hb_bot_offset
+                if target_y < min_y:
+                    target_y = min_y
+            self.y_pos = target_y
             self.x_pos = x_pos
             if source is None or getattr(source, 'who_attacks', None) is not self:
                 self._try_trigger_unbound_shackle()
@@ -2820,20 +2881,20 @@ class Player(pygame.sprite.Sprite):
                 continue
             alive_sources.append(src)
         self._slow_sources = alive_sources
+        base_spd = getattr(self, 'default_speed', getattr(self, 'speed', 0))
+        if getattr(self, 'was_hasted', False) and hasattr(self, 'haste_move_speed'):
+            base_spd = base_spd * self.haste_move_speed
         if not alive_sources:
             self.slowed = False
             self.speed_multiplier = 1.0
-            try:
-                self.slow_speed = self.speed * self.speed_multiplier
-            except Exception:
-                self.slow_speed = getattr(self, 'default_speed', getattr(self, 'speed', 0))
+            self.slow_speed = base_spd
             return
         eff_rate = 1.0
         for src in alive_sources:
             eff_rate *= float(rates.get(id(src), 0.5))
         self.slowed = True
         self.speed_multiplier = max(0.1, min(2.5, eff_rate))
-        self.slow_speed = self.speed * self.speed_multiplier
+        self.slow_speed = base_spd * self.speed_multiplier
 
         # print(f"APPLY status {'freeze' if type == 1 else 'root' if type == 2 else 'slow'} from {source} in {self._freeze_sources if type == 1 else self._root_sources if type == 2 else self._slow_sources}")
     def remove_movement_status(self, type, source=None, slow_rate=1.0):
@@ -2947,7 +3008,10 @@ class Player(pygame.sprite.Sprite):
         if self.slowed:
             self.speed = self.slow_speed
         else:
-            self.speed = self.default_speed
+            base_spd = self.default_speed
+            if getattr(self, 'was_hasted', False) and hasattr(self, 'haste_move_speed'):
+                base_spd = base_spd * self.haste_move_speed
+            self.speed = base_spd
             
     def animate_reverse(self, frames, progress):
         """Return frame from `frames` indexed in reverse for progress in [0.0, 1.0]."""
@@ -3184,9 +3248,9 @@ class Player(pygame.sprite.Sprite):
                 return True
         return False
 
-    def apply_grievous_wounds(self, duration_ms=4000, reduction=0.35, source=None):
-        """Inflict or refresh Grievous Wounds with a single non-duplicating VFX overlay."""
-        apply_grievous_wounds_effect(self, duration_ms=duration_ms, reduction=reduction)
+    def apply_grievous_wounds(self, duration_ms=4000, reduction=0.50, source=None, dps=2.0):
+        """Inflict or refresh Grievous Wounds (+ poison DoT) with a single non-duplicating VFX overlay."""
+        apply_grievous_wounds_effect(self, duration_ms=duration_ms, reduction=reduction, dps=dps, attacker=source)
 
     def die(self):
         if not self.is_dead():  # Check if the player is already dead
@@ -3957,6 +4021,9 @@ class Player(pygame.sprite.Sprite):
             and global_vars.active_net_client.my_player_type == 2
         )
 
+        # ── Venom Vial Grievous Wounds poison DoT tick ──
+        tick_grievous_wounds_dot(self)
+
         # ── Smooth Last Breath heal tick over exact animation duration ──
         if not _is_lan_p2 and getattr(self, '_last_breath_active', False):
             last_tick = getattr(self, '_last_breath_last_tick_s', current_time)
@@ -4261,7 +4328,10 @@ class Player(pygame.sprite.Sprite):
             item_rows.append((_icon_for('max_hp_on_hit'), 'Max Health Damage', f"{_fmt_num(self.titans_fang_pct * 100, 1)}%", 'red'))
 
         if float(getattr(self, 'mercy_flintlock_max', 0.0)) > 0.001:
-            item_rows.append((_icon_for('execute_basic_atk'), 'Execute Damage', f"+{_fmt_num(self.mercy_flintlock_max * 100, 1)}%", 'orange'))
+            item_rows.append((_icon_for('execute_basic_atk'), 'Flintlock Damage', f"+{_fmt_num(self.mercy_flintlock_max * 100, 1)}% / -20%", 'orange'))
+
+        if float(getattr(self, 'venom_vial_dps', 0.0)) > 0.001:
+            item_rows.append((_icon_for('venom_dps', 'grievous_wounds'), 'Poison Damage', f"{_fmt_num(self.venom_vial_dps, 1)}/s", 'red'))
 
         # Bottom section: Hero Trait
         hero_name = self.__class__.__name__.replace('_', ' ')
@@ -4340,7 +4410,8 @@ class Player(pygame.sprite.Sprite):
                     setattr(self, attr_list, alive_lst)
                     if not alive_lst:
                         setattr(self, flag_name, False)
-        if getattr(self, '_slow_sources', None):
+        _sl_lst = getattr(self, '_slow_sources', None)
+        if _sl_lst and any(s is not None and hasattr(s, 'alive') and not s.alive() for s in _sl_lst):
             self._recompute_slow_state()
 
         def _global_item_icon(bonus_key):

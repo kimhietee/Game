@@ -19,7 +19,7 @@
       "name": "Grievous Wounds",
       "is_buff": false,
       "border_mode": "drain",
-      "desc": "Poisoned. Healing and health regeneration cut by {pct}%."
+      "desc": "Poisoned: taking 2 dmg/s; healing and HP regen cut by {pct}%."
     },
     "unbound_shackle": {
       "name": "Unbound Shackle",

@@ -87,9 +87,9 @@
       "name": "Venom Vial",
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
-      "bonus_type": ["grievous_wounds", "atk_speed_flat", "atk_flat"],
-      "bonus_value": [0.50, 15.0, 0.6],
-      "description": "Basic attacks inflict Grievous Wounds for 4s,@reducing enemy healing & HP regen by 50%."
+      "bonus_type": ["grievous_wounds", "venom_dps"],
+      "bonus_value": [0.50, 2.0],
+      "description": "Basic attacks inflict Grievous Wounds for 4s,@cutting enemy healing & regen by 50% and@dealing 2 damage/sec (8 total; refreshes on hit)."
     },
     {
       "name": "Energy Booster",
@@ -340,7 +340,7 @@
       "attack_frame_duration": 30,
       "attack_repeat": 1,
       "starts_at_zero": true,
-      "size": 0.28,
+      "size": 0.36,
       "frame_type": "spritesheet"
     },
     {
@@ -348,8 +348,15 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_30.png",
       "bonus_type": ["execute_basic_atk", "atk_flat", "atk_speed_flat"],
-      "bonus_value": [0.35, 0.6, 12.0],
-      "description": "Basic attacks deal up to +35% bonus damage@to wounded enemies (ramps up from 50% to 10% HP)."
+      "bonus_value": [0.30, 0.6, 12.0],
+      "description": "Basic attacks deal +30% damage at 100% enemy HP,@scaling down to -20% damage at 20% HP or below.",
+      "attack_frames": "assets\\attacks\\fire knight\\038.PNG",
+      "attack_count": "flintlock_count",
+      "attack_frame_duration": 28,
+      "attack_repeat": 1,
+      "starts_at_zero": true,
+      "size": 0.42,
+      "frame_type": "spritesheet"
     }
   ]
 }

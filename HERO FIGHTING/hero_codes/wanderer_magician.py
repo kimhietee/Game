@@ -701,6 +701,7 @@ class Wanderer_Magician(Player):
                         continuous_dmg=True,
                         sound=(True, self.sp_sound, None, None),
                         delay=(True, self.arcane_orb_delay),
+                        status_effect='enemy_zone',
                     ))
 
                     self.consume_mana(self.attacks, 3)

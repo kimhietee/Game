@@ -314,6 +314,8 @@ class Player(pygame.sprite.Sprite):
         self.move_speed_flat = 0.0
         self.outgoing_damage_per = 0.0
         self.heal_received_per = 0.0
+        self.mana_restore_per = 0.0
+        self.dr_pierce_per = 0.0
         self.special_duration_per = 0.0
         self.armor_per = 0.0
         self.magic_resist_per = 0.0
@@ -359,6 +361,12 @@ class Player(pygame.sprite.Sprite):
         self.wrench_temp_hp_cap = 30.0
         self.last_damage_taken_time = -999999.0
         self._banner_last_tick_s = None
+        self._banner_regenerating = False
+        self._elixir_buff_until_s = 0.0
+        self._elixir_buff_hp = 0.0
+        self._elixir_buff_mp = 0.0
+        self._wrench_buff_until_s = 0.0
+        self._sp_cast_is_special = False
 
         self.immortality_activated = False
         self.immortality_duration = 0
@@ -1320,6 +1328,11 @@ class Player(pygame.sprite.Sprite):
         self.damage_return += bonuses.get('dmg_return_per', 0.0)
         self.outgoing_damage_per += bonuses.get('outgoing_damage_per', 0.0)
         self.heal_received_per += bonuses.get('heal_received_per', 0.0)
+        mana_res_bonus = bonuses.get('mana_restore_per', 0.0)
+        if mana_res_bonus != 0.0:
+            self.mana_restore_per += mana_res_bonus
+            self.mana_regen *= max(0.0, 1.0 + mana_res_bonus)
+        self.dr_pierce_per += bonuses.get('dr_pierce_per', 0.0)
 
         # Spell Power (uncapped; accepts both spell_power_per and legacy spell_dmg_per)
         sp_bonus = bonuses.get('spell_power_per', 0.0) + bonuses.get('spell_dmg_per', 0.0)
@@ -2014,11 +2027,19 @@ class Player(pygame.sprite.Sprite):
         green_width = int(bar_width * hp_ratio)
         pygame.draw.rect(screen, green, (bar_x, bar_y, green_width, bar_height))
 
-        # Temp HP (gold extension)
+        # Temp HP (gold), Spell Barrier (blue), Physical Barrier (crimson) extensions
+        ext_x = bar_x + green_width
         if self.temp_hp > 0:
-            temp_ratio = max(0, min(1, self.temp_hp))
-            temp_width = int(temp_ratio * extension_width)
-            pygame.draw.rect(screen, gold, (bar_x + green_width, bar_y, temp_width, bar_height))
+            temp_width = max(1, int((self.temp_hp / self.max_health) * bar_width))
+            pygame.draw.rect(screen, gold, (ext_x, bar_y, temp_width, bar_height))
+            ext_x += temp_width
+        if getattr(self, 'spell_barrier', 0.0) > 0:
+            sb_width = max(1, int((self.spell_barrier / self.max_health) * bar_width))
+            pygame.draw.rect(screen, (90, 175, 255), (ext_x, bar_y, sb_width, bar_height))
+            ext_x += sb_width
+        if getattr(self, 'physical_barrier', 0.0) > 0:
+            pb_width = max(1, int((self.physical_barrier / self.max_health) * bar_width))
+            pygame.draw.rect(screen, (235, 85, 110), (ext_x, bar_y, pb_width, bar_height))
     def draw_mana_bar(self, screen):
         """Draws a small health bar 10px above the player's hitbox."""
         bar_width = 50
@@ -2215,11 +2236,15 @@ class Player(pygame.sprite.Sprite):
 
             self.special_bar_p1 = pygame.Rect(p1_x, p1_y-25, self.special, 10)
 
+            sb_w = max(0.0, float(getattr(self, 'spell_barrier', 0.0)))
+            pb_w = max(0.0, float(getattr(self, 'physical_barrier', 0.0)))
             self.temp_hp_bar_p1 = pygame.Rect(self.health_bar_p1.x + self.health_bar_p1.width, self.health_bar_p1.y, self.temp_hp, 20)
+            self.spell_barrier_bar_p1 = pygame.Rect(self.temp_hp_bar_p1.right, self.health_bar_p1.y, sb_w, 20)
+            self.phys_barrier_bar_p1 = pygame.Rect(self.spell_barrier_bar_p1.right, self.health_bar_p1.y, pb_w, 20)
 
 
             # Recalculate mana decor width based on max mana
-            self.hpdecor_end_p1 = self.max_health + self.temp_hp + 10
+            self.hpdecor_end_p1 = self.max_health + self.temp_hp + sb_w + pb_w + 10
             self.manadecor_end_p1 = self.max_mana + 10  # Fixing mana decor width based on max mana
 
             self.hp_decor_p1 = pygame.Rect(p1_x-6, p1_y-5, self.hpdecor_end_p1, 30)
@@ -2325,6 +2350,10 @@ class Player(pygame.sprite.Sprite):
             pygame.draw.rect(screen, special_color, self.special_bar_p1)
 
             pygame.draw.rect(screen, gold, self.temp_hp_bar_p1)
+            if getattr(self, 'spell_barrier', 0.0) > 0:
+                pygame.draw.rect(screen, (90, 175, 255), self.spell_barrier_bar_p1)
+            if getattr(self, 'physical_barrier', 0.0) > 0:
+                pygame.draw.rect(screen, (235, 85, 110), self.phys_barrier_bar_p1)
 
 
             # show health regen (call player_status() firsts)
@@ -2336,7 +2365,9 @@ class Player(pygame.sprite.Sprite):
 
         elif self.player_type == 2:
             # Start positions aligned to the right
-            self.hpdecor_end_p2 = self.max_health + self.temp_hp + 10
+            sb_w2 = max(0.0, float(getattr(self, 'spell_barrier', 0.0)))
+            pb_w2 = max(0.0, float(getattr(self, 'physical_barrier', 0.0)))
+            self.hpdecor_end_p2 = self.max_health + self.temp_hp + sb_w2 + pb_w2 + 10
             self.manadecor_end_p2 = self.max_mana + 10  # Fixing mana decor width based on max mana
 
             self.specialdecor_end_p2 = self.max_special + 10
@@ -2374,7 +2405,9 @@ class Player(pygame.sprite.Sprite):
             self.health_bar_p2 = pygame.Rect(self.hp_decor_p2.right - self.health - 5, p2_y, self.health, 20)
             self.health_bar_p2_after = pygame.Rect(self.hp_decor_p2.right - self.white_health_p2 - 5, p2_y, self.white_health_p2, 20)
 
-            self.temp_hp_bar_p2 = pygame.Rect(self.health_bar_p2.x - self.temp_hp, self.health_bar_p2.y, self.temp_hp + 1, 20)
+            self.temp_hp_bar_p2 = pygame.Rect(self.health_bar_p2.x - self.temp_hp, self.health_bar_p2.y, self.temp_hp + (1 if self.temp_hp > 0 else 0), 20)
+            self.spell_barrier_bar_p2 = pygame.Rect(self.temp_hp_bar_p2.x - sb_w2, self.health_bar_p2.y, sb_w2 + (1 if sb_w2 > 0 else 0), 20)
+            self.phys_barrier_bar_p2 = pygame.Rect(self.spell_barrier_bar_p2.x - pb_w2, self.health_bar_p2.y, pb_w2 + (1 if pb_w2 > 0 else 0), 20)
             
             self.mana_bar_p2 = pygame.Rect(self.mana_decor_p2.right - self.mana_bar_p2_width - 5, p2_y+50, self.mana_bar_p2_width, 20)
             self.mana_bar_p2_after = pygame.Rect(self.mana_decor_p2.right - self.white_mana_p2_width - 5, p2_y+50, self.white_mana_p2_width, 20)
@@ -2490,6 +2523,10 @@ class Player(pygame.sprite.Sprite):
             pygame.draw.rect(screen, special_color_p2, self.special_bar_p2)
 
             pygame.draw.rect(screen, gold, self.temp_hp_bar_p2)
+            if getattr(self, 'spell_barrier', 0.0) > 0:
+                pygame.draw.rect(screen, (90, 175, 255), self.spell_barrier_bar_p2)
+            if getattr(self, 'physical_barrier', 0.0) > 0:
+                pygame.draw.rect(screen, (235, 85, 110), self.phys_barrier_bar_p2)
 
 
             # show health regen (call player_status() firsts)
@@ -2573,6 +2610,10 @@ class Player(pygame.sprite.Sprite):
         grievous = (1.0 - self.grievous_wounds_reduction) if now_ms < getattr(self, 'grievous_wounds_until', 0) else 1.0
         return max(0.0, 1.0 + getattr(self, 'heal_received_per', 0.0)) * max(0.0, grievous)
 
+    def get_mana_restore_multiplier(self) -> float:
+        """Return effective mana restoration multiplier (Elixir + stacking restoration items)."""
+        return max(0.0, 1.0 + getattr(self, 'mana_restore_per', 0.0))
+
     def get_effective_health_regen(self) -> float:
         """Return per-frame HP regen scaled by heal modifiers (0 while reviving)."""
         if getattr(self, 'reviving', False):
@@ -2648,6 +2689,11 @@ class Player(pygame.sprite.Sprite):
             dr_mult *= max(0.0, 1.0 - self.magic_resist_per)
         max_total_dr = 0.55 if getattr(self, 'is_campaign', False) else 0.40
         effective_dr = min(max_total_dr, max(0.0, 1.0 - dr_mult))
+        # Attacker Damage Reduction Pierce (e.g. Siegebreaker ignores 35% of enemy DR)
+        if effective_dr > 0.0 and enemy is not None:
+            dr_pierce = min(0.75, max(0.0, float(getattr(enemy, 'dr_pierce_per', 0.0))))
+            if dr_pierce > 0.0:
+                effective_dr *= (1.0 - dr_pierce)
         if effective_dr > 0.0:
             damage *= (1.0 - effective_dr)
         if self.damage_increase > 0:
@@ -2661,10 +2707,14 @@ class Player(pygame.sprite.Sprite):
         if is_basic_attack and getattr(self, 'physical_barrier', 0.0) > 0:
             pb_absorb = min(damage, self.physical_barrier)
             self.physical_barrier -= pb_absorb
+            if pb_absorb > 0:
+                self.display_damage(pb_absorb, color=(235, 85, 110))
             damage -= pb_absorb
         elif (not is_basic_attack) and getattr(self, 'spell_barrier', 0.0) > 0:
             sb_absorb = min(damage, self.spell_barrier)
             self.spell_barrier -= sb_absorb
+            if sb_absorb > 0:
+                self.display_damage(sb_absorb, color=(90, 175, 255))
             damage -= sb_absorb
 
         if self.temp_hp > 0 and damage > 0:
@@ -2736,9 +2786,11 @@ class Player(pygame.sprite.Sprite):
 
     def add_mana(self, mana, enemy:object=None, mana_mult=1): # add mana
         if enemy is not None: #called by take damage, adds mana to attacker if enemy is not None
-            enemy.mana = max(0, min(enemy.max_mana, enemy.mana + (mana * mana_mult)))
+            m_boost = enemy.get_mana_restore_multiplier() if hasattr(enemy, 'get_mana_restore_multiplier') else 1.0
+            enemy.mana = max(0, min(enemy.max_mana, enemy.mana + (mana * mana_mult * m_boost)))
         else:
-            self.mana = max(0, min(self.max_mana, self.mana + (mana * mana_mult))) # add mana to hero
+            m_boost = self.get_mana_restore_multiplier()
+            self.mana = max(0, min(self.max_mana, self.mana + (mana * mana_mult * m_boost))) # add mana to hero
 
     def take_special(self, amount):
         if self.is_dead() or getattr(self, 'reviving', False):
@@ -3545,6 +3597,8 @@ class Player(pygame.sprite.Sprite):
             sk_name = getattr(sk_obj, 'skill_name', None)
             hero_name = self.__class__.__name__.replace('_', ' ')
             is_sp_skill = (attack_mode is getattr(self, 'attacks_special', None))
+            if skill == 3:
+                self._sp_cast_is_special = is_sp_skill
             for atk in attack_display:
                 if getattr(atk, 'who_attacks', None) is self and getattr(atk, '_source_skill_icon', None) is None:
                     atk._source_skill_icon = sk_icon
@@ -4042,17 +4096,20 @@ class Player(pygame.sprite.Sprite):
                     self._last_breath_remaining_base = max(0.0, self._last_breath_remaining_base - chunk)
 
         # ── Unwavering Banner out-of-combat shield regen (+2.0/s after 5.0s, capped at banner cap) ──
-        if not _is_lan_p2 and getattr(self, 'banner_temp_hp_cap', 0.0) > 0.0:
+        self._banner_regenerating = False
+        if getattr(self, 'banner_temp_hp_cap', 0.0) > 0.0:
             if self._banner_last_tick_s is None:
                 self._banner_last_tick_s = current_time
             dt_b = max(0.0, min(0.25, current_time - self._banner_last_tick_s))
             self._banner_last_tick_s = current_time
-            if (current_time - self.last_damage_taken_time) >= 5.0 and self.banner_temp_hp < self.banner_temp_hp_cap:
-                gain = min(2.0 * dt_b, self.banner_temp_hp_cap - self.banner_temp_hp)
-                if gain > 0.0:
-                    self.banner_temp_hp += gain
-                    self.temp_hp += gain
-                    self.max_temp_hp = max(getattr(self, 'max_temp_hp', 0.0), self.temp_hp)
+            if (current_time - self.last_damage_taken_time) >= 5.0 and self.banner_temp_hp < self.banner_temp_hp_cap - 0.05:
+                self._banner_regenerating = True
+                if not _is_lan_p2:
+                    gain = min(2.0 * dt_b, self.banner_temp_hp_cap - self.banner_temp_hp)
+                    if gain > 0.0:
+                        self.banner_temp_hp += gain
+                        self.temp_hp += gain
+                        self.max_temp_hp = max(getattr(self, 'max_temp_hp', 0.0), self.temp_hp)
 
         for item in self.items:
 
@@ -4071,6 +4128,8 @@ class Player(pygame.sprite.Sprite):
                     cap = float(getattr(self, 'wrench_temp_hp_cap', 30.0))
                     gain = min(temp_hp_amount, max(0.0, cap - self.wrench_temp_hp))
                     item.last_used = current_time
+                    if gain > 0.0:
+                        self._wrench_buff_until_s = current_time + 2.0
                     if gain > 0.0 and not _is_lan_p2:
                         self.wrench_temp_hp += gain
                         self.take_temp_hp(gain)
@@ -4094,13 +4153,16 @@ class Player(pygame.sprite.Sprite):
             if 'elixir_restore_hp' in item.bonus_type or 'elixir_restore_mana' in item.bonus_type:
                 if current_time - item.last_used >= item.cooldown:
                     item.last_used = current_time
+                    hp_v = float(item.info.get('elixir_restore_hp', 0.0))
+                    mp_v = float(item.info.get('elixir_restore_mana', 0.0))
+                    self._elixir_buff_hp = round(hp_v * self.get_heal_multiplier(), 1)
+                    self._elixir_buff_mp = round(mp_v * self.get_mana_restore_multiplier(), 1)
+                    self._elixir_buff_until_s = current_time + 2.0
                     if not _is_lan_p2:
-                        hp_v = float(item.info.get('elixir_restore_hp', 0.0))
-                        mp_v = float(item.info.get('elixir_restore_mana', 0.0))
                         if hp_v > 0.0:
                             self.take_heal(hp_v)
                         if mp_v > 0.0:
-                            self.mana = min(self.max_mana, self.mana + mp_v)
+                            self.add_mana(mp_v)
 
             if 'spawn_flame' in item.bonus_type:
                 if current_time - item.last_used >= item.cooldown:
@@ -4111,13 +4173,14 @@ class Player(pygame.sprite.Sprite):
                         per_frame_dmg = (16.0 / frame_cnt) * (1.0 + getattr(self, 'spell_power', 0.0))
                         group_id = f"burning_fury_{id(self)}_{int(current_time_ticks)}"
                         plat = getattr(self, 'on_platform', None)
+                        bf_icon = getattr(item, 'image', None)
                         for x in [-150, -50, 50, 150]:
                             flame_x = self.rect.centerx + x
                             if plat is not None and plat.hitbox_rect.left <= flame_x <= plat.hitbox_rect.right:
                                 flame_y = plat.hitbox_rect.top - 28
                             else:
                                 flame_y = DEFAULT_Y_POS - 28
-                            attack_display.add(Attack_Display(
+                            bf_atk = Attack_Display(
                                 x=flame_x, y=flame_y,
                                 frames=item.attack_frames,
                                 frame_duration=item.attack_frame_duration,
@@ -4130,8 +4193,12 @@ class Player(pygame.sprite.Sprite):
                                 sound=(False, None, None, None), kill_collide=False,
                                 follow=(False, False), follow_self=False, follow_offset=(0, 0),
                                 hitbox_scale_x=0.3, hitbox_scale_y=0.6,
-                                add_mana=True, damage_group_id=group_id
-                            ))
+                                add_mana=True, damage_group_id=group_id,
+                                status_effect='item_enemy_zone'
+                            )
+                            bf_atk._source_item_key = 'burning_fury'
+                            bf_atk._source_skill_icon = bf_icon
+                            attack_display.add(bf_atk)
 
         if not _is_lan_p2 and self.immortality_activated and current_time_ticks >= self.immortality_duration:
             self.immortality_activated = False
@@ -4276,6 +4343,9 @@ class Player(pygame.sprite.Sprite):
                     pass
             item_rows.append((heal_icon, 'Healing Received', f"{sign}{_fmt_num(eff_heal_delta * 100, 1)}%", col))
 
+        if float(getattr(self, 'mana_restore_per', 0.0)) > 0.001:
+            item_rows.append((_icon_for('mana_restore_per'), 'Mana Restoration', f"+{_fmt_num(self.mana_restore_per * 100, 1)}%", 'cyan'))
+
         if float(getattr(self, 'mana_reduce_effective', 0.0)) > 0.001:
             item_rows.append((_icon_for('mana_reduce_per'), 'Mana Cost Reduction', f"{_fmt_num(self.mana_reduce_effective * 100, 1)}%", 'cyan'))
 
@@ -4321,6 +4391,14 @@ class Player(pygame.sprite.Sprite):
                 _icon_for('shatter_cleaver', 'shatter_cleaver_base'),
                 'Shield Bonus Damage',
                 f"+{_fmt_num(self.shatter_cleaver_shielded * 100, 1)}% / +{_fmt_num(self.shatter_cleaver_unshielded * 100, 1)}%",
+                'orange',
+            ))
+
+        if float(getattr(self, 'dr_pierce_per', 0.0)) > 0.001:
+            item_rows.append((
+                _icon_for('dr_pierce_per'),
+                'Damage Reduction Pierce',
+                f"{_fmt_num(self.dr_pierce_per * 100, 1)}%",
                 'orange',
             ))
 
@@ -4612,9 +4690,10 @@ class Player(pygame.sprite.Sprite):
                 'desc': sc_desc,
             })
 
-        # Scan active Attack_Display instances for sticking/zone/aura skill statuses
+        # Scan active Attack_Display instances for sticking/zone/aura skill & item statuses
         stick_groups = {}
         enemy_zone_seen = {}
+        item_enemy_zone_seen = {}
         aura_groups = {}
         self_zone_seen = {}
         for atk in attack_display:
@@ -4625,6 +4704,12 @@ class Player(pygame.sprite.Sprite):
                 continue
             se = getattr(atk, 'status_effect', None)
             if not se:
+                continue
+            if se == 'item_enemy_zone':
+                if self in getattr(atk, 'who_attacked', ()) and atk.hitbox_rect.colliderect(self.hitbox_rect):
+                    ikey = getattr(atk, '_source_item_key', 'burning_fury')
+                    if ikey not in item_enemy_zone_seen:
+                        item_enemy_zone_seen[ikey] = (atk, getattr(atk, '_source_skill_icon', None))
                 continue
             ic, sk_name, h_name, is_sp = _source_skill_meta([atk])
             grp_key = (h_name or '', bool(is_sp), sk_name or '')
@@ -4674,6 +4759,22 @@ class Player(pygame.sprite.Sprite):
                 'max_s': None if st_bmode == 'solid' else max_s,
                 'border_mode': st_bmode,
                 'desc': st_desc,
+            })
+
+        for ikey, (atk, ic) in item_enemy_zone_seen.items():
+            iz_name, iz_buff, iz_bmode, iz_desc = _lookup_named_status_meta(
+                'item_status_effects', ikey,
+                'Burning Fury', 'Standing inside Burning Fury flames, taking fire damage.',
+                False, 'solid',
+            )
+            effects.append({
+                'name': iz_name,
+                'is_buff': iz_buff,
+                'icon': ic or _global_item_icon('spawn_flame'),
+                'remaining_s': None,
+                'max_s': None,
+                'border_mode': iz_bmode,
+                'desc': iz_desc,
             })
 
         ez_buff_list = []
@@ -4774,6 +4875,157 @@ class Player(pygame.sprite.Sprite):
                 'max_s': None if cv_bmode == 'solid' else max_s,
                 'border_mode': cv_bmode,
                 'desc': cv_desc,
+            })
+
+        # Iron Bulwark active Disable Guard buff (shows live Bulwark DR % and total capped DR %)
+        disable_dr = self._get_disable_guard_dr()
+        if disable_dr > 0.0:
+            bulwark_pct = int(round(disable_dr * 100))
+            dr_mult = max(0.0, 1.0 - float(getattr(self, 'damage_reduce', 0.0))) * max(0.0, 1.0 - disable_dr)
+            max_dr = 0.55 if getattr(self, 'is_campaign', False) else 0.40
+            total_pct = int(round(min(max_dr, max(0.0, 1.0 - dr_mult)) * 100))
+            ib_name, ib_buff, ib_bmode, ib_desc = _lookup_named_status_meta(
+                'item_status_effects', 'iron_bulwark',
+                'Iron Bulwark', f'Disable Guard active: +{bulwark_pct}% damage reduction (Total DR: {total_pct}%).',
+                True, 'solid', bulwark_pct=bulwark_pct, total_pct=total_pct,
+            )
+            effects.append({
+                'name': ib_name,
+                'is_buff': ib_buff,
+                'icon': _global_item_icon('disable_guard'),
+                'remaining_s': None,
+                'max_s': None,
+                'border_mode': ib_bmode,
+                'desc': ib_desc,
+            })
+
+        # Unwavering Banner active out-of-combat shield regeneration buff
+        if getattr(self, '_banner_regenerating', False) and getattr(self, 'banner_temp_hp_cap', 0.0) > 0.0:
+            b_cur = round(float(getattr(self, 'banner_temp_hp', 0.0)), 1)
+            b_cap = round(float(getattr(self, 'banner_temp_hp_cap', 20.0)), 1)
+            rem_s = max(0.0, (b_cap - b_cur) / 2.0)
+            max_s = max(0.1, b_cap / 2.0)
+            bn_name, bn_buff, bn_bmode, bn_desc = _lookup_named_status_meta(
+                'item_status_effects', 'banner_regen',
+                'Banner Regen', f'Regenerating Banner Temp HP (+2/s, {b_cur:g}/{b_cap:g}).',
+                True, 'drain', cur=f'{b_cur:g}', cap=f'{b_cap:g}',
+            )
+            effects.append({
+                'name': bn_name,
+                'is_buff': bn_buff,
+                'icon': _global_item_icon('banner_temp_hp'),
+                'remaining_s': None if bn_bmode == 'solid' else rem_s,
+                'max_s': None if bn_bmode == 'solid' else max_s,
+                'border_mode': bn_bmode,
+                'desc': bn_desc,
+            })
+
+        # Elixir active restoration pulse buff (2.0s drain on trigger)
+        el_until = float(getattr(self, '_elixir_buff_until_s', 0.0) or 0.0)
+        if now_s < el_until:
+            rem_s = max(0.0, el_until - now_s)
+            e_hp = float(getattr(self, '_elixir_buff_hp', 0.0) or 0.0)
+            e_mp = float(getattr(self, '_elixir_buff_mp', 0.0) or 0.0)
+            el_name, el_buff, el_bmode, el_desc = _lookup_named_status_meta(
+                'item_status_effects', 'elixir_surge',
+                'Elixir Surge', f'Elixir restoration active (+{e_hp:g} HP, +{e_mp:g} Mana).',
+                True, 'drain', hp=f'{e_hp:g}', mp=f'{e_mp:g}',
+            )
+            effects.append({
+                'name': el_name,
+                'is_buff': el_buff,
+                'icon': _global_item_icon('elixir_restore_hp'),
+                'remaining_s': None if el_bmode == 'solid' else rem_s,
+                'max_s': None if el_bmode == 'solid' else 2.0,
+                'border_mode': el_bmode,
+                'desc': el_desc,
+            })
+
+        # Wrench of Protection active fortify pulse buff (2.0s drain on proc)
+        wr_until = float(getattr(self, '_wrench_buff_until_s', 0.0) or 0.0)
+        if now_s < wr_until:
+            rem_s = max(0.0, wr_until - now_s)
+            w_cur = round(float(getattr(self, 'wrench_temp_hp', 0.0)), 1)
+            w_cap = round(float(getattr(self, 'wrench_temp_hp_cap', 30.0)), 1)
+            wr_name, wr_buff, wr_bmode, wr_desc = _lookup_named_status_meta(
+                'item_status_effects', 'wrench_shield',
+                'Safeguard', f'Wrench of Protection fortified barrier ({w_cur:g}/{w_cap:g}).',
+                True, 'drain', cur=f'{w_cur:g}', cap=f'{w_cap:g}',
+            )
+            effects.append({
+                'name': wr_name,
+                'is_buff': wr_buff,
+                'icon': _global_item_icon('temp_hp_increase'),
+                'remaining_s': None if wr_bmode == 'solid' else rem_s,
+                'max_s': None if wr_bmode == 'solid' else 2.0,
+                'border_mode': wr_bmode,
+                'desc': wr_desc,
+            })
+
+        # Active Physical Barrier & Spell Barrier buffs (shown while barrier > 0)
+        if float(getattr(self, 'physical_barrier', 0.0)) > 0.05:
+            pb_cur = round(float(self.physical_barrier), 1)
+            pb_cap = round(float(getattr(self, 'max_physical_barrier', pb_cur) or pb_cur), 1)
+            pb_name, pb_buff, pb_bmode, pb_desc = _lookup_named_status_meta(
+                'item_status_effects', 'physical_barrier',
+                'Physical Barrier', f'Absorbs incoming basic attack damage ({pb_cur:g}/{pb_cap:g} remaining).',
+                True, 'solid', cur=f'{pb_cur:g}', cap=f'{pb_cap:g}',
+            )
+            effects.append({
+                'name': pb_name,
+                'is_buff': pb_buff,
+                'icon': _global_item_icon('physical_barrier_flat'),
+                'remaining_s': None,
+                'max_s': None,
+                'border_mode': pb_bmode,
+                'desc': pb_desc,
+            })
+
+        if float(getattr(self, 'spell_barrier', 0.0)) > 0.05:
+            sb_cur = round(float(self.spell_barrier), 1)
+            sb_cap = round(float(getattr(self, 'max_spell_barrier', sb_cur) or sb_cur), 1)
+            sb_name, sb_buff, sb_bmode, sb_desc = _lookup_named_status_meta(
+                'item_status_effects', 'spell_barrier',
+                'Spell Barrier', f'Absorbs incoming spell damage ({sb_cur:g}/{sb_cap:g} remaining).',
+                True, 'solid', cur=f'{sb_cur:g}', cap=f'{sb_cap:g}',
+            )
+            effects.append({
+                'name': sb_name,
+                'is_buff': sb_buff,
+                'icon': _global_item_icon('spell_barrier_flat'),
+                'remaining_s': None,
+                'max_s': None,
+                'border_mode': sb_bmode,
+                'desc': sb_desc,
+            })
+
+        # Active invulnerable ultimate cast self-buff (e.g. Wind Hashashin Omnislash/Mark of Death,
+        # Water Princess Leviathan's Vortex/Maelstrom Surge, Phantom Assassin Thousand Cuts, etc.)
+        if getattr(self, 'sp_attacking', False) and getattr(self, 'skill_iframes_config', {}).get('sp_attacking', False):
+            sp_frames = getattr(self, 'player_sp', None) or []
+            total_frames = max(1, len(sp_frames))
+            cur_idx = int(getattr(self, 'player_sp_index', 0) if getattr(self, 'facing_right', True) else getattr(self, 'player_sp_index_flipped', 0))
+            fd_ms = max(1.0, float(getattr(self, 'default_animation_speed', DEFAULT_ANIMATION_SPEED)))
+            elapsed_cur = max(0.0, min(fd_ms, float(raw_ticks - getattr(self, 'last_atk_time', raw_ticks))))
+            rem_frames = max(0, total_frames - cur_idx)
+            rem_s = max(0.0, (rem_frames * fd_ms - elapsed_cur) / 1000.0)
+            max_s = max(0.1, (total_frames * fd_ms) / 1000.0)
+            sp_is_sp = bool(getattr(self, '_sp_cast_is_special', getattr(self, 'special_active', False)))
+            sp_lst = getattr(self, 'attacks_special' if sp_is_sp else 'attacks', None) or []
+            sp_sk_name = getattr(sp_lst[3], 'skill_name', 'Ultimate') if len(sp_lst) > 3 else 'Ultimate'
+            cb_title, cb_buff, cb_bmode, cb_desc = get_skill_status_meta(
+                self_hero_name, sp_is_sp, sp_sk_name, 'cast_buff',
+                sp_sk_name, f'Invulnerable while casting {sp_sk_name}.',
+                fallback_is_buff=True, fallback_border_mode='drain',
+            )
+            effects.append({
+                'name': cb_title,
+                'is_buff': cb_buff,
+                'icon': _skill_icon(self, 3, special=sp_is_sp),
+                'remaining_s': None if cb_bmode == 'solid' else rem_s,
+                'max_s': None if cb_bmode == 'solid' else max_s,
+                'border_mode': cb_bmode,
+                'desc': cb_desc,
             })
 
         sl_srcs = getattr(self, '_slow_sources', None) or []

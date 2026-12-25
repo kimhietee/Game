@@ -38,6 +38,48 @@
       "is_buff": true,
       "border_mode": "drain",
       "desc": "Clinging to life. Restoring health rapidly."
+    },
+    "burning_fury": {
+      "name": "Burning Fury",
+      "is_buff": false,
+      "border_mode": "solid",
+      "desc": "Standing inside Burning Fury flame pillars, taking continuous spell fire damage."
+    },
+    "iron_bulwark": {
+      "name": "Iron Bulwark",
+      "is_buff": true,
+      "border_mode": "solid",
+      "desc": "Disable Guard active: +{bulwark_pct}% damage reduction (Total DR: {total_pct}%)."
+    },
+    "banner_regen": {
+      "name": "Banner Regen",
+      "is_buff": true,
+      "border_mode": "drain",
+      "desc": "Out of combat: regenerating Banner Temp HP (+2/s, {cur}/{cap})."
+    },
+    "elixir_surge": {
+      "name": "Elixir Surge",
+      "is_buff": true,
+      "border_mode": "drain",
+      "desc": "Elixir restoration active (+{hp} HP, +{mp} Mana)."
+    },
+    "wrench_shield": {
+      "name": "Safeguard",
+      "is_buff": true,
+      "border_mode": "drain",
+      "desc": "Wrench of Protection fortified barrier ({cur}/{cap} Wrench Temp HP)."
+    },
+    "physical_barrier": {
+      "name": "Physical Barrier",
+      "is_buff": true,
+      "border_mode": "solid",
+      "desc": "Absorbs incoming basic attack damage ({cur}/{cap} remaining)."
+    },
+    "spell_barrier": {
+      "name": "Spell Barrier",
+      "is_buff": true,
+      "border_mode": "solid",
+      "desc": "Absorbs incoming spell damage ({cur}/{cap} remaining)."
     }
   },
   "skill_status_effects": {
@@ -51,6 +93,14 @@
             "desc": "Bathed in healing waters that restore health on contact."
           }
         },
+        "Monsoon Torrent": {
+          "enemy_zone": {
+            "name": "Monsoon Torrent",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Caught inside crashing rainstorms and spiraling water vortices."
+          }
+        },
         "Tidal Blessing": {
           "self_aura": {
             "name": "Tidal Blessing",
@@ -60,6 +110,12 @@
           }
         },
         "Leviathan's Vortex": {
+          "cast_buff": {
+            "name": "Leviathan's Vortex",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while unleashing a freezing abyssal vortex."
+          },
           "Frozen": {
             "name": "Frozen",
             "is_buff": false,
@@ -90,6 +146,12 @@
           }
         },
         "Abyssal Deluge": {
+          "enemy_zone": {
+            "name": "Abyssal Deluge",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Drenched by amplified torrential rainstorms dealing continuous damage."
+          },
           "Frozen": {
             "name": "Frozen",
             "is_buff": false,
@@ -106,6 +168,12 @@
           }
         },
         "Maelstrom Surge": {
+          "cast_buff": {
+            "name": "Maelstrom Surge",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while summoning twin freezing surges and water volleys."
+          },
           "Frozen": {
             "name": "Frozen",
             "is_buff": false,
@@ -146,6 +214,20 @@
             "border_mode": "drain",
             "desc": "Weighed down by lingering arcane shockwaves."
           }
+        },
+        "Arcane Orb": {
+          "cast_buff": {
+            "name": "Arcane Orb",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while channeling a surging orb of pure arcane energy."
+          },
+          "enemy_zone": {
+            "name": "Arcane Burn",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Scorched by the Arcane Orb's continuous searing energy field."
+          }
         }
       },
       "special": {
@@ -183,6 +265,14 @@
     },
     "Fire Knight": {
       "basic": {
+        "Scorching Slash": {
+          "enemy_zone": {
+            "name": "Scorching Slash",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Caught inside a blistering wave of fire blade energy."
+          }
+        },
         "Eruption": {
           "Stunned": {
             "name": "Stunned",
@@ -190,10 +280,38 @@
             "border_mode": "drain",
             "desc": "Launched airward by an explosive magma pillar."
           }
+        },
+        "Incendiary": {
+          "enemy_zone": {
+            "name": "Incendiary",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Engulfed by a towering pillar of raging incendiary flames."
+          }
+        },
+        "Fire of Destruction": {
+          "cast_buff": {
+            "name": "Fire of Destruction",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while channeling a devastating column of fire."
+          },
+          "enemy_zone": {
+            "name": "Fire of Destruction",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Incinerated inside Fire Knight's overwhelming flame storm."
+          }
         }
       },
       "special": {
         "Scorching Slash": {
+          "enemy_zone": {
+            "name": "Scorching Slash+",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Torn through by an empowered wave of blazing steel."
+          },
           "enemy_stick": {
             "name": "Scorching Burn",
             "is_buff": false,
@@ -230,6 +348,18 @@
           }
         },
         "Hellfire Blast": {
+          "cast_buff": {
+            "name": "Hellfire Blast",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while unleashing twin cataclysmic hellfire blasts."
+          },
+          "enemy_zone": {
+            "name": "Hellfire Blast",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Scorched inside twin eruptions of volcanic hellfire."
+          },
           "enemy_stick": {
             "name": "Hellfire Burn",
             "is_buff": false,
@@ -264,6 +394,20 @@
             "border_mode": "solid",
             "desc": "Engulfed inside a roaring column of searing fire."
           }
+        },
+        "Fire Blast": {
+          "cast_buff": {
+            "name": "Fire Blast",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while calling down a massive pillar of fire."
+          },
+          "enemy_zone": {
+            "name": "Fire Blast",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Consumed by an overwhelming blast of arcane inferno."
+          }
         }
       },
       "special": {
@@ -281,6 +425,20 @@
             "is_buff": false,
             "border_mode": "solid",
             "desc": "Scorched by an advancing ground spire of flame."
+          }
+        },
+        "Fireblast": {
+          "cast_buff": {
+            "name": "Fireblast",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while unleashing a cascading volley of fire pillars."
+          },
+          "enemy_zone": {
+            "name": "Fireblast",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Blasted by consecutive eruptions of searing wildfire."
           }
         }
       }
@@ -310,6 +468,14 @@
             "border_mode": "drain",
             "desc": "Locked down and carved by twin spinning wind blades."
           }
+        },
+        "Omnislash": {
+          "cast_buff": {
+            "name": "Omnislash",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while locked onto the target unleashing rapid wind slashes."
+          }
         }
       },
       "special": {
@@ -338,6 +504,12 @@
           }
         },
         "Mark of Death": {
+          "cast_buff": {
+            "name": "Mark of Death",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while blitzing the target and summoning execution clones."
+          },
           "enemy_stick": {
             "name": "Mark of Death",
             "is_buff": false,
@@ -384,6 +556,20 @@
             "border_mode": "drain",
             "desc": "Impaled by a volley arrow set to shatter into splinters."
           }
+        },
+        "Powershot": {
+          "cast_buff": {
+            "name": "Powershot",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while drawing and unleashing a piercing energy shot."
+          },
+          "enemy_zone": {
+            "name": "Powershot",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Struck across the path of Forest Ranger's charged energy beam."
+          }
         }
       },
       "special": {
@@ -421,6 +607,20 @@
             "is_buff": false,
             "border_mode": "drain",
             "desc": "Impaled by a skyfall arrow set to rupture in a splinter blast."
+          }
+        },
+        "Death Beam": {
+          "cast_buff": {
+            "name": "Death Beam",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while firing a devastating verdant laser across the lane."
+          },
+          "enemy_zone": {
+            "name": "Death Beam",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Disintegrated inside Forest Ranger's piercing Death Beam."
           }
         },
         "Basic Attack": {
@@ -540,6 +740,14 @@
             "border_mode": "solid",
             "desc": "Exposed to Void Miasma fog; cannot cast skills."
           }
+        },
+        "Cataclysmic Burst": {
+          "enemy_zone": {
+            "name": "Cataclysmic Burst",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Engulfed by waves of eldritch cataclysmic energy."
+          }
         }
       },
       "special": {
@@ -572,6 +780,14 @@
             "border_mode": "solid",
             "desc": "Suffocated by dense eldritch silence fog; cannot cast skills."
           }
+        },
+        "Eldritch Cataclysm": {
+          "enemy_zone": {
+            "name": "Eldritch Cataclysm",
+            "is_buff": false,
+            "border_mode": "solid",
+            "desc": "Crushed beneath empowered waves of eldritch destruction."
+          }
         }
       }
     },
@@ -594,6 +810,12 @@
           }
         },
         "Thousand Cuts": {
+          "cast_buff": {
+            "name": "Thousand Cuts",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while slicing through reality in a blinding storm of slashes."
+          },
           "Stunned": {
             "name": "Stunned",
             "is_buff": false,
@@ -626,6 +848,12 @@
           }
         },
         "Thousand Cuts": {
+          "cast_buff": {
+            "name": "Thousand Cuts+",
+            "is_buff": true,
+            "border_mode": "drain",
+            "desc": "Invulnerable while tearing through enemies with empowered lethal cuts."
+          },
           "Stunned": {
             "name": "Stunned",
             "is_buff": false,

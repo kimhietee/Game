@@ -940,6 +940,7 @@ class Forest_Ranger(Player):
                         hitbox_scale_y=0.10,
                         add_mana=True,
                         mana_mult=self.mana_refund_multiplier,
+                        status_effect='enemy_zone',
                     ))
 
                     self.consume_mana(self.attacks, 3)
@@ -964,6 +965,7 @@ class Forest_Ranger(Player):
                         hitbox_scale_y=1,
                         add_mana=True,
                         mana_mult=self.mana_refund_multiplier,
+                        status_effect='enemy_zone',
                     ))
 
                     self.consume_mana(self.attacks_special, 3)

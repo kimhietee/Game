@@ -150,8 +150,8 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_35.png",
       "bonus_type": ["hp_per", "heal_received_per", "outgoing_damage_per"],
-      "bonus_value": [-0.15, 0.25, 0.12],
-      "description": "Sacrifices 15% Max HP for +25% Healing@Received and +12% Outgoing Damage."
+      "bonus_value": [-0.15, 0.12, 0.12],
+      "description": "Sacrifices 15% Max HP for +12% Healing@Received and +12% Outgoing Damage."
     },
     {
       "name": "Emblem Amulet",
@@ -282,9 +282,9 @@
       "name": "Elixir",
       "category": "passive",
       "image_path": "assets/item icons/in use/Icons_30.png",
-      "bonus_type": ["elixir_restore_hp", "elixir_restore_mana", "hp_regen_flat", "mana_regen_flat"],
-      "bonus_value": [7, 15, 0.15, 0.15],
-      "description": "Passive (5s CD): Restores 7 HP (scales with@Healing Received) and 15 Mana.",
+      "bonus_type": ["elixir_restore_hp", "elixir_restore_mana", "heal_received_per", "mana_restore_per"],
+      "bonus_value": [8, 15, 0.20, 0.20],
+      "description": "Passive (5s CD): Restores 8 HP and 15 Mana.@Amplifies all Healing & Mana Restoration by +20%@(stacks with other restoration items & Elixir itself).",
       "cooldown": 5
     },
     {
@@ -313,12 +313,28 @@
       "cooldown": 5
     },
     {
-      "name": "Shatter Cleaver",
+      "name": "Siegebreaker",
       "category": "normal",
-      "image_path": "assets/item icons/new items/2 Icons with back/Icons_29.png",
-      "bonus_type": ["shatter_cleaver", "shatter_cleaver_base"],
-      "bonus_value": [0.35, 0.08],
-      "description": "Increases all hero damage by +35% against@shielded targets (Temp HP or Barrier > 0),@or +8% against unshielded targets."
+      "image_path": "assets/item icons/2 Icons with back/Icons_04.png",
+      "bonus_type": ["shatter_cleaver", "dr_pierce_per", "shatter_cleaver_base"],
+      "bonus_value": [0.40, 0.35, 0.10],
+      "description": "Ignores 35% of enemy Damage Reduction.@Deals +40% damage vs shielded targets@(Temp HP or Barrier > 0), or +10% base damage."
+    },
+    {
+      "name": "Crimson Orb",
+      "category": "normal",
+      "image_path": "assets/item icons/in use/Icons_22.png",
+      "bonus_type": ["physical_barrier_flat", "hp_flat"],
+      "bonus_value": [45.0, 12.0],
+      "description": "Grants a 45 Physical Barrier that absorbs@incoming basic attack damage before health."
+    },
+    {
+      "name": "Arcane Orb",
+      "category": "normal",
+      "image_path": "assets/item icons/new items/2 Icons with back/Icons_42.png",
+      "bonus_type": ["spell_barrier_flat", "mana_flat"],
+      "bonus_value": [45.0, 25.0],
+      "description": "Grants a 45 Spell Barrier that absorbs@incoming skill and spell damage before health."
     },
     {
       "name": "Iron Bulwark",

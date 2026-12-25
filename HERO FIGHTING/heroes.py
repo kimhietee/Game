@@ -2097,6 +2097,7 @@ class Item:
             "spell_dmg_per": "Spell Power",
             "outgoing_damage_per": "Outgoing Damage",
             "heal_received_per": "Healing Received",
+            "mana_restore_per": "Mana Restoration",
             "sp_duration_per": "Special Duration",
             "move_speed_flat": "Move Speed",
             "crit_chance_per": "Critical Chance",
@@ -2105,6 +2106,9 @@ class Item:
             "execute_basic_atk": "High-HP Basic ATK",
             "shatter_cleaver": "Shielded Bonus Dmg",
             "shatter_cleaver_base": "Base Bonus Dmg",
+            "dr_pierce_per": "DR Pierce",
+            "physical_barrier_flat": "Physical Barrier",
+            "spell_barrier_flat": "Spell Barrier",
 
             # Defensive / Utility / Special
             "dmg_reduce_per": "Damage Reduction",
@@ -2162,16 +2166,20 @@ class Item:
             return 'electric_cyan' if self.category == 'active' else 'light_magenta'
         if typ in ("extra_temp_hp", "banner_temp_hp"):
             return 'gold'
+        if typ == "spell_barrier_flat":
+            return 'magic_blue'
+        if typ == "physical_barrier_flat":
+            return 'light_crimson'
         if typ in ("elixir_restore_hp", "elixir_restore_mana"):
             return 'light_magenta' if typ == "elixir_restore_hp" else 'cyan'
         if val < 0 or typ in ("dmg_increase_per", "health_cost_per"):
             return 'red'
         if typ in ("mana_per", "mana_flat", "mana_regen_per", "mana_regen_flat", "mana_refund_per",
-                   "mana_reduce_per", "int_per", "int_flat", "spell_power_per", "spell_dmg_per", "cd_reduce_per",
+                   "mana_reduce_per", "mana_restore_per", "int_per", "int_flat", "spell_power_per", "spell_dmg_per", "cd_reduce_per",
                    "sp_increase_per", "sp_duration_per", "spell_lifesteal_per"):
             return 'cyan'
         if typ in ("crit_chance_per", "crit_dmg_per", "shatter_cleaver", "shatter_cleaver_base",
-                   "execute_basic_atk", "disable_guard"):
+                   "dr_pierce_per", "execute_basic_atk", "disable_guard"):
             return 'orange'
         if typ in ("atk_per", "atk_flat", "atk_speed_flat", "atk_speed_per", "str_per", "str_flat",
                    "dmg_return_per", "mana_burn_per", "mana_burn_per_dmg", "mana_burn_flat",
@@ -2215,6 +2223,7 @@ class Item:
             "spell_dmg_per": "Spell Power",
             "outgoing_damage_per": "Outgoing Damage",
             "heal_received_per": "Healing Received",
+            "mana_restore_per": "Mana Restoration",
             "sp_duration_per": "Special Duration",
             "move_speed_flat": "Movement Speed",
             "crit_chance_per": "Critical Chance",
@@ -2223,6 +2232,9 @@ class Item:
             "execute_basic_atk": "High-HP Basic Attack",
             "shatter_cleaver": "Shielded Bonus Damage",
             "shatter_cleaver_base": "Base Bonus Damage",
+            "dr_pierce_per": "Damage Reduction Pierce",
+            "physical_barrier_flat": "Physical Barrier",
+            "spell_barrier_flat": "Spell Barrier",
             "dmg_reduce_per": "Damage Reduction",
             "dmg_increase_per": "Damage Taken",
             "dmg_return_per": "Damage Return",
@@ -2635,7 +2647,7 @@ HERO_INFO = { # Agility on display based on total damage around 5-6 seconds, com
     "Forest Ranger": f"Strength: 32, Intelligence: 52, Agility: 30, , Trait: 10% Lifesteal@20% Base Attack Speed@200% Mana as Damage",
     "Yurei": f"Strength: 36, Intelligence: 40, Agility: 37, , Trait: 15% Cooldown Reduction",
     "Chthulu": f"Strength: 40, Intelligence: 40, Agility: 25, , Trait: +10% Str/Int & +5% Agi Scaling",
-    "Phantom Assassin": f"Strength: 40, Intelligence: 40, Agility: 30, , Trait: High Attack Speed@Fast Mobility Combos",
+    "Phantom Assassin": f"Strength: 37, Intelligence: 40, Agility: 30, , Trait: 18% Critical Chance@+85% Critical Damage",
 }
 
 # Initialize hero display cache (called once after HERO_INFO is defined for performance)

@@ -578,7 +578,8 @@ class Fire_Knight(Player):
                         sound=(True, self.atk1_sound, None, None),
                         delay=(True, self.basic_attack_animation_speed * (700 / DEFAULT_ANIMATION_SPEED)),
                         hitbox_scale_x=0.4,
-                        hitbox_scale_y=0.4
+                        hitbox_scale_y=0.4,
+                        status_effect='enemy_zone'
                     ))
                     attack_display.add(Attack_Display(
                         x=self.attack_position(self.rect, 'x', 70, True),
@@ -618,7 +619,8 @@ class Fire_Knight(Player):
                         sound=(True, self.atk1_sound, None, None),
                         delay=(True, self.basic_attack_animation_speed * (700 / DEFAULT_ANIMATION_SPEED)),
                         hitbox_scale_x=0.4,
-                        hitbox_scale_y=0.4
+                        hitbox_scale_y=0.4,
+                        status_effect='enemy_zone'
                     ))
 
                     self.single_target()
@@ -743,7 +745,8 @@ class Fire_Knight(Player):
                         who_attacks=self,
                         who_attacked=self.enemy,
                         sound=(True, self.atk3_sound, None, None),
-                        delay=(True, 700)
+                        delay=(True, 700),
+                        status_effect='enemy_zone'
                     ))
 
                     self.consume_mana(self.attacks, 2)
@@ -806,7 +809,8 @@ class Fire_Knight(Player):
                         who_attacks=self,
                         who_attacked=self.enemy,
                         sound=(True, self.sp_sound, None, None),
-                        hitbox_scale_x=0.7
+                        hitbox_scale_x=0.7,
+                        status_effect='enemy_zone'
                     ))
 
                     self.consume_mana(self.attacks, 3)
@@ -832,7 +836,8 @@ class Fire_Knight(Player):
                             who_attacked=self.enemy,
                             sound=(True, self.sp_sound, None, None),
                             delay=(i[1], 1200),
-                            follow=(False, False)
+                            follow=(False, False),
+                            status_effect='enemy_zone'
                         ))
 
                     self.single_target()

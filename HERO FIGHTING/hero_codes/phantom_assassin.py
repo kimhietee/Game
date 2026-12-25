@@ -31,7 +31,7 @@ from global_vars import (
 )
 class Phantom_Assassin(Player):
     HERO_DISPLAY_DATA = {
-        "str": 40,
+        "str": 37,
         "int": 40,
         "agi": 30,
         "base_atk": 0.3,
@@ -58,10 +58,14 @@ class Phantom_Assassin(Player):
 
 
         # ----- Hero Specifications -----
-        # Stats
-        self.strength = 40
+        # Stats (Strength 40 -> 37 to balance innate Crit Trait)
+        self.strength = 37
         self.intelligence = 40
         self.agility = 30
+
+        # Trait: Innate Critical Strike (+18% crit chance, +85% crit damage -> 185% crits, stacks with Machete)
+        self.crit_chance = 0.18
+        self.crit_damage = 0.85
 
         self.base_health_regen = 0.8
         self.base_mana_regen = 5.7

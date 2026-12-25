@@ -795,6 +795,7 @@ class Water_Princess(Player):
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
                             consume_mana=[i[1], self.atk2_mana_consume],
+                            status_effect='enemy_zone',
                         ))
 
                     for i in [(300, 170), (800, 340), (1300, 0), (1800, 680), (2300, 510)]:
@@ -814,6 +815,7 @@ class Water_Princess(Player):
                             sound=(True, self.atk1_sound, None, None),
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
+                            status_effect='enemy_zone',
                         ))
 
                     self.reset_skill_cooldown(self.attacks, 1, current_time)
@@ -839,6 +841,7 @@ class Water_Princess(Player):
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
                             consume_mana=[i[1], self.atk2_special_mana_consume],
+                            status_effect='enemy_zone',
                         ))
 
                     for i in [(300, 170), (800, 340), (1300, 0), (1800, 680), (2300, 510)]:

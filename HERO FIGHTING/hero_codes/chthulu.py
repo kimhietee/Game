@@ -658,6 +658,7 @@ class Chthulu(Player):
                             hitbox_scale_x=hb_scale[0],
                             hitbox_scale_y=hb_scale[1],
                             stop_movement=(False, 1, 2),
+                            status_effect='enemy_zone' if target_mode is None else None,
                         ))
                     self.consume_mana(self.attacks, 3)
                     self.reset_skill_cooldown(self.attacks, 3, current_time)
@@ -689,6 +690,7 @@ class Chthulu(Player):
                             hitbox_scale_x=hb_scale[0],
                             hitbox_scale_y=hb_scale[1],
                             stop_movement=(False, 1, 2),
+                            status_effect='enemy_zone' if target_mode is None else None,
                         ))
                     self.consume_mana(self.attacks_special, 3)
                     self.reset_skill_cooldown(self.attacks_special, 3, current_time)

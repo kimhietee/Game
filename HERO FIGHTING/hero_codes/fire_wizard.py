@@ -530,7 +530,8 @@ class Fire_Wizard(Player):
                         final_dmg=self.sp_damage[1],
                         who_attacks=self,
                         who_attacked=self.enemy,
-                        sound=(True, self.sp_sound, None, None)
+                        sound=(True, self.sp_sound, None, None),
+                        status_effect='enemy_zone'
                     ))
                     
                     self.consume_mana(self.attacks, 3)
@@ -551,7 +552,8 @@ class Fire_Wizard(Player):
                             final_dmg=self.sp_atk4_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
-                            sound=(True, self.sp_sound, None, None)
+                            sound=(True, self.sp_sound, None, None),
+                            status_effect='enemy_zone'
                         ))
                         
                     self.consume_mana(self.attacks_special, 3)

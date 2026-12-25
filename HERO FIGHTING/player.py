@@ -4925,8 +4925,25 @@ class Player(pygame.sprite.Sprite):
                 'desc': ib_desc,
             })
 
-        # Unwavering Banner: draining regen buff while regenerating out of combat, OR plain solid buff while Banner Temp HP > 0
+        # Unwavering Banner: show Banner Shield (solid) while Temp HP > 0 AND Banner Regen (drain) while regenerating out of combat
         banner_total_cur = float(getattr(self, 'banner_temp_hp', 0.0)) + float(getattr(self, 'banner_static_temp_hp', 0.0))
+        if banner_total_cur > 0.05:
+            b_cur = round(banner_total_cur, 1)
+            b_cap = round(max(b_cur, float(getattr(self, 'banner_temp_hp_cap', 20.0)) + 10.0), 1)
+            bs_name, bs_buff, bs_bmode, bs_desc = _lookup_named_status_meta(
+                'item_status_effects', 'banner_shield',
+                'Banner Shield', f'Unwavering Banner Temp HP barrier active ({b_cur:g}/{b_cap:g} remaining).',
+                True, 'solid', cur=f'{b_cur:g}', cap=f'{b_cap:g}',
+            )
+            effects.append({
+                'name': bs_name,
+                'is_buff': bs_buff,
+                'icon': _global_item_icon('banner_temp_hp'),
+                'remaining_s': None,
+                'max_s': None,
+                'border_mode': bs_bmode,
+                'desc': bs_desc,
+            })
         if getattr(self, '_banner_regenerating', False) and getattr(self, 'banner_temp_hp_cap', 0.0) > 0.0:
             b_cur = round(float(getattr(self, 'banner_temp_hp', 0.0)), 1)
             b_cap = round(float(getattr(self, 'banner_temp_hp_cap', 20.0)), 1)
@@ -4945,23 +4962,6 @@ class Player(pygame.sprite.Sprite):
                 'max_s': None if bn_bmode == 'solid' else max_s,
                 'border_mode': bn_bmode,
                 'desc': bn_desc,
-            })
-        elif banner_total_cur > 0.05:
-            b_cur = round(banner_total_cur, 1)
-            b_cap = round(max(b_cur, float(getattr(self, 'banner_temp_hp_cap', 20.0)) + 10.0), 1)
-            bs_name, bs_buff, bs_bmode, bs_desc = _lookup_named_status_meta(
-                'item_status_effects', 'banner_shield',
-                'Banner Shield', f'Unwavering Banner Temp HP barrier active ({b_cur:g}/{b_cap:g} remaining).',
-                True, 'solid', cur=f'{b_cur:g}', cap=f'{b_cap:g}',
-            )
-            effects.append({
-                'name': bs_name,
-                'is_buff': bs_buff,
-                'icon': _global_item_icon('banner_temp_hp'),
-                'remaining_s': None,
-                'max_s': None,
-                'border_mode': bs_bmode,
-                'desc': bs_desc,
             })
 
         # Wrench of Protection: plain solid green buff while Wrench Temp HP barrier > 0 (removed when depleted)

@@ -160,8 +160,9 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50, dps=2
         return
 
     from heroes import Attack_Display
+    bx, by = target.get_body_center() if hasattr(target, 'get_body_center') else target.hitbox_rect.center
     vfx = Attack_Display(
-        x=target.rect.centerx, y=target.rect.centery + 85,
+        x=bx, y=by,
         frames=frames,
         frame_duration=per_frame_ms,
         repeat_animation=repeat_count,
@@ -171,7 +172,7 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50, dps=2
         continuous_dmg=False, per_end_dmg=(False, False),
         disable_collide=True, stun=(False, 0),
         sound=(False, None, None, None), kill_collide=False,
-        follow=(False, True), follow_self=True, follow_offset=(0, 85)
+        follow=(False, True), follow_self=True, follow_offset=(0, 0)
     )
     target._grievous_vfx = vfx
     attack_display.add(vfx)
@@ -1127,9 +1128,17 @@ class Player(pygame.sprite.Sprite):
 
 
             
+    def get_body_center(self):
+        """Return the centralized body/hitbox center (cx, cy), immune to sprite canvas height and i-frame hitbox removal."""
+        hb_h = self.hitbox_rect.height
+        if hb_h <= 0:
+            prev = getattr(self, 'prev_hitbox_size', None)
+            hb_h = prev[1] if prev and prev[1] > 0 else 90
+        return (int(self.x_pos), int(self.y_pos - hb_h * 0.5))
+
     def update_hitbox(self):
-        # Center the hitbox inside the player's main rect
-        self.hitbox_rect.center = (self.rect.midbottom[0], self.rect.midbottom[1] - 30)
+        # Ground-aligned hitbox centered horizontally on x_pos and resting cleanly on y_pos
+        self.hitbox_rect.midbottom = (int(self.x_pos), int(self.y_pos))
 
     def draw_hitbox(self, screen):
         pygame.draw.rect(screen, (255, 0, 0), self.hitbox_rect, 2)  # Red outline for debugging
@@ -2845,8 +2854,7 @@ class Player(pygame.sprite.Sprite):
             target_y = y_pos - adjust_y_pos
             # Ensure knock-up/airborne stun never lifts any hero's hitbox above the stun attack's hitbox
             if source is not None and hasattr(source, 'hitbox_rect') and source.hitbox_rect.height > 0:
-                hb_bot_offset = self.hitbox_rect.bottom - self.rect.bottom
-                min_y = source.hitbox_rect.top + 16 - hb_bot_offset
+                min_y = source.hitbox_rect.top + 16
                 if target_y < min_y:
                     target_y = min_y
             self.y_pos = target_y
@@ -3182,8 +3190,9 @@ class Player(pygame.sprite.Sprite):
 
                 if frames:
                     from heroes import Attack_Display
+                    bx, by = self.get_body_center()
                     attack_display.add(Attack_Display(
-                        x=self.rect.centerx, y=self.rect.centery + 85,
+                        x=bx, y=by,
                         frames=frames,
                         frame_duration=item.attack_frame_duration,
                         repeat_animation=item.attack_repeat,
@@ -3193,7 +3202,7 @@ class Player(pygame.sprite.Sprite):
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=True, follow_offset=(0, 85)
+                        follow=(False, True), follow_self=True, follow_offset=(0, 0)
                     ))
                 return True
         return False
@@ -3238,8 +3247,9 @@ class Player(pygame.sprite.Sprite):
 
                 if frames:
                     from heroes import Attack_Display
+                    bx, by = self.get_body_center()
                     attack_display.add(Attack_Display(
-                        x=self.rect.centerx, y=self.rect.centery + 80,
+                        x=bx, y=by,
                         frames=frames,
                         frame_duration=item.attack_frame_duration,
                         repeat_animation=item.attack_repeat,
@@ -3249,7 +3259,7 @@ class Player(pygame.sprite.Sprite):
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=True, follow_offset=(0, 80)
+                        follow=(False, True), follow_self=True, follow_offset=(0, 0)
                     ))
                 return True
         return False
@@ -3284,8 +3294,9 @@ class Player(pygame.sprite.Sprite):
                     while frame_dur > 100.0:
                         repeat_cnt += 1
                         frame_dur = max(16.0, dur_ms / float(n_frames * repeat_cnt))
+                    bx, by = self.get_body_center()
                     attack_display.add(Attack_Display(
-                        x=self.rect.centerx, y=self.rect.centery + 85,
+                        x=bx, y=by,
                         frames=frames,
                         frame_duration=frame_dur,
                         repeat_animation=repeat_cnt,
@@ -3295,7 +3306,7 @@ class Player(pygame.sprite.Sprite):
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=True, follow_offset=(0, 85)
+                        follow=(False, True), follow_self=True, follow_offset=(0, 0)
                     ))
                 return True
         return False
@@ -4136,8 +4147,9 @@ class Player(pygame.sprite.Sprite):
 
                     if gain > 0.0 and getattr(item, 'attack_frames', None):
                         from heroes import Attack_Display
+                        bx, by = self.get_body_center()
                         attack_display.add(Attack_Display(
-                            x=self.rect.centerx, y=self.rect.centery + 80,
+                            x=bx, y=by,
                             frames=item.attack_frames,
                             frame_duration=item.attack_frame_duration,
                             repeat_animation=item.attack_repeat,
@@ -4147,7 +4159,7 @@ class Player(pygame.sprite.Sprite):
                             continuous_dmg=False, per_end_dmg=(False, False),
                             disable_collide=True, stun=(False, 0),
                             sound=(False, None, None, None), kill_collide=False,
-                            follow=(False, True), follow_self=True, follow_offset=(0, 80)
+                            follow=(False, True), follow_self=True, follow_offset=(0, 0)
                         ))
 
             if 'elixir_restore_hp' in item.bonus_type or 'elixir_restore_mana' in item.bonus_type:
@@ -5354,6 +5366,7 @@ class Player(pygame.sprite.Sprite):
         self.i_frames()
         """Base player update: handles universal effects."""
         self.draw_movement_status(screen)
+        self._sync_rect_to_pos()
         if not self.is_dead():
             # will not show if iframes is triggered (since the bar is bugged, moves it to the center of the hero) (I prefer to show it anyways as is on the spot)
             if not self.iframes_tr:

@@ -49,7 +49,7 @@ class Fire_Knight(Player):
         # ----- Core -----
         self.player_type = player_type
         self.name = "Fire Knight"
-        self.hitbox_rect = pygame.Rect(0, 0, 50, 100)
+        self.hitbox_rect = pygame.Rect(0, 0, 50, 90)
         self.x = 50
         self.y = 50
         self.width = 200
@@ -638,7 +638,7 @@ class Fire_Knight(Player):
                         sound=(True, self.burn_sound, None, None),
                         delay=(True, self.basic_attack_animation_speed * (700 / DEFAULT_ANIMATION_SPEED)),
                         follow=(True, False),
-                        follow_offset=(0, 80),
+                        follow_offset=(0, 0),
                         status_effect='enemy_stick'
                     ))
                     attack_display.add(Attack_Display(
@@ -722,7 +722,7 @@ class Fire_Knight(Player):
                             sound=(True, self.burn_sound, None, None),
                             delay=(True, i[1]),
                             follow=(True, False),
-                            follow_offset=(0, 80),
+                            follow_offset=(0, 0),
                             status_effect='enemy_stick'
                         ))
 
@@ -786,7 +786,7 @@ class Fire_Knight(Player):
                         sound=(True, self.burn_sound, None, None),
                         delay=(True, 700),
                         follow=(True, False),
-                        follow_offset=(0, 80),
+                        follow_offset=(0, 0),
                         status_effect='enemy_stick'
                     ))
 
@@ -855,7 +855,7 @@ class Fire_Knight(Player):
                         sound=(True, self.burn_sound, None, None),
                         delay=(True, 1200),
                         follow=(True, False),
-                        follow_offset=(0, 80),
+                        follow_offset=(0, 0),
                         status_effect='enemy_stick'
                     ))
 
@@ -922,7 +922,7 @@ class Fire_Knight(Player):
                         sound=(True, self.burn_sound, None, None),
                         delay=(True, self.basic_attack_animation_speed * (700 / DEFAULT_ANIMATION_SPEED)),
                         follow=(True, False),
-                        follow_offset=(0, 80),
+                        follow_offset=(0, 0),
                         status_effect='enemy_stick'
                     ))
 

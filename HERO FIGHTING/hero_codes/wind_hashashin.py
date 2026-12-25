@@ -793,6 +793,7 @@ class Wind_Hashashin(Player):
                             repeat_sound=True,
                             delay=(True, i),
                             follow=(False, True),
+                            follow_offset=(0, -80),
                             status_effect='enemy_stick'
                         ))
                         attack_display.add(Attack_Display(

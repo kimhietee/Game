@@ -33,7 +33,7 @@ class Fire_Wizard(Player):
         # ----- Core -----
         self.player_type = player_type
         self.name = "Fire Wizard"
-        self.hitbox_rect = pygame.Rect(0, 0, 50, 100)
+        self.hitbox_rect = pygame.Rect(0, 0, 50, 90)
         self.x = 50
         self.y = 50
         self.width = 200

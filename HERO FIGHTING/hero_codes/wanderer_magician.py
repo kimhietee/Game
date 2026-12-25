@@ -59,7 +59,7 @@ class Wanderer_Magician(Player):
         # ----- Core -----
         self.player_type = player_type
         self.name = "Wanderer Magician"
-        self.hitbox_rect = pygame.Rect(0, 0, 50, 100)
+        self.hitbox_rect = pygame.Rect(0, 0, 50, 90)
         self.x = 50
         self.y = 50
         self.width = 200
@@ -725,7 +725,7 @@ class Wanderer_Magician(Player):
                         stop_movement=(True, 3, 1, 1 - self.curse_of_affliction_slow),
                         moving=False,
                         follow=(False, True),
-                        follow_offset=(0, 50),
+                        follow_offset=(0, 0),
                         kill_collide=False,
                         sound=(True, self.sp_sound, self.atk3_sound, None),
                         delay=(True, 800),

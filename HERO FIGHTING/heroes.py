@@ -1035,8 +1035,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     None,
                 )
                 if fl_item is not None:
-                    ex = enemy.rect.centerx if hasattr(enemy, 'rect') else enemy.hitbox_rect.centerx
-                    ey = (enemy.rect.centery + 90) if hasattr(enemy, 'rect') else enemy.hitbox_rect.centery
+                    ex, ey = enemy.get_body_center() if hasattr(enemy, 'get_body_center') else enemy.hitbox_rect.center
                     attack_display.add(Attack_Display(
                         x=ex, y=ey,
                         frames=fl_item.attack_frames,
@@ -1048,7 +1047,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=False, follow_offset=(0, 90),
+                        follow=(False, True), follow_self=False, follow_offset=(0, 0),
                     ))
 
             # Titan's Fang: +1.5% of target's Max HP (capped vs non-heroes/bosses) + on-hit slash VFX
@@ -1065,8 +1064,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     None,
                 )
                 if tf_item is not None:
-                    ex = enemy.rect.centerx if hasattr(enemy, 'rect') else enemy.hitbox_rect.centerx
-                    ey = (enemy.rect.centery + 90) if hasattr(enemy, 'rect') else enemy.hitbox_rect.centery
+                    ex, ey = enemy.get_body_center() if hasattr(enemy, 'get_body_center') else enemy.hitbox_rect.center
                     attack_display.add(Attack_Display(
                         x=ex, y=ey,
                         frames=tf_item.attack_frames,
@@ -1078,7 +1076,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                         continuous_dmg=False, per_end_dmg=(False, False),
                         disable_collide=True, stun=(False, 0),
                         sound=(False, None, None, None), kill_collide=False,
-                        follow=(False, True), follow_self=False, follow_offset=(0, 90),
+                        follow=(False, True), follow_self=False, follow_offset=(0, 0),
                     ))
 
             if hasattr(attacker, 'crit_chance') and hasattr(attacker, 'crit_damage'):
@@ -1622,7 +1620,14 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     except Exception:
                         pass
 
-            #follow logic - follow the first enemy that was set to follow
+            #follow logic - anchor to centralized body center (hitbox center) so effects align identically across all hero sprite sizes
+            def _body_center(target):
+                if hasattr(target, 'get_body_center'):
+                    return target.get_body_center()
+                if hasattr(target, 'hitbox_rect') and target.hitbox_rect.height > 0:
+                    return target.hitbox_rect.center
+                return target.rect.center
+
             if not self.follow_self:
                 followed_enemy = None
                 # Check if any enemy should be followed
@@ -1638,8 +1643,9 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 
                 self._followed_enemy = followed_enemy
                 if followed_enemy is not None:
-                    self.rect.centerx = followed_enemy.rect.centerx + self.follow_offset[0]
-                    self.rect.centery = followed_enemy.rect.centery + self.follow_offset[1]
+                    bcx, bcy = _body_center(followed_enemy)
+                    self.rect.centerx = bcx + self.follow_offset[0]
+                    self.rect.centery = bcy + self.follow_offset[1]
                     # Prevent followed attacks from going below ground level
                     try:
                         if self.rect.centery > global_vars.DEFAULT_Y_POS:
@@ -1649,11 +1655,13 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
 
             else:
                 if self.follow[1]: # FOLLOW SELF
-                    self.rect.centerx = self.who_attacks.rect.centerx + self.follow_offset[0]
-                    self.rect.centery = self.who_attacks.rect.centery + self.follow_offset[1]
+                    bcx, bcy = _body_center(self.who_attacks)
+                    self.rect.centerx = bcx + self.follow_offset[0]
+                    self.rect.centery = bcy + self.follow_offset[1]
                 elif self.follow[0] and self.following_target:
-                    self.rect.centerx = self.who_attacks.rect.centerx + self.follow_offset[0]
-                    self.rect.centery = self.who_attacks.rect.centery + self.follow_offset[1]
+                    bcx, bcy = _body_center(self.who_attacks)
+                    self.rect.centerx = bcx + self.follow_offset[0]
+                    self.rect.centery = bcy + self.follow_offset[1]
                     # Clamp to ground so attacks following the caster don't sink below the floor
                     try:
                         if self.rect.centery > global_vars.DEFAULT_Y_POS:

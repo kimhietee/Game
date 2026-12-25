@@ -48,7 +48,7 @@ class Phantom_Assassin(Player):
         # ----- Core -----
         self.player_type = player_type
         self.name = "Phantom Assassin"
-        self.hitbox_rect = pygame.Rect(0, 0, 45, 90)
+        self.hitbox_rect = pygame.Rect(0, 0, 45, 80)
         self.x = 50
         self.y = 50
         self.width = 200
@@ -764,7 +764,7 @@ class Phantom_Assassin(Player):
                                 'delay': (False, 0),
                                 'stop_movement': (True, 1, 2),
                                 'follow': (False, True),
-                                'follow_offset': (0, 20),
+                                'follow_offset': (0, 0),
                                 'hitbox_scale_x': 0.3,
                                 'hitbox_scale_y': 0.4,
                             }
@@ -832,7 +832,7 @@ class Phantom_Assassin(Player):
                                 'stop_movement': (True, 1, 2),
                                 # 'follow': (False, True),
                                 'stun':(True, 10),
-                                'follow_offset': (0, 20),
+                                'follow_offset': (0, 0),
                                 'hitbox_scale_x': 0.3,
                                 'hitbox_scale_y': 0.4,
                             }
@@ -948,7 +948,7 @@ class Phantom_Assassin(Player):
                                 'delay': (True, self.iaido_delay),
                                 'stop_movement': (True, 1, 2),
                                 'follow': (False, True),
-                                'follow_offset': (0, 20),
+                                'follow_offset': (0, 0),
                                 'hitbox_scale_x': 0.3,
                                 'hitbox_scale_y': 0.4,
                             }
@@ -1043,7 +1043,7 @@ class Phantom_Assassin(Player):
                                 'delay': (True, self.iaido_delay),
                                 'stop_movement': (True, 1, 2),
                                 'follow': (False, True),
-                                'follow_offset': (0, 20),
+                                'follow_offset': (0, 0),
                                 'hitbox_scale_x': 0.3,
                                 'hitbox_scale_y': 0.4,
                             }
@@ -1374,11 +1374,8 @@ class Phantom_Assassin(Player):
                         self.special_active = False
 
         super().update()
-        if global_vars.SHOW_HITBOX:
-            self.draw_hitbox(screen)
 
     def _sync_rect_to_pos(self):
         self.rect.midbottom = (self.x_pos, self.y_pos)
         self.rect.y += self.y_visual_offset
         self.update_hitbox()
-        self.hitbox_rect.y -= self.y_visual_offset

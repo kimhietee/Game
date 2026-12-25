@@ -347,34 +347,6 @@ class Chthulu(Player):
             'sp_attacking': False,
         }
 
-    def update_hitbox(self):
-        self.hitbox_rect.center = (self.rect.midbottom[0], self.rect.midbottom[1] - 90)
-
-    def draw_health_bar(self, screen):
-        """Draws a small health bar above the player's hitbox."""
-        bar_width = 50
-        bar_height = 6
-
-        hp_ratio = max(0, min(1, self.health / self.max_health))
-
-        if self.max_health > 0:
-            extension_width = int((self.max_temp_hp / self.max_health) * bar_width)
-        else:
-            extension_width = 0
-
-        bar_x = self.hitbox_rect.centerx - bar_width // 2
-        bar_y = self.hitbox_rect.top
-
-        pygame.draw.rect(screen, black, (bar_x, bar_y, bar_width, bar_height))
-
-        green_width = int(bar_width * hp_ratio)
-        pygame.draw.rect(screen, green, (bar_x, bar_y, green_width, bar_height))
-
-        if self.max_temp_hp > 0:
-            temp_ratio = max(0, min(1, self.temp_hp / self.max_temp_hp))
-            temp_width = int(temp_ratio * extension_width)
-            pygame.draw.rect(screen, gold, (bar_x + green_width, bar_y, temp_width, bar_height))
-
     def run_animation(self, animation_speed=0):
         if not self.flying:
             if self.facing_right:
@@ -502,6 +474,7 @@ class Chthulu(Player):
                         sound=(True, self.atk3_sound, None, None),
                         stop_movement=(True, 3, 2, 0.3),
                         follow=(False, target_detected),
+                        follow_offset=(0, 15),
                     ))
                     self.consume_mana(self.attacks, 1)
                     self.reset_skill_cooldown(self.attacks, 1, current_time)
@@ -565,7 +538,7 @@ class Chthulu(Player):
                         sound=(True, self.atk3_sound, None, None),
                         follow_self=True,
                         follow=(False, True),
-                        follow_offset=(0, 70),
+                        follow_offset=(0, 20),
                         stop_movement=(True, 4, 1),
                         status_effect='self_aura',
                         periodic_spawn={
@@ -605,7 +578,7 @@ class Chthulu(Player):
                         sound=(True, self.atk3_sound, None, None),
                         follow_self=True,
                         follow=(False, True),
-                        follow_offset=(0, 70),
+                        follow_offset=(0, 20),
                         stop_movement=(True, 4, 1),
                         status_effect='self_aura',
                         periodic_spawn={
@@ -811,4 +784,3 @@ class Chthulu(Player):
         self.rect.midbottom = (self.x_pos, self.y_pos)
         self.rect.y += int(self.y_visual_offset * 0.8)
         self.update_hitbox()
-        self.hitbox_rect.y -= self.y_visual_offset

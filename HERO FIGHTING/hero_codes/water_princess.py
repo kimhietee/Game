@@ -50,7 +50,7 @@ class Water_Princess(Player):
         # ----- Core -----
         self.player_type = player_type
         self.name = "Water Princess"
-        self.hitbox_rect = pygame.Rect(0, 0, 50, 100)
+        self.hitbox_rect = pygame.Rect(0, 0, 50, 80)
         self.x = 50
         self.y = 50
         self.width = 200
@@ -928,7 +928,7 @@ class Water_Princess(Player):
                         heal=True,
                         self_moving=True,
                         self_kill_collide=True,
-                        follow_offset=(0, 70),
+                        follow_offset=(0, 0),
                     ))
 
                     attack_display.add(Attack_Display(
@@ -949,7 +949,7 @@ class Water_Princess(Player):
                         heal=True,
                         self_moving=False,
                         self_kill_collide=False,
-                        follow_offset=(0, 70),
+                        follow_offset=(0, 0),
                         consume_mana=[True, self.atk3_mana_consume],
                         status_effect='self_aura',
                     ))
@@ -977,7 +977,7 @@ class Water_Princess(Player):
                         heal=True,
                         self_moving=True,
                         self_kill_collide=True,
-                        follow_offset=(0, 70),
+                        follow_offset=(0, 0),
                     ))
 
                     attack_display.add(Attack_Display(
@@ -998,7 +998,7 @@ class Water_Princess(Player):
                         heal=True,
                         self_moving=False,
                         self_kill_collide=False,
-                        follow_offset=(0, 70),
+                        follow_offset=(0, 0),
                         consume_mana=[True, self.atk3_special_mana_consume],
                     ))
 
@@ -1020,7 +1020,7 @@ class Water_Princess(Player):
                         heal=True,
                         self_moving=False,
                         self_kill_collide=False,
-                        follow_offset=(0, 70),
+                        follow_offset=(0, 0),
                         consume_mana=[False, self.atk3_mana_consume],
                         status_effect='self_aura',
                     ))

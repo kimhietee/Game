@@ -34,7 +34,7 @@ class Yurei(Player):
         # ----- Core -----
         self.player_type = player_type  # 1 for player 1, 2 for player 2
         self.name = "Yurei"
-        self.hitbox_rect = pygame.Rect(0, 0, 45, 100)
+        self.hitbox_rect = pygame.Rect(0, 0, 45, 90)
         self.x = 50
         self.y = 50
         self.width = 200

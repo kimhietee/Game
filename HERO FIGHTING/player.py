@@ -406,6 +406,9 @@ class Player(pygame.sprite.Sprite):
         self.titans_fang_pct = 0.0
         self.titans_fang_boss_cap = 5.0
         self.mercy_flintlock_max = 0.0
+        self.mercy_flintlock_min = -0.10
+        self.mercy_flintlock_min_hp = 0.20
+        self.mercy_flintlock_max_hp = 1.00
 
         self.universal_dash_cd_ms = 4500
         self.last_universal_dash_time = -999999
@@ -1368,6 +1371,15 @@ class Player(pygame.sprite.Sprite):
             self.titans_fang_pct += bonuses['max_hp_on_hit']
         if 'execute_basic_atk' in bonuses:
             self.mercy_flintlock_max += bonuses['execute_basic_atk']
+            for _it in self.items:
+                if 'execute_basic_atk' in getattr(_it, 'bonus_type', ()):
+                    rd = getattr(_it, 'raw_data', None) or {}
+                    if 'flintlock_min_mod' in rd:
+                        self.mercy_flintlock_min = float(rd['flintlock_min_mod'])
+                    if 'flintlock_min_hp' in rd:
+                        self.mercy_flintlock_min_hp = float(rd['flintlock_min_hp'])
+                    if 'flintlock_max_hp' in rd:
+                        self.mercy_flintlock_max_hp = float(rd['flintlock_max_hp'])
 
         # ── Stage 6: Soft/Hard Caps & Derived Engine Sync ───────────────────
         skill_count = min(4, len(self.attacks), len(self.attacks_special))
@@ -4139,8 +4151,6 @@ class Player(pygame.sprite.Sprite):
                     cap = float(getattr(self, 'wrench_temp_hp_cap', 30.0))
                     gain = min(temp_hp_amount, max(0.0, cap - self.wrench_temp_hp))
                     item.last_used = current_time
-                    if gain > 0.0:
-                        self._wrench_buff_until_s = current_time + 2.0
                     if gain > 0.0 and not _is_lan_p2:
                         self.wrench_temp_hp += gain
                         self.take_temp_hp(gain)
@@ -4165,12 +4175,9 @@ class Player(pygame.sprite.Sprite):
             if 'elixir_restore_hp' in item.bonus_type or 'elixir_restore_mana' in item.bonus_type:
                 if current_time - item.last_used >= item.cooldown:
                     item.last_used = current_time
-                    hp_v = float(item.info.get('elixir_restore_hp', 0.0))
-                    mp_v = float(item.info.get('elixir_restore_mana', 0.0))
-                    self._elixir_buff_hp = round(hp_v * self.get_heal_multiplier(), 1)
-                    self._elixir_buff_mp = round(mp_v * self.get_mana_restore_multiplier(), 1)
-                    self._elixir_buff_until_s = current_time + 2.0
                     if not _is_lan_p2:
+                        hp_v = float(item.info.get('elixir_restore_hp', 0.0))
+                        mp_v = float(item.info.get('elixir_restore_mana', 0.0))
                         if hp_v > 0.0:
                             self.take_heal(hp_v)
                         if mp_v > 0.0:
@@ -4418,7 +4425,14 @@ class Player(pygame.sprite.Sprite):
             item_rows.append((_icon_for('max_hp_on_hit'), 'Max Health Damage', f"{_fmt_num(self.titans_fang_pct * 100, 1)}%", 'red'))
 
         if float(getattr(self, 'mercy_flintlock_max', 0.0)) > 0.001:
-            item_rows.append((_icon_for('execute_basic_atk'), 'Flintlock Damage', f"+{_fmt_num(self.mercy_flintlock_max * 100, 1)}% / -20%", 'orange'))
+            fl_min_pct = float(getattr(self, 'mercy_flintlock_min', -0.10)) * 100.0
+            fl_min_sign = "+" if fl_min_pct > 0 else ""
+            item_rows.append((
+                _icon_for('execute_basic_atk'),
+                'Flintlock Damage',
+                f"+{_fmt_num(self.mercy_flintlock_max * 100, 1)}% / {fl_min_sign}{_fmt_num(fl_min_pct, 1)}%",
+                'orange',
+            ))
 
         if float(getattr(self, 'venom_vial_dps', 0.0)) > 0.001:
             item_rows.append((_icon_for('venom_dps', 'grievous_wounds'), 'Poison Damage', f"{_fmt_num(self.venom_vial_dps, 1)}/s", 'red'))
@@ -4911,7 +4925,8 @@ class Player(pygame.sprite.Sprite):
                 'desc': ib_desc,
             })
 
-        # Unwavering Banner active out-of-combat shield regeneration buff
+        # Unwavering Banner: draining regen buff while regenerating out of combat, OR plain solid buff while Banner Temp HP > 0
+        banner_total_cur = float(getattr(self, 'banner_temp_hp', 0.0)) + float(getattr(self, 'banner_static_temp_hp', 0.0))
         if getattr(self, '_banner_regenerating', False) and getattr(self, 'banner_temp_hp_cap', 0.0) > 0.0:
             b_cur = round(float(getattr(self, 'banner_temp_hp', 0.0)), 1)
             b_cap = round(float(getattr(self, 'banner_temp_hp_cap', 20.0)), 1)
@@ -4931,45 +4946,39 @@ class Player(pygame.sprite.Sprite):
                 'border_mode': bn_bmode,
                 'desc': bn_desc,
             })
-
-        # Elixir active restoration pulse buff (2.0s drain on trigger)
-        el_until = float(getattr(self, '_elixir_buff_until_s', 0.0) or 0.0)
-        if now_s < el_until:
-            rem_s = max(0.0, el_until - now_s)
-            e_hp = float(getattr(self, '_elixir_buff_hp', 0.0) or 0.0)
-            e_mp = float(getattr(self, '_elixir_buff_mp', 0.0) or 0.0)
-            el_name, el_buff, el_bmode, el_desc = _lookup_named_status_meta(
-                'item_status_effects', 'elixir_surge',
-                'Elixir Surge', f'Elixir restoration active (+{e_hp:g} HP, +{e_mp:g} Mana).',
-                True, 'drain', hp=f'{e_hp:g}', mp=f'{e_mp:g}',
+        elif banner_total_cur > 0.05:
+            b_cur = round(banner_total_cur, 1)
+            b_cap = round(max(b_cur, float(getattr(self, 'banner_temp_hp_cap', 20.0)) + 10.0), 1)
+            bs_name, bs_buff, bs_bmode, bs_desc = _lookup_named_status_meta(
+                'item_status_effects', 'banner_shield',
+                'Banner Shield', f'Unwavering Banner Temp HP barrier active ({b_cur:g}/{b_cap:g} remaining).',
+                True, 'solid', cur=f'{b_cur:g}', cap=f'{b_cap:g}',
             )
             effects.append({
-                'name': el_name,
-                'is_buff': el_buff,
-                'icon': _global_item_icon('elixir_restore_hp'),
-                'remaining_s': None if el_bmode == 'solid' else rem_s,
-                'max_s': None if el_bmode == 'solid' else 2.0,
-                'border_mode': el_bmode,
-                'desc': el_desc,
+                'name': bs_name,
+                'is_buff': bs_buff,
+                'icon': _global_item_icon('banner_temp_hp'),
+                'remaining_s': None,
+                'max_s': None,
+                'border_mode': bs_bmode,
+                'desc': bs_desc,
             })
 
-        # Wrench of Protection active fortify pulse buff (2.0s drain on proc)
-        wr_until = float(getattr(self, '_wrench_buff_until_s', 0.0) or 0.0)
-        if now_s < wr_until:
-            rem_s = max(0.0, wr_until - now_s)
-            w_cur = round(float(getattr(self, 'wrench_temp_hp', 0.0)), 1)
+        # Wrench of Protection: plain solid green buff while Wrench Temp HP barrier > 0 (removed when depleted)
+        if float(getattr(self, 'wrench_temp_hp', 0.0)) > 0.05:
+            w_cur = round(float(self.wrench_temp_hp), 1)
             w_cap = round(float(getattr(self, 'wrench_temp_hp_cap', 30.0)), 1)
             wr_name, wr_buff, wr_bmode, wr_desc = _lookup_named_status_meta(
                 'item_status_effects', 'wrench_shield',
-                'Safeguard', f'Wrench of Protection fortified barrier ({w_cur:g}/{w_cap:g}).',
-                True, 'drain', cur=f'{w_cur:g}', cap=f'{w_cap:g}',
+                'Safeguard', f'Wrench of Protection Temp HP barrier active ({w_cur:g}/{w_cap:g} remaining).',
+                True, 'solid', cur=f'{w_cur:g}', cap=f'{w_cap:g}',
             )
             effects.append({
                 'name': wr_name,
                 'is_buff': wr_buff,
                 'icon': _global_item_icon('temp_hp_increase'),
-                'remaining_s': None if wr_bmode == 'solid' else rem_s,
-                'max_s': None if wr_bmode == 'solid' else 2.0,
+                'remaining_s': None,
+                'max_s': None,
                 'border_mode': wr_bmode,
                 'desc': wr_desc,
             })

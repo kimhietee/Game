@@ -1022,12 +1022,16 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
 
         # Basic-attack-only modifiers (Mercy Flintlock, Titan's Fang, Crit, Venom Vial, Mana Leech, Lifesteal)
         if self.is_basic_attack and attacker is not None:
-            # Mercy Flintlock: +30% max at 100% enemy HP, scales linearly down to -20% at <=20% enemy HP + on-hit shot VFX
+            # Mercy Flintlock: scales linearly from +max bonus at flintlock_max_hp (100%) down to flintlock_min_mod (-10%) at <=flintlock_min_hp (20%) + shot VFX
             execute_max = getattr(attacker, 'mercy_flintlock_max', 0.0)
             if execute_max > 0.0 and getattr(enemy, 'max_health', 0.0) > 0.0 and damage_amount > 0:
+                min_mod = float(getattr(attacker, 'mercy_flintlock_min', -0.10))
+                min_hp = float(getattr(attacker, 'mercy_flintlock_min_hp', 0.20))
+                max_hp = float(getattr(attacker, 'mercy_flintlock_max_hp', 1.00))
                 hp_ratio = max(0.0, min(1.0, getattr(enemy, 'health', 0.0) / enemy.max_health))
-                t = max(0.0, min(1.0, (hp_ratio - 0.20) / 0.80))
-                flint_mod = -0.20 + (execute_max + 0.20) * t
+                hp_span = max(0.01, max_hp - min_hp)
+                t = max(0.0, min(1.0, (hp_ratio - min_hp) / hp_span))
+                flint_mod = min_mod + (execute_max - min_mod) * t
                 damage_amount *= (1.0 + flint_mod)
                 fl_item = next(
                     (it for it in (getattr(attacker, 'items', []) or [])
@@ -1958,8 +1962,9 @@ item_data = loader.loadFile(item_data)
 # print(item_data["items"])
 
 class Item:
-    def __init__(self, name, image_path, bonus_type, bonus_value, description="", cooldown=0, attack_frames=None, attack_count=None, attack_frame_duration=100, attack_repeat=1, starts_at_zero=False, size=1, sound_path=None, frame_type="frames", category="normal"):
+    def __init__(self, name, image_path, bonus_type, bonus_value, description="", cooldown=0, attack_frames=None, attack_count=None, attack_frame_duration=100, attack_repeat=1, starts_at_zero=False, size=1, sound_path=None, frame_type="frames", category="normal", raw_data=None):
         self.name = name
+        self.raw_data = raw_data or {}
         self.category = (category or "normal").lower()
         self.image = pygame.transform.scale(pygame.image.load(resource_path(image_path)).convert_alpha(), (75, 75))
         self.small_image = pygame.transform.scale(self.image, (25, 25))
@@ -2418,7 +2423,8 @@ for item in item_data["items"]:
         size=item.get("size", 1),
         sound_path=item.get("sound_path"),
         frame_type=item.get("frame_type"),
-        category=item.get("category", "normal")
+        category=item.get("category", "normal"),
+        raw_data=item
     ))
 
 

@@ -51,23 +51,23 @@
       "border_mode": "solid",
       "desc": "Disable Guard active: +{bulwark_pct}% damage reduction (Total DR: {total_pct}%)."
     },
+    "banner_shield": {
+      "name": "Banner Shield",
+      "is_buff": true,
+      "border_mode": "solid",
+      "desc": "Unwavering Banner Temp HP barrier active ({cur}/{cap} remaining)."
+    },
     "banner_regen": {
       "name": "Banner Regen",
       "is_buff": true,
       "border_mode": "drain",
       "desc": "Out of combat: regenerating Banner Temp HP (+2/s, {cur}/{cap})."
     },
-    "elixir_surge": {
-      "name": "Elixir Surge",
-      "is_buff": true,
-      "border_mode": "drain",
-      "desc": "Elixir restoration active (+{hp} HP, +{mp} Mana)."
-    },
     "wrench_shield": {
       "name": "Safeguard",
       "is_buff": true,
-      "border_mode": "drain",
-      "desc": "Wrench of Protection fortified barrier ({cur}/{cap} Wrench Temp HP)."
+      "border_mode": "solid",
+      "desc": "Wrench of Protection Temp HP barrier active ({cur}/{cap} remaining)."
     },
     "physical_barrier": {
       "name": "Physical Barrier",

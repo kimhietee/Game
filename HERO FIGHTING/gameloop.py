@@ -4189,10 +4189,17 @@ def reset_all():
         hero._revive_last_tick_ms = 0
         hero.banner_temp_hp = getattr(hero, 'banner_temp_hp_cap', 0.0)
         hero.wrench_temp_hp = 0.0
-        hero.spell_barrier = getattr(hero, 'max_spell_barrier', 0.0)
-        hero.physical_barrier = getattr(hero, 'max_physical_barrier', 0.0)
+        hero.spell_barrier = getattr(hero, 'static_spell_barrier', 0.0)
+        hero.physical_barrier = getattr(hero, 'static_physical_barrier', 0.0)
         hero.last_damage_taken_time = -999999.0
         hero._banner_last_tick_s = None
+        hero._iron_bulwark_was_active = False
+        hero._pending_crit_popup = False
+        hero._hp_crit_popup = False
+        hero._mana_essence_pool = 0.0
+        hero._mana_essence_ticks_left = 0
+        hero._mana_essence_next_tick_ms = 0
+        hero._mana_essence_end_ms = 0
         hero.grievous_wounds_until = 0
         hero.grievous_wounds_reduction = 0.0
         hero._grievous_vfx = None
@@ -4207,12 +4214,18 @@ def reset_all():
             hero._mana_burn_icd.clear()
         if hasattr(hero, '_damage_group_hits'):
             hero._damage_group_hits.clear()
-        # Reset item cooldowns (Wrench keeps its 5s initial delay)
+        # Reset item cooldowns (Wrench, Crimson Orb, and Arcane Orb keep their 5s initial delay)
         now_sec = (pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)) / 1000.0
         for item in hero.items:
             if 'temp_hp_increase' in item.bonus_type:
                 item.last_used = (now_sec - (item.cooldown - 5.0)) if item.cooldown > 0 else now_sec
                 item._wrench_init = True
+            elif 'physical_barrier_increase' in item.bonus_type:
+                item.last_used = (now_sec - (item.cooldown - 5.0)) if item.cooldown > 0 else now_sec
+                item._crimson_orb_init = True
+            elif 'spell_barrier_increase' in item.bonus_type:
+                item.last_used = (now_sec - (item.cooldown - 5.0)) if item.cooldown > 0 else now_sec
+                item._arcane_orb_init = True
             else:
                 item.last_used = -item.cooldown if item.cooldown > 0 else 0
         

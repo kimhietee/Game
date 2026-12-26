@@ -80,6 +80,12 @@
       "is_buff": true,
       "border_mode": "solid",
       "desc": "Absorbs incoming spell damage ({cur}/{cap} remaining)."
+    },
+    "mana_essence": {
+      "name": "Mana Essence",
+      "is_buff": true,
+      "border_mode": "drain",
+      "desc": "Restoring +{rate}/s mana ({pending} pending)."
     }
   },
   "skill_status_effects": {

@@ -80,8 +80,8 @@
       "name": "Verdant Fury",
       "category": "normal",
       "image_path": "assets/item icons/gems/Icons_03.png",
-      "bonus_type": ["atk_flat", "atk_speed_per", "move_speed_per"],
-      "bonus_value": [1.0, 0.12, 0.08]
+      "bonus_type": ["atk_speed_per", "move_speed_per", "agi_flat"],
+      "bonus_value": [0.15, 0.08, 4.0]
     },
     {
       "name": "Venom Vial",
@@ -104,15 +104,22 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_26.png",
       "bonus_type": ["mana_refund_per"],
       "bonus_value": [0.36],
-      "description": "Restores 36% of hero damage dealt as mana@(20% effective vs non-heroes)."
+      "description": "Restores 36% of hero damage dealt as mana@over 5s, ticking every 1s (refreshes on hit;@20% effective vs non-heroes)."
     },
     {
       "name": "Mana Leech",
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_21.png",
       "bonus_type": ["mana_burn_flat", "mana_burn_flat_dmg_per", "atk_speed_flat"],
-      "bonus_value": [4, 0.45, 10.0],
-      "description": "Burns 4 mana on basic attack (0.25s ICD)@and deals 45% of actual mana burned@as bonus damage."
+      "bonus_value": [7, 0.20, 5.0],
+      "description": "Burns 7 mana on basic attack (0.25s ICD)@and deals 20% of actual mana burned@as bonus damage.",
+      "attack_frames": "assets\\attacks\\phantom assassin\\cool x slash.png",
+      "attack_count": "mana_leech_count",
+      "attack_frame_duration": 28,
+      "attack_repeat": 1,
+      "starts_at_zero": true,
+      "size": 0.36,
+      "frame_type": "spritesheet"
     },
     {
       "name": "Crimson Crystal",
@@ -165,7 +172,7 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_41.png",
       "bonus_type": ["hp_regen_flat", "mana_regen_flat", "hp_regen_per", "mana_regen_per"],
-      "bonus_value": [0.4, 0.8, 0.18, 0.18]
+      "bonus_value": [0.5, 0.5, 0.18, 0.18]
     },
     {
       "name": "Old Axe",
@@ -185,8 +192,8 @@
       "name": "The Great Hilt",
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_23.png",
-      "bonus_type": ["atk_flat", "atk_speed_flat", "move_speed_flat"],
-      "bonus_value": [0.8, 15.0, 0.12]
+      "bonus_type": ["atk_flat", "atk_speed_flat", "str_flat"],
+      "bonus_value": [1.2, 18.0, 2.0]
     },
     {
       "name": "Flower Locket",
@@ -214,13 +221,13 @@
       "name": "Burning Fury",
       "category": "passive",
       "image_path": "assets/item icons/2 Icons with back/Icons_36.png",
-      "bonus_type": ["spawn_flame", "hp_flat"],
-      "bonus_value": [1, 10.0],
-      "description": "Spawns 4 flame pillars around the hero.@Deals 16 base spell damage over 5s@(1 hit per tick max). Cooldown: 10s",
+      "bonus_type": ["spawn_flame"],
+      "bonus_value": [1],
+      "description": "Spawns 4 flame pillars around the hero.@Deals 18 base spell damage over 6s@(1 hit per tick max). Cooldown: 10s",
       "cooldown": 10,
       "attack_frames": "assets\\attacks_item\\Burning Desire\\activation_frames.png",
       "attack_count": "spawn_flame_count",
-      "attack_frame_duration": 78.12,
+      "attack_frame_duration": 93.75,
       "attack_repeat": 1,
       "starts_at_zero": true,
       "size": 1,
@@ -285,16 +292,23 @@
       "bonus_type": ["elixir_restore_hp", "elixir_restore_mana", "heal_received_per", "mana_restore_per"],
       "bonus_value": [8, 15, 0.20, 0.20],
       "description": "Passive (5s CD): Restores 8 HP and 15 Mana.@Amplifies all Healing & Mana Restoration by +20%@(stacks with other restoration items & Elixir itself).",
-      "cooldown": 5
+      "cooldown": 5,
+      "attack_frames": "assets\\attacks\\water princess\\sp_atk3.PNG",
+      "attack_count": "elixir_count",
+      "attack_frame_duration": 38,
+      "attack_repeat": 1,
+      "starts_at_zero": true,
+      "size": 0.65,
+      "frame_type": "spritesheet"
     },
     {
       "name": "Unbound Shackle",
       "category": "passive",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_10.png",
       "bonus_type": ["unbound_shackle", "hp_flat", "move_speed_flat"],
-      "bonus_value": [2.0, 8.0, 0.08],
-      "description": "Passive (20s CD): When hit by a Movement Disable@(Freeze, Stun, Slow, Root), become damage@immune for 2s while dealing 0% damage.",
-      "cooldown": 20,
+      "bonus_value": [2.0, 8.0, 0.1],
+      "description": "Passive (15s CD): When hit by a Movement Disable@(Freeze, Stun, Slow, Root), become damage@immune for 2s while dealing 0% damage.",
+      "cooldown": 15,
       "attack_frames": "assets/attacks/unused/starcaller/Frames/Starcaller_spell_3_frame_",
       "attack_count": 15,
       "attack_frame_duration": 66.67,
@@ -313,12 +327,46 @@
       "cooldown": 5
     },
     {
+      "name": "Crimson Orb",
+      "category": "passive",
+      "image_path": "assets/item icons/in use/Icons_22.png",
+      "bonus_type": ["physical_barrier_increase", "str_flat", "hp_flat", "hp_regen_flat"],
+      "bonus_value": [15, 1.0, 8.0, 0.08],
+      "description": "Grants +15 Physical Barrier every 10s@(5s initial delay, capped at 30 shield;@absorbs basic attack damage). Cooldown: 10s",
+      "cooldown": 10,
+      "attack_frames": "assets\\attacks\\water princess\\3.PNG",
+      "attack_count": "orb_barrier_count",
+      "attack_frame_duration": 32,
+      "attack_repeat": 1,
+      "starts_at_zero": true,
+      "size": 0.65,
+      "frame_type": "spritesheet",
+      "vfx_tint": [255, 75, 95]
+    },
+    {
+      "name": "Arcane Orb",
+      "category": "passive",
+      "image_path": "assets/item icons/new items/2 Icons with back/Icons_42.png",
+      "bonus_type": ["spell_barrier_increase", "int_flat", "mana_flat", "mana_regen_flat"],
+      "bonus_value": [15, 2.0, 12.0, 0.1],
+      "description": "Grants +15 Spell Barrier every 10s@(5s initial delay, capped at 30 shield;@absorbs skill & spell damage). Cooldown: 10s",
+      "cooldown": 10,
+      "attack_frames": "assets\\attacks\\water princess\\3.PNG",
+      "attack_count": "orb_barrier_count",
+      "attack_frame_duration": 32,
+      "attack_repeat": 1,
+      "starts_at_zero": true,
+      "size": 0.65,
+      "frame_type": "spritesheet",
+      "vfx_tint": [90, 175, 255]
+    },
+    {
       "name": "Siegebreaker",
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_04.png",
       "bonus_type": ["shatter_cleaver", "dr_pierce_per", "shatter_cleaver_base"],
       "bonus_value": [0.40, 0.35, 0.10],
-      "description": "Ignores 35% of enemy Damage Reduction.@Deals +40% damage vs shielded targets@(Temp HP or Barrier > 0), or +10% base damage.",
+      "description": "Ignores 35% of enemy Damage Reduction.@Deals +40% bonus damage (attacks & spells)@vs shielded targets (Temp HP/Barrier > 0),@or +10% base damage.",
       "attack_frames": "assets\\attacks\\water princess\\unused\\explode.PNG",
       "attack_count": "siegebreaker_count",
       "attack_frame_duration": 28,
@@ -328,35 +376,27 @@
       "frame_type": "spritesheet"
     },
     {
-      "name": "Crimson Orb",
-      "category": "normal",
-      "image_path": "assets/item icons/in use/Icons_22.png",
-      "bonus_type": ["physical_barrier_flat", "hp_flat"],
-      "bonus_value": [45.0, 12.0],
-      "description": "Grants a 45 Physical Barrier that absorbs@incoming basic attack damage before health."
-    },
-    {
-      "name": "Arcane Orb",
-      "category": "normal",
-      "image_path": "assets/item icons/new items/2 Icons with back/Icons_42.png",
-      "bonus_type": ["spell_barrier_flat", "mana_flat"],
-      "bonus_value": [45.0, 25.0],
-      "description": "Grants a 45 Spell Barrier that absorbs@incoming skill and spell damage before health."
-    },
-    {
       "name": "Iron Bulwark",
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_21.png",
-      "bonus_type": ["disable_guard", "hp_flat"],
-      "bonus_value": [1, 8.0],
-      "description": "Disable Guard: Reduces incoming damage while@disabled (Silence 8%, Slow 10%, Root 15%,@Freeze/Stun 20%; respects 40% total DR cap)."
+      "bonus_type": ["disable_guard", "hp_flat", "hp_regen_flat"],
+      "bonus_value": [1, 16.0, 0.08],
+      "description": "Disable Guard: Reduces incoming damage while@disabled (Silence 8%, Slow 10%, Root 15%,@Freeze/Stun 20%; respects 40% total DR cap).",
+      "attack_frames": "assets\\attacks_item\\Wrench of Protection\\activation_frames.PNG",
+      "attack_count": "iron_bulwark_count",
+      "attack_frame_duration": 24,
+      "attack_repeat": 1,
+      "starts_at_zero": true,
+      "size": 0.65,
+      "frame_type": "spritesheet",
+      "vfx_tint": [175, 195, 225]
     },
     {
       "name": "Titan's Fang",
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_37.png",
-      "bonus_type": ["max_hp_on_hit", "atk_speed_flat", "str_flat"],
-      "bonus_value": [0.015, 10.0, 3.0],
+      "bonus_type": ["max_hp_on_hit", "atk_speed_flat", "agi_flat"],
+      "bonus_value": [0.015, 5.0, 2.0],
       "description": "Basic attacks deal bonus damage equal to@1.5% of target Max HP (max 5 vs non-heroes).",
       "attack_frames": "assets\\attacks\\phantom assassin\\x slash.PNG",
       "attack_count": "titans_fang_count",
@@ -371,18 +411,19 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_30.png",
       "bonus_type": ["execute_basic_atk", "atk_flat", "atk_speed_flat"],
-      "bonus_value": [0.45, 0.6, 12.0],
-      "flintlock_min_mod": -0.10,
-      "flintlock_min_hp": 0.20,
+      "bonus_value": [0.40, 0.6, 12.0],
+      "flintlock_min_mod": -0.20,
+      "flintlock_min_hp": 0.30,
       "flintlock_max_hp": 1.00,
-      "description": "Basic attacks deal +45% damage at 100% enemy HP,@scaling down to -10% damage at 20% HP or below.",
+      "description": "Basic attacks deal +40% damage at 100% enemy HP,@scaling down to -20% damage at 30% HP or below.",
       "attack_frames": "assets\\attacks\\fire knight\\038.PNG",
       "attack_count": "flintlock_count",
       "attack_frame_duration": 28,
       "attack_repeat": 1,
       "starts_at_zero": true,
       "size": 0.42,
-      "frame_type": "spritesheet"
+      "frame_type": "spritesheet",
+      "vfx_tint_negative": [105, 135, 230]
     }
   ]
 }

@@ -296,6 +296,31 @@ def display_inputs(key):
         
 
 
+_CRIT_LIGHTNING_BASE = None
+_CRIT_LIGHTNING_CACHE = {}
+
+
+def get_crit_lightning_icon(target_height: int):
+    """Return cached red lightning bolt icon scaled to match damage-number text height."""
+    global _CRIT_LIGHTNING_BASE
+    h = max(12, int(round(target_height * 0.92)))
+    cached = _CRIT_LIGHTNING_CACHE.get(h)
+    if cached is not None:
+        return cached
+    if _CRIT_LIGHTNING_BASE is None:
+        try:
+            _CRIT_LIGHTNING_BASE = pygame.image.load(
+                resource_path("assets/UI/crit_lightning.png")
+            ).convert_alpha()
+        except Exception:
+            return None
+    bw, bh = _CRIT_LIGHTNING_BASE.get_size()
+    w = max(8, int(round(bw * (h / max(1, bh)))))
+    scaled = pygame.transform.smoothscale(_CRIT_LIGHTNING_BASE, (w, h))
+    _CRIT_LIGHTNING_CACHE[h] = scaled
+    return scaled
+
+
 class Player(pygame.sprite.Sprite):
     def __init__(self, player_type, enemy):
         super().__init__()
@@ -353,8 +378,12 @@ class Player(pygame.sprite.Sprite):
         self.temp_hp = self.max_temp_hp
         self.spell_barrier = 0.0
         self.max_spell_barrier = 0.0
+        self.static_spell_barrier = 0.0
+        self.arcane_orb_cap = 0.0
         self.physical_barrier = 0.0
         self.max_physical_barrier = 0.0
+        self.static_physical_barrier = 0.0
+        self.crimson_orb_cap = 0.0
         self.banner_static_temp_hp = 0.0
         self.banner_temp_hp = 0.0
         self.banner_temp_hp_cap = 0.0
@@ -363,6 +392,13 @@ class Player(pygame.sprite.Sprite):
         self.last_damage_taken_time = -999999.0
         self._banner_last_tick_s = None
         self._banner_regenerating = False
+        self._iron_bulwark_was_active = False
+        self._pending_crit_popup = False
+        self._hp_crit_popup = False
+        self._mana_essence_pool = 0.0
+        self._mana_essence_ticks_left = 0
+        self._mana_essence_next_tick_ms = 0
+        self._mana_essence_end_ms = 0
         self._elixir_buff_until_s = 0.0
         self._elixir_buff_hp = 0.0
         self._elixir_buff_mp = 0.0
@@ -406,8 +442,8 @@ class Player(pygame.sprite.Sprite):
         self.titans_fang_pct = 0.0
         self.titans_fang_boss_cap = 5.0
         self.mercy_flintlock_max = 0.0
-        self.mercy_flintlock_min = -0.10
-        self.mercy_flintlock_min_hp = 0.20
+        self.mercy_flintlock_min = -0.20
+        self.mercy_flintlock_min_hp = 0.30
         self.mercy_flintlock_max_hp = 1.00
 
         self.universal_dash_cd_ms = 4500
@@ -989,7 +1025,7 @@ class Player(pygame.sprite.Sprite):
     #             print(f"  MOVE={move} → new_x={self.x_pos}")
 
 
-    def display_damage(self, damage, interval=30, color=(255, 0, 0), size=None, health_modify=False, mana_modify=False):
+    def display_damage(self, damage, interval=30, color=(255, 0, 0), size=None, health_modify=False, mana_modify=False, is_crit=False):
         if not hasattr(self, 'rect'):
             return  # Safety check
         # Don't show healing text if player is already at max health or at the start of the game
@@ -1054,7 +1090,8 @@ class Player(pygame.sprite.Sprite):
             'alpha': 255,
             'interval': interval,
             'color': color,
-            'font': font
+            'font': font,
+            'is_crit': bool(is_crit),
         })
 
        
@@ -1079,7 +1116,16 @@ class Player(pygame.sprite.Sprite):
 
             surf = dmg['font'].render(str(dmg['text']), TEXT_ANTI_ALIASING, dmg['color'])
             surf.set_alpha(dmg['alpha'])
-            screen.blit(surf, (dmg['x'] - surf.get_width() // 2, dmg['y']))
+            text_x = dmg['x'] - surf.get_width() // 2
+            text_y = dmg['y']
+            if dmg.get('is_crit'):
+                c_icon = get_crit_lightning_icon(surf.get_height())
+                if c_icon is not None:
+                    c_icon.set_alpha(dmg['alpha'])
+                    ix = text_x - c_icon.get_width() - 2
+                    iy = text_y + (surf.get_height() - c_icon.get_height()) // 2
+                    screen.blit(c_icon, (ix, iy))
+            screen.blit(surf, (text_x, text_y))
 
 
     def detect_and_display_damage(self, interval=30):
@@ -1090,10 +1136,12 @@ class Player(pygame.sprite.Sprite):
         #     delta = self.temp_hp - self.last_health
         # else:
         delta = self.health - self.last_health
+        hp_crit = bool(getattr(self, '_hp_crit_popup', False))
+        self._hp_crit_popup = False
 
         # print(delta)
         if delta < 0:
-            self.display_damage(-delta, interval=interval, health_modify=True)  # Normal damage (red)
+            self.display_damage(-delta, interval=interval, health_modify=True, is_crit=hp_crit)  # Normal damage (red)
         elif delta > max(self.health_regen, self.get_effective_health_regen()) * 10:  # Only show healing if it's significant (not just natural regen)
             self.display_damage(delta, interval=interval, color=(0, 255, 0), health_modify=True)  # Green heal
         # On P2 in LAN, take_damage() is skipped so temp_hp absorb popups are rendered via snapshot delta.
@@ -1299,11 +1347,21 @@ class Player(pygame.sprite.Sprite):
                 if 'banner_temp_hp' in getattr(_it, 'bonus_type', ()):
                     _it.last_used = -float(getattr(_it, 'cooldown', 5))
         if 'spell_barrier_flat' in bonuses:
+            self.static_spell_barrier += bonuses['spell_barrier_flat']
             self.spell_barrier += bonuses['spell_barrier_flat']
             self.max_spell_barrier += bonuses['spell_barrier_flat']
         if 'physical_barrier_flat' in bonuses:
+            self.static_physical_barrier += bonuses['physical_barrier_flat']
             self.physical_barrier += bonuses['physical_barrier_flat']
             self.max_physical_barrier += bonuses['physical_barrier_flat']
+        if 'spell_barrier_increase' in bonuses:
+            orb_cnt = sum(1 for _it in self.items if 'spell_barrier_increase' in getattr(_it, 'bonus_type', ()))
+            self.arcane_orb_cap += 30.0 * max(1, orb_cnt)
+            self.max_spell_barrier = self.static_spell_barrier + self.arcane_orb_cap
+        if 'physical_barrier_increase' in bonuses:
+            orb_cnt = sum(1 for _it in self.items if 'physical_barrier_increase' in getattr(_it, 'bonus_type', ()))
+            self.crimson_orb_cap += 30.0 * max(1, orb_cnt)
+            self.max_physical_barrier = self.static_physical_barrier + self.crimson_orb_cap
 
         # ── Stage 5: Derived Percentage & Combat Modifiers ──────────────────
         if 'hp_per' in bonuses:
@@ -2682,6 +2740,8 @@ class Player(pygame.sprite.Sprite):
         return absorbed
 
     def take_damage(self, damage, add_mana_to_self=False, enemy:object=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
+        is_crit = bool(getattr(self, '_pending_crit_popup', False))
+        self._pending_crit_popup = False
         if self.is_dead() or damage is None or damage <= 0:
             return
 
@@ -2728,21 +2788,21 @@ class Player(pygame.sprite.Sprite):
         if is_basic_attack and getattr(self, 'physical_barrier', 0.0) > 0:
             pb_absorb = min(damage, self.physical_barrier)
             self.physical_barrier -= pb_absorb
-            if pb_absorb > 0:
-                self.display_damage(pb_absorb, color=(235, 85, 110))
             damage -= pb_absorb
+            if pb_absorb > 0:
+                self.display_damage(pb_absorb, color=(235, 85, 110), is_crit=(is_crit and damage <= 0))
         elif (not is_basic_attack) and getattr(self, 'spell_barrier', 0.0) > 0:
             sb_absorb = min(damage, self.spell_barrier)
             self.spell_barrier -= sb_absorb
-            if sb_absorb > 0:
-                self.display_damage(sb_absorb, color=(90, 175, 255))
             damage -= sb_absorb
+            if sb_absorb > 0:
+                self.display_damage(sb_absorb, color=(90, 175, 255), is_crit=(is_crit and damage <= 0))
 
         if self.temp_hp > 0 and damage > 0:
             temp_absorb = self._consume_temp_hp(damage)
+            damage -= temp_absorb
             if temp_absorb > 0:
-                self.display_damage(temp_absorb, color=gold)
-                damage -= temp_absorb
+                self.display_damage(temp_absorb, color=gold, is_crit=(is_crit and damage <= 0))
 
         # adds mana to the attacker
         if add_mana_to_self and enemy is not None:
@@ -2753,6 +2813,9 @@ class Player(pygame.sprite.Sprite):
             self.add_mana(damage, mana_mult=mana_multiplier)
 
         projected_hp = self.health - damage
+
+        if is_crit and damage > 0:
+            self._hp_crit_popup = True
 
         # Last Breath check Hook (Phase 2 wires full smooth 5s heal; Phase 1/2 compatible)
         if hasattr(self, '_try_trigger_last_breath') and self._try_trigger_last_breath(projected_hp, current_time):
@@ -2812,6 +2875,18 @@ class Player(pygame.sprite.Sprite):
         else:
             m_boost = self.get_mana_restore_multiplier()
             self.mana = max(0, min(self.max_mana, self.mana + (mana * mana_mult * m_boost))) # add mana to hero
+
+    def queue_mana_essence(self, amount: float, now_ms: int = None):
+        """O(1) buffered Mana Essence refund: queues mana paid over 5 ticks (1s interval), refreshing duration on hit."""
+        if amount <= 0.0 or self.is_dead():
+            return
+        if now_ms is None:
+            now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        self._mana_essence_pool = float(getattr(self, '_mana_essence_pool', 0.0)) + float(amount)
+        self._mana_essence_ticks_left = 5
+        self._mana_essence_end_ms = int(now_ms) + 5000
+        if int(getattr(self, '_mana_essence_next_tick_ms', 0) or 0) <= 0:
+            self._mana_essence_next_tick_ms = int(now_ms) + 1000
 
     def take_special(self, amount):
         if self.is_dead() or getattr(self, 'reviving', False):
@@ -4087,8 +4162,14 @@ class Player(pygame.sprite.Sprite):
                 self.last_atk_time = current_time  # Update the last jump time
     
     def item_activation(self, rect):
-        'Update cooldown-based item passives (Burning Fury, Last Breath, Banner, Elixir, Wrench).'
+        'Update cooldown-based item passives (Burning Fury, Last Breath, Banner, Elixir, Wrench, Orbs, Iron Bulwark, Mana Essence).'
         if self.is_dead() or getattr(self, 'reviving', False):
+            if self.is_dead():
+                self._mana_essence_pool = 0.0
+                self._mana_essence_ticks_left = 0
+                self._mana_essence_next_tick_ms = 0
+                self._mana_essence_end_ms = 0
+                self._iron_bulwark_was_active = False
             return
 
         current_time_ticks = pygame.time.get_ticks() - global_vars.PAUSED_TOTAL_DURATION
@@ -4100,6 +4181,49 @@ class Player(pygame.sprite.Sprite):
 
         # ── Venom Vial Grievous Wounds poison DoT tick ──
         tick_grievous_wounds_dot(self)
+
+        # ── Mana Essence O(1) buffered 5s mana refund (ticks every 1s) ──
+        if not _is_lan_p2 and getattr(self, '_mana_essence_ticks_left', 0) > 0 and getattr(self, '_mana_essence_pool', 0.0) > 0.001:
+            next_me = int(getattr(self, '_mana_essence_next_tick_ms', 0) or 0)
+            while self._mana_essence_ticks_left > 0 and next_me > 0 and current_time_ticks >= next_me:
+                chunk = self._mana_essence_pool / self._mana_essence_ticks_left
+                if chunk > 0.0:
+                    self.add_mana(chunk)
+                self._mana_essence_pool = max(0.0, self._mana_essence_pool - chunk)
+                self._mana_essence_ticks_left -= 1
+                if self._mana_essence_ticks_left > 0:
+                    next_me += 1000
+                    self._mana_essence_next_tick_ms = next_me
+                else:
+                    self._mana_essence_pool = 0.0
+                    self._mana_essence_next_tick_ms = 0
+                    self._mana_essence_end_ms = 0
+                    break
+
+        # ── Iron Bulwark Disable Guard activation VFX (edge-triggered when disabled) ──
+        _ib_active_now = self._get_disable_guard_dr() > 0.0
+        if _ib_active_now and not getattr(self, '_iron_bulwark_was_active', False):
+            _ib_item = next(
+                (it for it in self.items if 'disable_guard' in getattr(it, 'bonus_type', ()) and getattr(it, 'attack_frames', None)),
+                None,
+            )
+            if _ib_item is not None:
+                from heroes import Attack_Display
+                bx, by = self.get_body_center()
+                attack_display.add(Attack_Display(
+                    x=bx, y=by,
+                    frames=_ib_item.attack_frames,
+                    frame_duration=_ib_item.attack_frame_duration,
+                    repeat_animation=_ib_item.attack_repeat,
+                    dmg=0, final_dmg=0,
+                    who_attacks=self, who_attacked=self.enemy,
+                    speed=0, moving=False, heal=False,
+                    continuous_dmg=False, per_end_dmg=(False, False),
+                    disable_collide=True, stun=(False, 0),
+                    sound=(False, None, None, None), kill_collide=False,
+                    follow=(False, True), follow_self=True, follow_offset=(0, 0),
+                ))
+        self._iron_bulwark_was_active = _ib_active_now
 
         # ── Smooth Last Breath heal tick over exact animation duration ──
         if not _is_lan_p2 and getattr(self, '_last_breath_active', False):
@@ -4172,6 +4296,66 @@ class Player(pygame.sprite.Sprite):
                             follow=(False, True), follow_self=True, follow_offset=(0, 0)
                         ))
 
+            if 'physical_barrier_increase' in item.bonus_type:
+                # Guarantee 5.0s initial delay before first Crimson Orb proc
+                if not getattr(item, '_crimson_orb_init', False):
+                    item.last_used = current_time - (item.cooldown - 5.0) if item.cooldown > 0 else current_time
+                    item._crimson_orb_init = True
+                if current_time - item.last_used >= item.cooldown:
+                    pb_amount = float(item.info['physical_barrier_increase'])
+                    cap = float(getattr(self, 'max_physical_barrier', 30.0) or 30.0)
+                    gain = min(pb_amount, max(0.0, cap - self.physical_barrier))
+                    item.last_used = current_time
+                    if gain > 0.0 and not _is_lan_p2:
+                        self.physical_barrier += gain
+                        self.display_damage(gain, color=(235, 85, 110), size=25)
+                    if gain > 0.0 and getattr(item, 'attack_frames', None):
+                        from heroes import Attack_Display
+                        bx, by = self.get_body_center()
+                        attack_display.add(Attack_Display(
+                            x=bx, y=by,
+                            frames=item.attack_frames,
+                            frame_duration=item.attack_frame_duration,
+                            repeat_animation=item.attack_repeat,
+                            dmg=0, final_dmg=0,
+                            who_attacks=self, who_attacked=self.enemy,
+                            speed=0, moving=False, heal=False,
+                            continuous_dmg=False, per_end_dmg=(False, False),
+                            disable_collide=True, stun=(False, 0),
+                            sound=(False, None, None, None), kill_collide=False,
+                            follow=(False, True), follow_self=True, follow_offset=(0, 0),
+                        ))
+
+            if 'spell_barrier_increase' in item.bonus_type:
+                # Guarantee 5.0s initial delay before first Arcane Orb proc
+                if not getattr(item, '_arcane_orb_init', False):
+                    item.last_used = current_time - (item.cooldown - 5.0) if item.cooldown > 0 else current_time
+                    item._arcane_orb_init = True
+                if current_time - item.last_used >= item.cooldown:
+                    sb_amount = float(item.info['spell_barrier_increase'])
+                    cap = float(getattr(self, 'max_spell_barrier', 30.0) or 30.0)
+                    gain = min(sb_amount, max(0.0, cap - self.spell_barrier))
+                    item.last_used = current_time
+                    if gain > 0.0 and not _is_lan_p2:
+                        self.spell_barrier += gain
+                        self.display_damage(gain, color=(90, 175, 255), size=25)
+                    if gain > 0.0 and getattr(item, 'attack_frames', None):
+                        from heroes import Attack_Display
+                        bx, by = self.get_body_center()
+                        attack_display.add(Attack_Display(
+                            x=bx, y=by,
+                            frames=item.attack_frames,
+                            frame_duration=item.attack_frame_duration,
+                            repeat_animation=item.attack_repeat,
+                            dmg=0, final_dmg=0,
+                            who_attacks=self, who_attacked=self.enemy,
+                            speed=0, moving=False, heal=False,
+                            continuous_dmg=False, per_end_dmg=(False, False),
+                            disable_collide=True, stun=(False, 0),
+                            sound=(False, None, None, None), kill_collide=False,
+                            follow=(False, True), follow_self=True, follow_offset=(0, 0),
+                        ))
+
             if 'elixir_restore_hp' in item.bonus_type or 'elixir_restore_mana' in item.bonus_type:
                 if current_time - item.last_used >= item.cooldown:
                     item.last_used = current_time
@@ -4182,6 +4366,22 @@ class Player(pygame.sprite.Sprite):
                             self.take_heal(hp_v)
                         if mp_v > 0.0:
                             self.add_mana(mp_v)
+                    if getattr(item, 'attack_frames', None):
+                        from heroes import Attack_Display
+                        bx, by = self.get_body_center()
+                        attack_display.add(Attack_Display(
+                            x=bx, y=by,
+                            frames=item.attack_frames,
+                            frame_duration=item.attack_frame_duration,
+                            repeat_animation=item.attack_repeat,
+                            dmg=0, final_dmg=0,
+                            who_attacks=self, who_attacked=self.enemy,
+                            speed=0, moving=False, heal=False,
+                            continuous_dmg=False, per_end_dmg=(False, False),
+                            disable_collide=True, stun=(False, 0),
+                            sound=(False, None, None, None), kill_collide=False,
+                            follow=(False, True), follow_self=True, follow_offset=(0, 0),
+                        ))
 
             if 'spawn_flame' in item.bonus_type:
                 if current_time - item.last_used >= item.cooldown:
@@ -4189,7 +4389,7 @@ class Player(pygame.sprite.Sprite):
                     if getattr(item, 'attack_frames', None):
                         from heroes import Attack_Display
                         frame_cnt = max(1, len(item.attack_frames))
-                        per_frame_dmg = (16.0 / frame_cnt) * (1.0 + getattr(self, 'spell_power', 0.0))
+                        per_frame_dmg = (18.0 / frame_cnt) * (1.0 + getattr(self, 'spell_power', 0.0))
                         group_id = f"burning_fury_{id(self)}_{int(current_time_ticks)}"
                         plat = getattr(self, 'on_platform', None)
                         bf_icon = getattr(item, 'image', None)
@@ -4425,7 +4625,7 @@ class Player(pygame.sprite.Sprite):
             item_rows.append((_icon_for('max_hp_on_hit'), 'Max Health Damage', f"{_fmt_num(self.titans_fang_pct * 100, 1)}%", 'red'))
 
         if float(getattr(self, 'mercy_flintlock_max', 0.0)) > 0.001:
-            fl_min_pct = float(getattr(self, 'mercy_flintlock_min', -0.10)) * 100.0
+            fl_min_pct = float(getattr(self, 'mercy_flintlock_min', -0.20)) * 100.0
             fl_min_sign = "+" if fl_min_pct > 0 else ""
             item_rows.append((
                 _icon_for('execute_basic_atk'),
@@ -4518,14 +4718,16 @@ class Player(pygame.sprite.Sprite):
         if _sl_lst and any(s is not None and hasattr(s, 'alive') and not s.alive() for s in _sl_lst):
             self._recompute_slow_state()
 
-        def _global_item_icon(bonus_key):
+        def _global_item_icon(*bonus_keys):
             try:
                 import heroes as _hm
                 for it in getattr(self, 'items', []) or []:
-                    if bonus_key in getattr(it, 'bonus_type', ()):
+                    btypes = getattr(it, 'bonus_type', ()) or ()
+                    if any(k in btypes for k in bonus_keys):
                         return getattr(it, 'small_image', None) or getattr(it, 'image', None)
                 for it in _hm.items:
-                    if bonus_key in getattr(it, 'bonus_type', ()):
+                    btypes = getattr(it, 'bonus_type', ()) or ()
+                    if any(k in btypes for k in bonus_keys):
                         return getattr(it, 'small_image', None) or getattr(it, 'image', None)
             except Exception:
                 pass
@@ -4995,7 +5197,7 @@ class Player(pygame.sprite.Sprite):
             effects.append({
                 'name': pb_name,
                 'is_buff': pb_buff,
-                'icon': _global_item_icon('physical_barrier_flat'),
+                'icon': _global_item_icon('physical_barrier_increase', 'physical_barrier_flat'),
                 'remaining_s': None,
                 'max_s': None,
                 'border_mode': pb_bmode,
@@ -5013,11 +5215,34 @@ class Player(pygame.sprite.Sprite):
             effects.append({
                 'name': sb_name,
                 'is_buff': sb_buff,
-                'icon': _global_item_icon('spell_barrier_flat'),
+                'icon': _global_item_icon('spell_barrier_increase', 'spell_barrier_flat'),
                 'remaining_s': None,
                 'max_s': None,
                 'border_mode': sb_bmode,
                 'desc': sb_desc,
+            })
+
+        # Active Mana Essence buffered mana-over-time refund (refreshes upward to 5.0s on hit)
+        me_pool = float(getattr(self, '_mana_essence_pool', 0.0) or 0.0)
+        me_ticks = int(getattr(self, '_mana_essence_ticks_left', 0) or 0)
+        me_end = int(getattr(self, '_mana_essence_end_ms', 0) or 0)
+        if me_pool > 0.001 and me_ticks > 0 and me_end > now_ms:
+            rem_s = min(5.0, max(0.0, (me_end - now_ms) / 1000.0))
+            me_rate = round(me_pool / max(1, me_ticks), 1)
+            me_pend = round(me_pool, 1)
+            me_name, me_buff, me_bmode, me_desc = _lookup_named_status_meta(
+                'item_status_effects', 'mana_essence',
+                'Mana Essence', f'Restoring +{me_rate:g}/s mana ({me_pend:g} pending).',
+                True, 'drain', rate=f'{me_rate:g}', pending=f'{me_pend:g}',
+            )
+            effects.append({
+                'name': me_name,
+                'is_buff': me_buff,
+                'icon': _global_item_icon('mana_refund_per'),
+                'remaining_s': None if me_bmode == 'solid' else rem_s,
+                'max_s': None if me_bmode == 'solid' else 5.0,
+                'border_mode': me_bmode,
+                'desc': me_desc,
             })
 
         # Active invulnerable ultimate cast self-buff (e.g. Wind Hashashin Omnislash/Mark of Death,

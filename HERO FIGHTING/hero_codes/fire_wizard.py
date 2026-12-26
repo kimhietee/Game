@@ -426,6 +426,7 @@ class Fire_Wizard(Player):
         elif self.is_pressing(hotkey2) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 1):
+                    _fw_s2_group = f"fw_inferno_{id(self)}_{current_time}"
                     for i in self.fire_count:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i, True),
@@ -440,7 +441,8 @@ class Fire_Wizard(Player):
                             who_attacked=self.enemy,
                             delay=(True, 800),
                             sound=(True, self.atk2_sound, None, None),
-                            status_effect='enemy_zone'
+                            status_effect='enemy_zone',
+                            damage_group_id=_fw_s2_group
                         ))
                     
                     self.consume_mana(self.attacks, 1)
@@ -449,6 +451,7 @@ class Fire_Wizard(Player):
                     
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 1):
+                    _fw_s2_group = f"fw_inferno_sp_{id(self)}_{current_time}"
                     for i in self.special_fire_count:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i, True),
@@ -461,7 +464,8 @@ class Fire_Wizard(Player):
                             who_attacks=self,
                             who_attacked=self.enemy,
                             delay=(True, 800),
-                            status_effect='enemy_zone'
+                            status_effect='enemy_zone',
+                            damage_group_id=_fw_s2_group
                         ))
                     self.atk2_sound.play()
                     

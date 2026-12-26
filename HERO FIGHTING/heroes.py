@@ -1054,12 +1054,13 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                             ))
 
         # Basic-attack-only modifiers (Mercy Flintlock, Titan's Fang, Crit, Venom Vial, Mana Leech, Lifesteal)
+        is_crit = False
         if self.is_basic_attack and attacker is not None:
-            # Mercy Flintlock: scales linearly from +max bonus at flintlock_max_hp (100%) down to flintlock_min_mod (-10%) at <=flintlock_min_hp (20%) + shot VFX
+            # Mercy Flintlock: scales linearly from +max bonus at flintlock_max_hp (100%) down to flintlock_min_mod (-20%) at <=flintlock_min_hp (30%) + hue-shifted shot VFX
             execute_max = getattr(attacker, 'mercy_flintlock_max', 0.0)
             if execute_max > 0.0 and getattr(enemy, 'max_health', 0.0) > 0.0 and damage_amount > 0:
-                min_mod = float(getattr(attacker, 'mercy_flintlock_min', -0.10))
-                min_hp = float(getattr(attacker, 'mercy_flintlock_min_hp', 0.20))
+                min_mod = float(getattr(attacker, 'mercy_flintlock_min', -0.20))
+                min_hp = float(getattr(attacker, 'mercy_flintlock_min_hp', 0.30))
                 max_hp = float(getattr(attacker, 'mercy_flintlock_max_hp', 1.00))
                 hp_ratio = max(0.0, min(1.0, getattr(enemy, 'health', 0.0) / enemy.max_health))
                 hp_span = max(0.01, max_hp - min_hp)
@@ -1072,10 +1073,14 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     None,
                 )
                 if fl_item is not None:
+                    fl_frames = (
+                        getattr(fl_item, 'attack_frames_negative', None) or fl_item.attack_frames
+                        if flint_mod < 0.0 else fl_item.attack_frames
+                    )
                     ex, ey = enemy.get_body_center() if hasattr(enemy, 'get_body_center') else enemy.hitbox_rect.center
                     attack_display.add(Attack_Display(
                         x=ex, y=ey,
-                        frames=fl_item.attack_frames,
+                        frames=fl_frames,
                         frame_duration=getattr(fl_item, 'attack_frame_duration', 28),
                         repeat_animation=getattr(fl_item, 'attack_repeat', 1),
                         dmg=0, final_dmg=0,
@@ -1120,9 +1125,10 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 crit_roll = random.random()
                 if crit_roll < attacker.crit_chance:
                     damage_amount += damage_amount * attacker.crit_damage
+                    is_crit = True
 
             if damage_amount > 0:
-                # Mana Leech with 0.25s (250ms) per-target ICD
+                # Mana Leech with 0.25s (250ms) per-target ICD + on-hit mana-burn VFX
                 burn_flat = attacker.mana_burn_flat[0]
                 burn_per_amt = damage_amount * attacker.mana_burn_per[0] if attacker.mana_burn_per[0] > 0 else 0.0
                 if burn_flat > 0 or burn_per_amt > 0:
@@ -1133,10 +1139,33 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     eid = id(enemy)
                     if (now_ms - icd_map.get(eid, -999999)) >= 250:
                         icd_map[eid] = now_ms
+                        burned_any = 0.0
                         if burn_flat > 0:
-                            enemy.take_mana_burn(enemy, burn_flat, attacker.mana_burn_flat[1])
+                            burned_any += float(enemy.take_mana_burn(enemy, burn_flat, attacker.mana_burn_flat[1]) or 0.0)
                         if attacker.mana_burn_per[0] > 0:
-                            enemy.take_mana_burn(enemy, burn_per_amt, attacker.mana_burn_per[1])
+                            burned_any += float(enemy.take_mana_burn(enemy, burn_per_amt, attacker.mana_burn_per[1]) or 0.0)
+                        if burned_any > 0.0:
+                            ml_item = next(
+                                (it for it in (getattr(attacker, 'items', []) or [])
+                                 if ('mana_burn_flat' in getattr(it, 'bonus_type', ()) or 'mana_burn_per' in getattr(it, 'bonus_type', ()))
+                                 and getattr(it, 'attack_frames', None)),
+                                None,
+                            )
+                            if ml_item is not None:
+                                ex, ey = enemy.get_body_center() if hasattr(enemy, 'get_body_center') else enemy.hitbox_rect.center
+                                attack_display.add(Attack_Display(
+                                    x=ex, y=ey,
+                                    frames=ml_item.attack_frames,
+                                    frame_duration=getattr(ml_item, 'attack_frame_duration', 28),
+                                    repeat_animation=getattr(ml_item, 'attack_repeat', 1),
+                                    dmg=0, final_dmg=0,
+                                    who_attacks=attacker, who_attacked=enemy,
+                                    speed=0, moving=False, heal=False,
+                                    continuous_dmg=False, per_end_dmg=(False, False),
+                                    disable_collide=True, stun=(False, 0),
+                                    sound=(False, None, None, None), kill_collide=False,
+                                    follow=(False, True), follow_self=False, follow_offset=(0, 0),
+                                ))
 
                 # Venom Vial Grievous Wounds (+ poison DoT)
                 if getattr(attacker, 'has_venom_vial', False) and hasattr(enemy, 'apply_grievous_wounds'):
@@ -1154,6 +1183,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 lifesteal_amount = damage_amount * attacker.lifesteal
                 attacker.take_damage(abs(lifesteal_amount), damage_source='self_cost')
 
+        if is_crit:
+            enemy._pending_crit_popup = True
         try:
             enemy.take_damage(
                 damage_amount,
@@ -1175,9 +1206,13 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         if attacker is not None:
             attacker.take_special(damage_amount * SPECIAL_MULTIPLIER)
 
-            # Mana Essence: triggers ONLY on hero's own damage dealt (no self-heals, no Cheese, no summons)
+            # Mana Essence: O(1) buffered 5s mana refund ticking every 1s (no self-heals, no Cheese, no summons)
             if (not is_summon_attacker) and damage_amount > 0 and getattr(attacker, 'mana_refund', 0) > 0 and not attacker.is_dead():
-                attacker.add_mana(damage_amount * non_hero_scale, attacker, mana_mult=attacker.mana_refund)
+                queued_mana = damage_amount * attacker.mana_refund * non_hero_scale
+                if hasattr(attacker, 'queue_mana_essence'):
+                    attacker.queue_mana_essence(queued_mana, now_ms)
+                else:
+                    attacker.add_mana(damage_amount * non_hero_scale, attacker, mana_mult=attacker.mana_refund)
 
             # Self health cost
             if attacker.health_cost > 0 and not attacker.is_dead():
@@ -1994,6 +2029,39 @@ item_data = loader.loadFile(item_data)
 
 # print(item_data["items"])
 
+def _tint_vfx_frames(frames, rgb_tint, cool_white=False):
+    """Pre-compute color-tinted copies of VFX frames once at load time (zero runtime cost)."""
+    if not frames or not rgb_tint:
+        return frames
+    tr, tg, tb = int(rgb_tint[0]), int(rgb_tint[1]), int(rgb_tint[2])
+    hi = (
+        (min(255, tr + 85), min(255, tg + 80), min(255, tb + 25))
+        if cool_white
+        else (min(255, tr + 95), min(255, tg + 95), min(255, tb + 95))
+    )
+    try:
+        from PIL import Image, ImageChops, ImageOps
+        out = []
+        for surf in frames:
+            w, h = surf.get_size()
+            raw = pygame.image.tobytes(surf, "RGBA") if hasattr(pygame.image, "tobytes") else pygame.image.tostring(surf, "RGBA")
+            pil = Image.frombytes("RGBA", (w, h), raw)
+            r, g, b, a = pil.split()
+            lum = ImageChops.lighter(ImageChops.lighter(r, g), b)
+            colored = ImageOps.colorize(lum, black=(0, 0, 0), mid=(tr, tg, tb), white=hi)
+            cr, cg, cb = colored.split()
+            merged = Image.merge("RGBA", (cr, cg, cb, a))
+            out.append(pygame.image.frombytes(merged.tobytes(), (w, h), "RGBA").convert_alpha())
+        return out
+    except Exception:
+        out = []
+        for surf in frames:
+            copy_s = surf.copy()
+            copy_s.fill((tr, tg, tb, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            out.append(copy_s)
+        return out
+
+
 class Item:
     def __init__(self, name, image_path, bonus_type, bonus_value, description="", cooldown=0, attack_frames=None, attack_count=None, attack_frame_duration=100, attack_repeat=1, starts_at_zero=False, size=1, sound_path=None, frame_type="frames", category="normal", raw_data=None):
         self.name = name
@@ -2009,6 +2077,8 @@ class Item:
         self.cooldown = cooldown  # in seconds
         self.last_used = -self.cooldown if self.cooldown > 0 else 0  # timestamp in seconds
         self._wrench_init = False
+        self._crimson_orb_init = False
+        self._arcane_orb_init = False
 
         # for items with ability
         self.last_used_time = -cooldown  # raw pygame.time.get_ticks() value when used
@@ -2019,6 +2089,7 @@ class Item:
 
         # Attack display properties
         self.attack_frames = None
+        self.attack_frames_negative = None
         if attack_frames is not None: # load frames if provided
             if attack_count == "immortality_count": # THERES NO OTHER WAY :(
                 attack_count = (5, 10)
@@ -2032,9 +2103,23 @@ class Item:
                 attack_count = (5, 2)
             elif attack_count == "siegebreaker_count":
                 attack_count = (5, 2)
+            elif attack_count == "mana_leech_count":
+                attack_count = (5, 2)
+            elif attack_count == "elixir_count":
+                attack_count = (5, 4)
+            elif attack_count == "orb_barrier_count":
+                attack_count = (5, 5)
+            elif attack_count == "iron_bulwark_count":
+                attack_count = (5, 9)
             self.attack_frames = self.load_img_frames_v2(attack_frames, attack_count, starts_at_zero, size, frame_type)
             if attack_count == (5, 3) and self.attack_frames and len(self.attack_frames) > 10:
                 self.attack_frames = self.attack_frames[:10]
+            if self.attack_frames and self.raw_data.get("vfx_tint"):
+                self.attack_frames = _tint_vfx_frames(self.attack_frames, self.raw_data["vfx_tint"])
+            if self.attack_frames and self.raw_data.get("vfx_tint_negative"):
+                self.attack_frames_negative = _tint_vfx_frames(
+                    self.attack_frames, self.raw_data["vfx_tint_negative"], cool_white=True
+                )
         self.attack_frame_duration = attack_frame_duration
         self.attack_repeat = attack_repeat
 
@@ -2120,6 +2205,8 @@ class Item:
             "banner_temp_hp": "Banner Shield",
             "immortality": "Immortality",
             "temp_hp_increase": "Safeguard",
+            "physical_barrier_increase": "Crimson Ward",
+            "spell_barrier_increase": "Arcane Ward",
             "elixir_restore_hp": "Elixir Heal",
             "elixir_restore_mana": "Elixir Mana",
             "unbound_shackle": "Unbound Shackle",
@@ -2183,6 +2270,8 @@ class Item:
             "heal_when_low": "passive",
             "immortality": "passive",
             "temp_hp_increase": "passive",
+            "physical_barrier_increase": "passive",
+            "spell_barrier_increase": "passive",
             "spawn_flame": "passive",
             "unbound_shackle": "passive",
             "disable_guard": "passive",
@@ -2210,7 +2299,7 @@ class Item:
 
     def _stat_color(self, typ, val):
         if typ in ("heal_when_low", "immortality", "temp_hp_increase", "spawn_flame",
-                   "unbound_shackle"):
+                   "unbound_shackle", "physical_barrier_increase", "spell_barrier_increase"):
             return 'electric_cyan' if self.category == 'active' else 'light_magenta'
         if typ in ("extra_temp_hp", "banner_temp_hp"):
             return 'gold'
@@ -2250,6 +2339,8 @@ class Item:
             "banner_temp_hp": "Banner Shield",
             "immortality": "Immortality",
             "temp_hp_increase": "Safeguard",
+            "physical_barrier_increase": "Crimson Ward",
+            "spell_barrier_increase": "Arcane Ward",
             "elixir_restore_hp": "Elixir Heal",
             "elixir_restore_mana": "Elixir Mana",
             "unbound_shackle": "Unbound Shackle",
@@ -2303,7 +2394,8 @@ class Item:
         }
         ability_types = {
             "heal_when_low", "immortality", "temp_hp_increase", "spawn_flame",
-            "unbound_shackle", "disable_guard",
+            "unbound_shackle", "disable_guard", "physical_barrier_increase",
+            "spell_barrier_increase",
         }
         pct_types = {
             "grievous_wounds", "shatter_cleaver", "shatter_cleaver_base",

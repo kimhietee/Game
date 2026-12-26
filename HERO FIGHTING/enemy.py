@@ -311,6 +311,8 @@ class Enemy(pygame.sprite.Sprite):
     def take_damage(self, damage, add_mana_to_self=False, enemy=None,
                     add_mana_to_enemy=False, mana_multiplier=1,
                     is_basic_attack=False, damage_source='other'):
+        is_crit = bool(getattr(self, '_pending_crit_popup', False))
+        self._pending_crit_popup = False
         if self.is_dead() or self.immortality_activated or damage is None:
             return
         if damage <= 0:
@@ -349,7 +351,7 @@ class Enemy(pygame.sprite.Sprite):
             enemy.add_mana(damage, mana_mult=mana_multiplier)
 
         self.health = max(0.0, self.health - damage)
-        self._display_damage_number(damage)
+        self._display_damage_number(damage, is_crit=is_crit)
         self._hit_flash_until = pygame.time.get_ticks() + HIT_FLASH_MS
 
         if self.is_dead():
@@ -875,7 +877,7 @@ class Enemy(pygame.sprite.Sprite):
         surface.blit(name_surf, (self.hitbox_rect.centerx - name_surf.get_width() // 2,
                                  self.hitbox_rect.top - 34))
 
-    def _display_damage_number(self, damage):
+    def _display_damage_number(self, damage, is_crit=False):
         if damage <= 0 or pygame.time.get_ticks() - self._spawn_time < 50:
             return
         size = max(20, min(50, int(20 + damage * 1.5)))
@@ -886,12 +888,14 @@ class Enemy(pygame.sprite.Sprite):
             'alpha': 255,
             'interval': 30,
             'font': global_vars.get_font(size),
+            'is_crit': bool(is_crit),
         })
         # keep the list bounded under heavy DoT
         if len(self.damage_numbers) > 25:
             del self.damage_numbers[0]
 
     def _draw_damage_numbers(self, surface):
+        from player import get_crit_lightning_icon
         for dmg in self.damage_numbers[:]:
             dmg['y'] -= 1
             dmg['alpha'] = max(0, dmg['alpha'] - int(255 / dmg['interval']))
@@ -900,7 +904,16 @@ class Enemy(pygame.sprite.Sprite):
                 continue
             surf = dmg['font'].render(dmg['text'], TEXT_ANTI_ALIASING, red)
             surf.set_alpha(dmg['alpha'])
-            surface.blit(surf, (dmg['x'] - surf.get_width() // 2, dmg['y']))
+            text_x = dmg['x'] - surf.get_width() // 2
+            text_y = dmg['y']
+            if dmg.get('is_crit'):
+                c_icon = get_crit_lightning_icon(surf.get_height())
+                if c_icon is not None:
+                    c_icon.set_alpha(dmg['alpha'])
+                    ix = text_x - c_icon.get_width() - 2
+                    iy = text_y + (surf.get_height() - c_icon.get_height()) // 2
+                    surface.blit(c_icon, (ix, iy))
+            surface.blit(surf, (text_x, text_y))
 
 
 # ─────────────────────────────────────────────────────────────────────────────

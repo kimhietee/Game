@@ -66,17 +66,17 @@ class Water_Princess(Player):
         self.base_mana_regen = 6.35
         self.base_attack_damage = 0.0
 
-        self.base_attack_speed = 60
-        self.base_attack_time = 3700
+        self.base_attack_speed = 90
+        self.base_attack_time = 2700
 
         self.base_animation_speed = 120
-        self.min_animation_speed = 80
-        self.attack_speed_modifier = 0.4
+        self.min_animation_speed = 65
+        self.attack_speed_modifier = 0.55
 
-        # Basic & Special Attack Multipliers
-        self.atk_instance = [1.5, 1.0, 5.0]
-        sp_mult_atk = 1.2
-        self.special_instance = [1.5 * sp_mult_atk, 1.0 * sp_mult_atk, 5.0 * sp_mult_atk]
+        # Basic & Special Attack Multipliers (balanced for faster 2.45s combo cadence)
+        self.atk_instance = [1.0, 0.8, 2.4]
+        sp_mult_atk = DEFAULT_BASIC_ATK_DMG_BONUS
+        self.special_instance = [round(m * sp_mult_atk, 2) for m in self.atk_instance]
 
         # Costs & Cooldowns (Trait: Delayed mana drain with 20% reduction; 25% in Special mode)
         self.atk1_mana_cost = 80
@@ -515,7 +515,10 @@ class Water_Princess(Player):
                 hero=self,
                 skill_name='Basic Attack',
                 skill_stats={'Type': ['Melee', 'white'], 'Damage': [0, 'red']},
-                skill_desc='Performs a 3-hit water combo strike.@- Hit multipliers: 1.5x / 1.0x / 5.0x',
+                skill_desc=(
+                    f'Performs a 3-hit water combo strike.@'
+                    f'- Hit multipliers: {self.atk_instance[0]:g}x / {self.atk_instance[1]:g}x / {self.atk_instance[2]:g}x'
+                ),
             ),
             Attacks(
                 skill_rect=self.special_rect,
@@ -651,9 +654,10 @@ class Water_Princess(Player):
                 skill_name='Basic Attack',
                 skill_stats={'Type': ['Melee', 'white'], 'Damage': [0, 'red']},
                 skill_desc=(
-                    'Performs an empowered 3-hit water combo.@'
-                    '- Deals 1.2x damage (1.8x / 1.2x / 6.0x)@'
-                    '- Final strike freezes enemy on hit'
+                    f'Performs an empowered 3-hit water combo.@'
+                    f'- Deals {DEFAULT_BASIC_ATK_DMG_BONUS:g}x damage '
+                    f'({self.special_instance[0]:g}x / {self.special_instance[1]:g}x / {self.special_instance[2]:g}x)@'
+                    f'- Final strike freezes enemy on hit'
                 ),
             ),
         ]

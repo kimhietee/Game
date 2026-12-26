@@ -71,7 +71,7 @@ class Yurei(Player):
         self.atk2_cooldown = int((12000 + 2000) * cooldown_reduction)
         self.atk3_cooldown = int((20000 + 3000) * cooldown_reduction)
         self.sp_cooldown = int((20000 + 5000) * cooldown_reduction)
-        self.sp_atk1_cooldown = 15000 + 2000
+        self.sp_atk1_cooldown = int((15000 + 2000) * cooldown_reduction)
 
         # Skill Durations & State Flags
         self.invisible = False
@@ -375,7 +375,7 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.special_rect, skill_img=special_icon, mana=0, mana_cost=0, special_skill=True, cooldown=0,
                 skill_name='Activate Special',
-                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'], 'Move Speed': ['+ 15%', 'green'], 'Duration': ['30', 'white']},
+                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'], 'Move Speed': ['+ 15%', 'green'], 'Duration': ['20s', 'white']},
                 skill_desc='Empowers spectral abilities and grants@bonus attack damage and movement speed.@Trait: 15% cooldown reduction on base skills.@Invisibility persists while moving and casting.'
             ),
         ]
@@ -699,6 +699,7 @@ class Yurei(Player):
         elif self.is_pressing(hotkey4) and not self.is_busy_attacking() and not self.sp_attacking:
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 3):
+                    self.sp_sound.play()
                     self.consume_mana(self.attacks, 3)
                     self.reset_skill_cooldown(self.attacks, 3, current_time)
                     self.modify_current_state(running=False, animation="sp_attacking", ani_index="player_sp", ani_index_flipped="player_sp")

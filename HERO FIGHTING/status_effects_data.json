@@ -5,7 +5,7 @@
       "name": "Special Mode",
       "is_buff": true,
       "border_mode": "drain",
-      "desc": "Awakened form: empowered skills, +15% attack damage, bonus speed."
+      "desc": "Awakened form: empowered skills, +20% attack damage, bonus speed."
     },
     "power_shard": {
       "name": "Power Shard",

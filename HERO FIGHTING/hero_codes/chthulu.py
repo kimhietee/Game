@@ -293,7 +293,7 @@ class Chthulu(Player):
             Attacks(
                 skill_rect=self.special_rect, skill_img=special_icon, mana=0, mana_cost=0, special_skill=True, cooldown=0,
                 skill_name='Activate Special',
-                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'], 'Move Speed': ['+ 10%', 'green'], 'Duration': ['30', 'white']},
+                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'], 'Move Speed': ['+ 10%', 'green'], 'Duration': ['20s', 'white']},
                 skill_desc='Unleashes eldritch power, empowering skills@and granting bonus attack and move speed.@Trait: +10% Str/Int & +5% Agi scaling.'
             ),
         ]
@@ -441,6 +441,7 @@ class Chthulu(Player):
         if self.is_pressing(hotkey1) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 0):
+                    self.atk1_sound.play()
                     self.consume_mana(self.attacks, 0)
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.flying = True
@@ -450,6 +451,7 @@ class Chthulu(Player):
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 0):
+                    self.atk1_sound.play()
                     self.consume_mana(self.attacks_special, 0)
                     self.reset_skill_cooldown(self.attacks_special, 0, current_time)
                     self.flying = True

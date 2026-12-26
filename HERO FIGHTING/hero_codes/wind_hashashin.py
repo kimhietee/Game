@@ -443,7 +443,7 @@ class Wind_Hashashin(Player):
                     'Type': ['Special', 'white'],
                     'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS-1)*100,1)}%', 'green'],
                     'Move Speed': ['+ 10%', 'green'],
-                    'Duration': ['30', 'white'],
+                    'Duration': ['20s', 'white'],
                 },
                 skill_desc='Provides unique buffs and abilities to hero.'
             ),

@@ -481,7 +481,7 @@ class Phantom_Assassin(Player):
             Attacks(
                 skill_rect=self.special_rect, skill_img=special_icon, mana=0, mana_cost=0, special_skill=True, cooldown=DEFAULT_SPECIAL_SKILL_COOLDOWN,
                 skill_name='Activate Special',
-                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS-1)*100,1)}%', 'green'], 'Move Speed': ['+ 10%', 'green'], 'Duration': ['30', 'white']},
+                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS-1)*100,1)}%', 'green'], 'Move Speed': ['+ 10%', 'green'], 'Duration': ['20s', 'white']},
                 skill_desc='Provides unique buffs and abilities to hero.'
             )
         ]
@@ -1271,7 +1271,7 @@ class Phantom_Assassin(Player):
                     self.modify_attack_state(current_time, 'basic')
                     
             elif self.is_in_special_mode() and not self.is_jumping():
-                if self.is_skill_ready(self.attacks_special, 4):
+                if self.can_basic_attack():
                     attack_display.add(Attack_Display(
                         x=self.attack_position(self.rect, 'x', 85, True),
                         y=self.attack_position(self.rect, 'y', -35, False),
@@ -1279,7 +1279,7 @@ class Phantom_Assassin(Player):
                         frame_duration=BASIC_FRAME_DURATION,
                         repeat_animation=1,
                         speed=0,
-                        dmg=self.basic_attack_damage,
+                        dmg=self.basic_attack_damage * DEFAULT_BASIC_ATK_DMG_BONUS,
                         final_dmg=0,
                         who_attacks=self,
                         who_attacked=self.enemy,

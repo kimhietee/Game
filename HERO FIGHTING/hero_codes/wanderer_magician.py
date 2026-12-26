@@ -413,7 +413,7 @@ class Wanderer_Magician(Player):
                     'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'],
                     'Move Speed': ['+ 10%', 'green'],
                     'Mana Increase': ['+ 60', 'maize'],
-                    'Duration': ['30', 'white'],
+                    'Duration': ['20s', 'white'],
                 },
                 skill_desc='Provides unique buffs and abilities to hero.'
             ),
@@ -831,7 +831,7 @@ class Wanderer_Magician(Player):
         if not getattr(self, 'reviving', False):
             if self.health != 0:
                 if not DISABLE_MANA_REGEN:
-                    self.mana += self.mana_regen
+                    self.mana += self.mana_regen * (1.20 if not self.special_active else 1.30)
                 if not DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:

@@ -37,9 +37,9 @@ class Water_Princess(Player):
         "int": 48,
         "agi": 20,
         "base_atk": 0.0,
-        "atk_time": 3700,
-        "atk_spd_mod": 0.4,
-        "atk_spd": 60,
+        "atk_time": 2700,
+        "atk_spd_mod": 0.55,
+        "atk_spd": 90,
         "hp_regen": 0.8,
         "mana_regen": 6.35,
         "move_speed": 2.035,
@@ -532,7 +532,7 @@ class Water_Princess(Player):
                     'Type': ['Special', 'white'],
                     'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'],
                     'Move Speed': ['+ 32.5%', 'green'],
-                    'Duration': ['30', 'white'],
+                    'Duration': ['20s', 'white'],
                 },
                 skill_desc=(
                     'Surfs on water waves, unlocking empowered@'
@@ -680,9 +680,9 @@ class Water_Princess(Player):
         self.atk4_mana_consume = (self.attacks[3].mana_cost / 35) - ((self.attacks[3].mana_cost / 35) * self.mana_mult)
 
         self.atk1_special_mana_consume = (self.attacks_special[0].mana_cost / 25) - ((self.attacks_special[0].mana_cost / 25) * self.mana_mult)
-        self.atk2_special_mana_consume = (self.attacks[1].mana_cost / 40) - ((self.attacks[1].mana_cost / 40) * self.mana_mult)
-        self.atk3_special_mana_consume = (self.attacks[2].mana_cost / 25) - ((self.attacks[2].mana_cost / 25) * self.mana_mult)
-        self.atk4_special_mana_consume = (self.attacks[3].mana_cost / 35) - ((self.attacks[3].mana_cost / 35) * self.mana_mult)
+        self.atk2_special_mana_consume = (self.attacks_special[1].mana_cost / 40) - ((self.attacks_special[1].mana_cost / 40) * self.mana_mult)
+        self.atk3_special_mana_consume = (self.attacks_special[2].mana_cost / 25) - ((self.attacks_special[2].mana_cost / 25) * self.mana_mult)
+        self.atk4_special_mana_consume = (self.attacks_special[3].mana_cost / 35) - ((self.attacks_special[3].mana_cost / 35) * self.mana_mult)
 
     def input(self, hotkey1, hotkey2, hotkey3, hotkey4, right_hotkey, left_hotkey, jump_hotkey, basic_hotkey, special_hotkey):
         """Processes player input each frame, handling movement and skill casting based on state."""

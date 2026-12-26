@@ -26,7 +26,7 @@ class Forest_Ranger(Player):
         "base_atk": 0.1,
         "atk_time": 1800,
         "atk_spd_mod": 1.1,
-        "atk_spd": 100,
+        "atk_spd": 120,
         "hp_regen": 0.8,
         "mana_regen": 5.2,
         "move_speed": 2.53,
@@ -54,7 +54,7 @@ class Forest_Ranger(Player):
         self.base_mana_regen = 5.2
         self.base_attack_damage = 0.1
 
-        self.base_attack_speed = 100
+        self.base_attack_speed = 120
         self.base_attack_time = 1800
 
         self.base_animation_speed = 100
@@ -296,8 +296,7 @@ class Forest_Ranger(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        # Trait: +20% attack speed, +10% lifesteal
-        self.basic_attack_animation_speed = self.basic_attack_animation_speed - (self.basic_attack_animation_speed * 0.2)
+        # Trait: +20% base attack speed (base_attack_speed=120), +10% lifesteal
         self.lifesteal = 0.10
 
         self.speed = RUNNING_SPEED * 1.15  # speed_modifier: 0.15
@@ -418,7 +417,7 @@ class Forest_Ranger(Player):
                     'Type': ['Special', 'white'],
                     'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'],
                     'Move Speed': ['+ 15%', 'green'],
-                    'Duration': ['30', 'white'],
+                    'Duration': ['20s', 'white'],
                 },
                 skill_desc='Provides unique buffs and abilities to hero.'
             ),
@@ -1128,7 +1127,7 @@ class Forest_Ranger(Player):
         if not getattr(self, 'reviving', False):
             if self.health != 0:
                 if not DISABLE_MANA_REGEN:
-                    self.mana += (self.mana_regen + (self.mana_regen * (0.20 if not self.special_active else 0.30)))
+                    self.mana += self.mana_regen
                 if not DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:

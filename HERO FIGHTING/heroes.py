@@ -1128,44 +1128,37 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     is_crit = True
 
             if damage_amount > 0:
-                # Mana Leech with 0.25s (250ms) per-target ICD + on-hit mana-burn VFX
+                # Mana Leech: procs once per basic attack hit instance + on-hit mana-burn VFX
                 burn_flat = attacker.mana_burn_flat[0]
                 burn_per_amt = damage_amount * attacker.mana_burn_per[0] if attacker.mana_burn_per[0] > 0 else 0.0
                 if burn_flat > 0 or burn_per_amt > 0:
-                    icd_map = getattr(attacker, '_mana_burn_icd', None)
-                    if icd_map is None:
-                        icd_map = {}
-                        attacker._mana_burn_icd = icd_map
-                    eid = id(enemy)
-                    if (now_ms - icd_map.get(eid, -999999)) >= 250:
-                        icd_map[eid] = now_ms
-                        burned_any = 0.0
-                        if burn_flat > 0:
-                            burned_any += float(enemy.take_mana_burn(enemy, burn_flat, attacker.mana_burn_flat[1]) or 0.0)
-                        if attacker.mana_burn_per[0] > 0:
-                            burned_any += float(enemy.take_mana_burn(enemy, burn_per_amt, attacker.mana_burn_per[1]) or 0.0)
-                        if burned_any > 0.0:
-                            ml_item = next(
-                                (it for it in (getattr(attacker, 'items', []) or [])
-                                 if ('mana_burn_flat' in getattr(it, 'bonus_type', ()) or 'mana_burn_per' in getattr(it, 'bonus_type', ()))
-                                 and getattr(it, 'attack_frames', None)),
-                                None,
-                            )
-                            if ml_item is not None:
-                                ex, ey = enemy.get_body_center() if hasattr(enemy, 'get_body_center') else enemy.hitbox_rect.center
-                                attack_display.add(Attack_Display(
-                                    x=ex, y=ey,
-                                    frames=ml_item.attack_frames,
-                                    frame_duration=getattr(ml_item, 'attack_frame_duration', 28),
-                                    repeat_animation=getattr(ml_item, 'attack_repeat', 1),
-                                    dmg=0, final_dmg=0,
-                                    who_attacks=attacker, who_attacked=enemy,
-                                    speed=0, moving=False, heal=False,
-                                    continuous_dmg=False, per_end_dmg=(False, False),
-                                    disable_collide=True, stun=(False, 0),
-                                    sound=(False, None, None, None), kill_collide=False,
-                                    follow=(False, True), follow_self=False, follow_offset=(0, 0),
-                                ))
+                    burned_any = 0.0
+                    if burn_flat > 0:
+                        burned_any += float(enemy.take_mana_burn(enemy, burn_flat, attacker.mana_burn_flat[1]) or 0.0)
+                    if attacker.mana_burn_per[0] > 0:
+                        burned_any += float(enemy.take_mana_burn(enemy, burn_per_amt, attacker.mana_burn_per[1]) or 0.0)
+                    if burned_any > 0.0:
+                        ml_item = next(
+                            (it for it in (getattr(attacker, 'items', []) or [])
+                             if ('mana_burn_flat' in getattr(it, 'bonus_type', ()) or 'mana_burn_per' in getattr(it, 'bonus_type', ()))
+                             and getattr(it, 'attack_frames', None)),
+                            None,
+                        )
+                        if ml_item is not None:
+                            ex, ey = enemy.get_body_center() if hasattr(enemy, 'get_body_center') else enemy.hitbox_rect.center
+                            attack_display.add(Attack_Display(
+                                x=ex, y=ey,
+                                frames=ml_item.attack_frames,
+                                frame_duration=getattr(ml_item, 'attack_frame_duration', 28),
+                                repeat_animation=getattr(ml_item, 'attack_repeat', 1),
+                                dmg=0, final_dmg=0,
+                                who_attacks=attacker, who_attacked=enemy,
+                                speed=0, moving=False, heal=False,
+                                continuous_dmg=False, per_end_dmg=(False, False),
+                                disable_collide=True, stun=(False, 0),
+                                sound=(False, None, None, None), kill_collide=False,
+                                follow=(False, True), follow_self=False, follow_offset=(0, 0),
+                            ))
 
                 # Venom Vial Grievous Wounds (+ poison DoT)
                 if getattr(attacker, 'has_venom_vial', False) and hasattr(enemy, 'apply_grievous_wounds'):

@@ -1018,7 +1018,40 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     or getattr(enemy, 'spell_barrier', 0.0) > 0.0
                     or getattr(enemy, 'physical_barrier', 0.0) > 0.0
                 )
+                has_dr = (
+                    getattr(enemy, 'damage_reduce', 0.0) > 0.0
+                    or (hasattr(enemy, '_get_disable_guard_dr') and enemy._get_disable_guard_dr() > 0.0)
+                )
                 damage_amount *= (1.0 + (shatter_s if has_shield else shatter_u))
+                # Spawn Siegebreaker shatter impact VFX when breaking shields or piercing DR (250ms per-target ICD)
+                if has_shield or has_dr:
+                    sb_icd = getattr(attacker, '_siegebreaker_vfx_icd', None)
+                    if sb_icd is None:
+                        sb_icd = {}
+                        attacker._siegebreaker_vfx_icd = sb_icd
+                    eid = id(enemy)
+                    if (now_ms - sb_icd.get(eid, -999999)) >= 250:
+                        sb_item = next(
+                            (it for it in (getattr(attacker, 'items', []) or [])
+                             if 'shatter_cleaver' in getattr(it, 'bonus_type', ()) and getattr(it, 'attack_frames', None)),
+                            None,
+                        )
+                        if sb_item is not None:
+                            sb_icd[eid] = now_ms
+                            ex, ey = enemy.get_body_center() if hasattr(enemy, 'get_body_center') else enemy.hitbox_rect.center
+                            attack_display.add(Attack_Display(
+                                x=ex, y=ey,
+                                frames=sb_item.attack_frames,
+                                frame_duration=getattr(sb_item, 'attack_frame_duration', 28),
+                                repeat_animation=getattr(sb_item, 'attack_repeat', 1),
+                                dmg=0, final_dmg=0,
+                                who_attacks=attacker, who_attacked=enemy,
+                                speed=0, moving=False, heal=False,
+                                continuous_dmg=False, per_end_dmg=(False, False),
+                                disable_collide=True, stun=(False, 0),
+                                sound=(False, None, None, None), kill_collide=False,
+                                follow=(False, True), follow_self=False, follow_offset=(0, 0),
+                            ))
 
         # Basic-attack-only modifiers (Mercy Flintlock, Titan's Fang, Crit, Venom Vial, Mana Leech, Lifesteal)
         if self.is_basic_attack and attacker is not None:
@@ -1996,6 +2029,8 @@ class Item:
             elif attack_count == "titans_fang_count":
                 attack_count = (5, 3)
             elif attack_count == "flintlock_count":
+                attack_count = (5, 2)
+            elif attack_count == "siegebreaker_count":
                 attack_count = (5, 2)
             self.attack_frames = self.load_img_frames_v2(attack_frames, attack_count, starts_at_zero, size, frame_type)
             if attack_count == (5, 3) and self.attack_frames and len(self.attack_frames) > 10:

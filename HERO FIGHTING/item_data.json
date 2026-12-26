@@ -318,7 +318,14 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_04.png",
       "bonus_type": ["shatter_cleaver", "dr_pierce_per", "shatter_cleaver_base"],
       "bonus_value": [0.40, 0.35, 0.10],
-      "description": "Ignores 35% of enemy Damage Reduction.@Deals +40% damage vs shielded targets@(Temp HP or Barrier > 0), or +10% base damage."
+      "description": "Ignores 35% of enemy Damage Reduction.@Deals +40% damage vs shielded targets@(Temp HP or Barrier > 0), or +10% base damage.",
+      "attack_frames": "assets\\attacks\\water princess\\unused\\explode.PNG",
+      "attack_count": "siegebreaker_count",
+      "attack_frame_duration": 28,
+      "attack_repeat": 1,
+      "starts_at_zero": true,
+      "size": 0.45,
+      "frame_type": "spritesheet"
     },
     {
       "name": "Crimson Orb",

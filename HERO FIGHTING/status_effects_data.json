@@ -92,11 +92,11 @@
     "Water Princess": {
       "basic": {
         "Aqua Mend": {
-          "enemy_zone": {
-            "name": "Soothing Splash",
+          "self_zone": {
+            "name": "Aqua Mend",
             "is_buff": true,
             "border_mode": "solid",
-            "desc": "Bathed in healing waters that restore health on contact."
+            "desc": "Standing in healing water restoring health over 3.0 seconds."
           }
         },
         "Monsoon Torrent": {
@@ -158,11 +158,11 @@
             "border_mode": "solid",
             "desc": "Drenched by amplified torrential rainstorms dealing continuous damage."
           },
-          "Frozen": {
-            "name": "Frozen",
+          "Slowed": {
+            "name": "Slowed",
             "is_buff": false,
             "border_mode": "drain",
-            "desc": "Caught in freezing deep-sea vortices and water volleys."
+            "desc": "Slowed by 50% inside churning deep-sea vortices and water volleys."
           }
         },
         "Oceanic Renewal": {
@@ -414,6 +414,14 @@
             "border_mode": "solid",
             "desc": "Consumed by an overwhelming blast of arcane inferno."
           }
+        },
+        "Slow Burn": {
+          "debuff": {
+            "name": "Slow Burn",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Taking 20% of spell damage over 1.5s from independently stacking burns."
+          }
         }
       },
       "special": {
@@ -532,7 +540,7 @@
             "name": "Haste",
             "is_buff": true,
             "border_mode": "drain",
-            "desc": "Swift as the forest wind: +300 attack speed and +50% move speed."
+            "desc": "Swift as the forest wind: +150 attack speed and +40% move speed for 8.0s."
           }
         },
         "Magic Arrow": {
@@ -584,7 +592,7 @@
             "name": "Haste+",
             "is_buff": true,
             "border_mode": "drain",
-            "desc": "Empowered forest agility: +350 attack speed and +50% move speed."
+            "desc": "Empowered forest agility: +180 attack speed and +50% move speed for 8.0s."
           }
         },
         "Magic Arrow": {
@@ -670,7 +678,7 @@
             "name": "Spectral Veil",
             "is_buff": true,
             "border_mode": "drain",
-            "desc": "Cloaked in invisibility, untargetable and immune to incoming damage."
+            "desc": "Vanished for 6.0s and immune to damage. Basic attacks briefly expose you; casting a skill or taking damage breaks stealth."
           }
         }
       },
@@ -688,7 +696,7 @@
             "name": "Frozen",
             "is_buff": false,
             "border_mode": "drain",
-            "desc": "Numbed for an extended duration by twin phantom decoys."
+            "desc": "Numbed by twin phantom decoys exploding in a 1.5s freeze burst."
           }
         },
         "Soul Shatter": {
@@ -704,7 +712,7 @@
             "name": "Haunting Vanish",
             "is_buff": true,
             "border_mode": "drain",
-            "desc": "Vanished into the spirit realm while launching a haunting decoy."
+            "desc": "Vanished for 6.0s with an ambushing phantom decoy. Basic attacks briefly expose you; skills or damage break stealth."
           },
           "Frozen": {
             "name": "Frozen",
@@ -753,6 +761,12 @@
             "is_buff": false,
             "border_mode": "solid",
             "desc": "Engulfed by waves of eldritch cataclysmic energy."
+          },
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Slowed by eldritch pressure during Cataclysmic Burst."
           }
         }
       },
@@ -762,15 +776,21 @@
             "name": "Eldritch Flight+",
             "is_buff": true,
             "border_mode": "drain",
-            "desc": "Soaring effortlessly on empowered wings with +150% move speed."
+            "desc": "Soaring effortlessly on empowered wings with +100% move speed."
           }
         },
         "Tide of Dread": {
           "Slowed": {
             "name": "Slowed",
             "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Caught in a non-stacking pool of dread; movement slowed by 70%."
+          },
+          "enemy_zone": {
+            "name": "Tide of Dread",
+            "is_buff": false,
             "border_mode": "solid",
-            "desc": "Wading through a dark pool of dread; movement heavily slowed."
+            "desc": "Wading through an abyssal pool taking periodic dark damage."
           }
         },
         "Plague of Silence": {
@@ -793,6 +813,12 @@
             "is_buff": false,
             "border_mode": "solid",
             "desc": "Crushed beneath empowered waves of eldritch destruction."
+          },
+          "Slowed": {
+            "name": "Slowed",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Heavily slowed by amplified eldritch destruction."
           }
         }
       }
@@ -800,11 +826,17 @@
     "Phantom Assassin": {
       "basic": {
         "Step Back": {
-          "Frozen": {
-            "name": "Pinned",
+          "Slowed": {
+            "name": "Slowed",
             "is_buff": false,
             "border_mode": "drain",
-            "desc": "Caught off guard by a sudden phantom blink strike."
+            "desc": "Hampered by a crippling phantom step; movement slowed by 70%."
+          },
+          "Stunned": {
+            "name": "Stunned",
+            "is_buff": false,
+            "border_mode": "drain",
+            "desc": "Briefly interrupted by Phantom Assassin's back-step slash."
           }
         },
         "Iaido Casualty": {
@@ -832,11 +864,11 @@
       },
       "special": {
         "Step Back": {
-          "Frozen": {
-            "name": "Pinned",
+          "Slowed": {
+            "name": "Slowed",
             "is_buff": false,
             "border_mode": "drain",
-            "desc": "Pursued and pinned by an empowered shadow assault."
+            "desc": "Crippled by an empowered shadow assault; movement slowed by 70%."
           },
           "Stunned": {
             "name": "Stunned",

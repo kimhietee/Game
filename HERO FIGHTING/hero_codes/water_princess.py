@@ -79,21 +79,21 @@ class Water_Princess(Player):
         self.special_instance = [round(m * sp_mult_atk, 2) for m in self.atk_instance]
 
         # Costs & Cooldowns (Trait: Delayed mana drain with 20% reduction; 25% in Special mode)
-        self.atk1_mana_cost = 80
-        self.atk2_mana_cost = 160
-        self.atk3_mana_cost = 200
-        self.sp_mana_cost = 240
+        self.atk1_mana_cost = 100
+        self.atk2_mana_cost = 200
+        self.atk3_mana_cost = 250
+        self.sp_mana_cost = 300
 
         self.atk1_cooldown = 10000
         self.atk2_cooldown = 26000
-        self.atk3_cooldown = 40000
+        self.atk3_cooldown = 32000
         self.sp_cooldown = 65000
 
         # Raw Damage & Frame Count Setup
-        self.raw_atk1_dmg = 10
-        self.raw_atk1_dmg_2nd = 20
-        self.raw_atk2_dmg = 60
-        self.raw_atk2_dmg_2nd = 9
+        self.raw_atk1_dmg = 8
+        self.raw_atk1_dmg_2nd = 15
+        self.raw_atk2_dmg = 24
+        self.raw_atk2_dmg_2nd = 10
         self.raw_atk3_dmg = 10
         self.raw_atk3_dmg_2nd = 13
         self.raw_atk4_dmg = 15
@@ -106,7 +106,7 @@ class Water_Princess(Player):
         self.atk4_ani_count = None
 
         self.raw_sp_atk1_dmg = 12
-        self.raw_sp_atk2_dmg = 26
+        self.raw_sp_atk2_dmg = 28
         self.raw_sp_atk3_dmg = 50
         self.raw_sp_atk4_dmg = 10
         self.raw_sp_atk4_dmg_2nd = 3
@@ -118,20 +118,21 @@ class Water_Princess(Player):
         # Inherited Attack Damages
         self.atk1_damage = (self.raw_atk1_dmg / self.atk1_ani_count, 0)
         self.atk1_damage_2nd = self.raw_atk1_dmg_2nd
-        self.atk2_damage = (12.5 / 40, 0)
-        self.atk2_damage_2nd = (3 / 40, 5)
+        self.atk2_damage = (24.0 / 40, 0)
+        self.atk2_damage_2nd = (5.0 / 40, 5)
         self.atk3_damage = (15 / 25, 0)
         self.atk3_damage_2nd = 20
 
-        self.sp_damage = (20 / 35, 0)
-        self.sp_damage_2nd = (10 / 42, 20)
-        self.sp_damage_3rd = (10 / 15, 0)
+        self.sp_damage = (18.0 / 35, 0)
+        self.sp_damage_2nd = (12.0 / 42, 15)
+        self.sp_damage_3rd = (10.0 / 15, 5)
 
         self.sp_atk1_damage = 0.2
-        self.sp_atk2_damage = 0.3
-        self.sp_atk2_damage_2nd = (5 / 30, 2)
-        self.sp_atk2_damage_3rd = (2 / 15, 5)
+        self.sp_atk2_damage = 28.0 / 40
+        self.sp_atk2_damage_2nd = (5.0 / 30, 4)
+        self.sp_atk2_damage_3rd = (6.0 / 15, 5)
         self.sp_atk3_damage = (15 / 20, 0)
+        self.sp_atk4_damage = 2.4
 
         # Custom Animation & Delayed Mana States
         self.player_surf_index = 0
@@ -415,19 +416,19 @@ class Water_Princess(Player):
                 mana=self.mana,
                 mana_cost=self.mana_cost_list[0],
                 cooldown=self.atk1_cooldown,
-                damage=[self.atk1_damage_2nd, self.atk1_damage[1]],
+                damage=[self.atk1_damage_2nd, 0],
                 skill_name='Aqua Mend',
                 skill_stats={
                     'Lv': [1, 'blueviolet'],
                     'Damage': [0, 'red'],
+                    'Heal': [round(self.atk1_damage[0] * len(self.atk1), 1), 'green'],
                     'Delay': [f'{self.calculate_attack_delay(300) / 1000:.2f}s', 'white'],
-                    'Type': ['Burst / Heal', 'white'],
+                    'Type': ['Burst / Self-Heal', 'white'],
                 },
                 skill_desc=(
-                    f'Conjures a splash in front that heals enemies@'
-                    f'while unleashing a burst strike. Builds Special@'
-                    f'and drains mana over time (20% reduced cost).@'
-                    f'- Enemy Heal: {int(self.raw_atk1_dmg)} over {len(self.atk1) * 0.1:.1f}s'
+                    f'Conjures a 3.0s healing spring that restores self@health on contact while unleashing a burst strike.@'
+                    f'Drains mana over time (20% reduced cost).@'
+                    f'- Burst Damage: {int(self.atk1_damage_2nd)} | Self-Heal: {int(round(self.atk1_damage[0] * len(self.atk1)))} (3.0s)'
                 ),
             ),
             Attacks(
@@ -437,7 +438,7 @@ class Water_Princess(Player):
                 mana_cost=self.mana_cost_list[1],
                 cooldown=self.atk2_cooldown,
                 damage=[
-                    2 * (self.atk2_damage[0] * len(self.atk2_rain))
+                    (self.atk2_damage[0] * len(self.atk2_rain))
                     + (self.atk2_damage_2nd[0] * len(self.atk2)),
                     self.atk2_damage_2nd[1],
                 ],
@@ -449,10 +450,9 @@ class Water_Princess(Player):
                 },
                 skill_desc=(
                     'Summons 2 heavy rainstorms and 5 circling water@'
-                    'vortices across the arena, damaging enemies@'
-                    'caught in the storm. Drains mana over time.@'
-                    '- Rainstorms: 2 (25 total) | Vortices: 5 (8 dmg each)@'
-                    '- Shown damage: 2 rains + 1 vortex hit'
+                    'vortices across the arena (waves do not stack).@'
+                    '- Rainstorms: 24 | Vortices: 10 (Total: 34)@'
+                    '- Drains mana over time (20% reduced cost)'
                 ),
             ),
             Attacks(
@@ -557,13 +557,13 @@ class Water_Princess(Player):
                     'Lv': [2, 'magenta'],
                     'Damage': [0, 'red'],
                     'Type': ['Freeze / Stun', 'white'],
+                    'Duration': ['2.0s', 'white'],
                 },
                 skill_desc=(
                     f'Launches a freezing water surge and burst@'
                     f'slash in front, stunning and freezing enemies.@'
                     f'Drains mana over time (25% reduced cost).@'
-                    f'- Surge DoT: {self.sp_atk1_damage * len(self.sp_atk1):.0f} over {len(self.sp_atk1) * 0.1:.1f}s@'
-                    f'- Burst Damage: {int(self.atk1_damage_2nd)}'
+                    f'- Surge DoT: {self.sp_atk1_damage * len(self.sp_atk1):.0f} | Burst: {int(self.atk1_damage_2nd)} | Freeze: 2.0s'
                 ),
             ),
             Attacks(
@@ -573,23 +573,22 @@ class Water_Princess(Player):
                 mana_cost=self.mana_cost_list[1],
                 cooldown=self.atk2_cooldown,
                 damage=[
-                    2 * (self.sp_atk2_damage * len(self.atk2_rain))
+                    (self.sp_atk2_damage * len(self.atk2_rain))
                     + (self.sp_atk2_damage_2nd[0] * len(self.sp_atk2))
-                    + 2 * (self.sp_atk2_damage_3rd[0] * len(self.watershot)),
-                    self.sp_atk2_damage_2nd[1] + 2 * self.sp_atk2_damage_3rd[1],
+                    + (self.sp_atk2_damage_3rd[0] * len(self.watershot)),
+                    self.sp_atk2_damage_2nd[1] + self.sp_atk2_damage_3rd[1],
                 ],
                 skill_name='Abyssal Deluge',
                 skill_stats={
                     'Lv': [2, 'magenta'],
                     'Damage': [0, 'red'],
-                    'Type': ['AoE / Freeze', 'white'],
+                    'Type': ['AoE / Slow', 'white'],
                 },
                 skill_desc=(
-                    'Calls down amplified rainstorms, 5 freezing@'
-                    'vortices, and 10 rapid water shots across the@'
-                    'arena. Freezes enemies in contact.@'
-                    '- 2 rains (24) | 5 vortices (7 ea) | 10 shots (7 ea)@'
-                    '- Shown damage: 1 lane (2 rains + 1 vortex + 2 shots)'
+                    'Calls down amplified rainstorms, 5 water@'
+                    'vortices, and 10 rapid water shots (waves do@'
+                    'not stack). Slows enemies by 50% on contact.@'
+                    '- Rains: 28 | Vortex: 9 | Shot: 11 (Total: 48)'
                 ),
             ),
             Attacks(
@@ -626,8 +625,8 @@ class Water_Princess(Player):
                     (self.sp_damage[0] * len(self.sp))
                     + (self.sp_damage_2nd[0] * len(self.sp1))
                     + (self.sp_damage_3rd[0] * len(self.sp2))
-                    + 2 * self.sp_atk2_damage_3rd[1],
-                    self.sp_damage_2nd[1],
+                    + 12.0,
+                    self.sp_damage_2nd[1] + self.sp_damage_3rd[1],
                 ],
                 skill_name='Maelstrom Surge',
                 skill_stats={
@@ -637,9 +636,9 @@ class Water_Princess(Player):
                     'Type': ['Freeze / Stun', 'white'],
                 },
                 skill_desc=(
-                    'Unleashes twin freezing surges, an advancing@'
-                    'spiral, a distant crash, and 5 water-shot volleys@'
-                    'that freeze and stun enemies across the lane.@'
+                    'Unleashes twin non-stacking freezing surges,@'
+                    'an advancing spiral, a distant crash, and@'
+                    '5 water-shot volleys (~2.0s Freeze & Stun).@'
                     '- Grants invulnerability during cast@'
                     '- Drains mana over time (25% reduced cost)'
                 ),
@@ -662,6 +661,8 @@ class Water_Princess(Player):
             ),
         ]
 
+        self.bind_skill_hero_refs()
+
         self.skill_iframes_config = {
             'attacking1': False,
             'attacking2': False,
@@ -671,6 +672,9 @@ class Water_Princess(Player):
 
     def draw_movement_status(self, screen, display=True):
         super().draw_movement_status(screen, display)
+
+    def get_effective_mana_cost(self, base_cost, is_special=False):
+        return round(float(base_cost) * (0.75 if is_special else 0.80), 1)
 
     def update_mana_values(self):
         self.mana_mult = 0.2 if not self.special_active else 0.25
@@ -716,7 +720,7 @@ class Water_Princess(Player):
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 0):
                     for i in [
-                        (80, 40, 100, self.atk1_damage[0], self.atk1_damage[1], self.atk1_sound, False, 0.4, 0.4, True, True, True, True, (self.atk1, self.atk1)),
+                        (80, 40, 75, self.atk1_damage[0], self.atk1_damage[1], self.atk1_sound, False, 0.4, 0.4, True, False, True, True, (self.atk1, self.atk1)),
                         (70, 80, 100, self.atk1_damage_2nd, 0, self.atk2_sound, True, 0.7, 0.6, False, False, False, False, (self.basic_slash, self.basic_slash_flipped)),
                     ]:
                         attack_display.add(Attack_Display(
@@ -736,10 +740,11 @@ class Water_Princess(Player):
                             hitbox_scale_x=i[7],
                             hitbox_scale_y=i[8],
                             heal=i[9],
-                            heal_enemy=i[10],
+                            heal_enemy=False,
+                            heal_allies=False,
                             continuous_dmg=i[11],
                             consume_mana=[i[12], self.atk1_mana_consume],
-                            status_effect='enemy_zone' if i[10] else None,
+                            status_effect='self_zone' if i[9] else None,
                         ))
 
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
@@ -748,8 +753,8 @@ class Water_Princess(Player):
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 0):
                     for i in [
-                        (80, 40, 100, self.sp_atk1_damage, 0, self.atk1_sound, False, 0.2, 0.4, False, False, True, True, (self.sp_atk1, self.sp_atk1)),
-                        (70, 80, 100, self.atk1_damage_2nd, 0, self.sp_sound, True, 0.7, 1.2, False, False, False, False, (self.basic_slash, self.basic_slash_flipped)),
+                        (80, 40, 80, self.sp_atk1_damage, 0, self.atk1_sound, False, 0.2, 0.4, False, False, True, True, (self.sp_atk1, self.sp_atk1)),
+                        (70, 80, 80, self.atk1_damage_2nd, 0, self.sp_sound, True, 0.7, 1.2, False, False, False, False, (self.basic_slash, self.basic_slash_flipped)),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i[0], True),
@@ -773,6 +778,7 @@ class Water_Princess(Player):
                             stun=(i[11], 0),
                             consume_mana=[i[12], self.atk1_special_mana_consume],
                             stop_movement=(True, 1, 2),
+                            status_effect='enemy_zone' if i[11] else None,
                         ))
 
                     self.reset_skill_cooldown(self.attacks_special, 0, current_time)
@@ -781,6 +787,8 @@ class Water_Princess(Player):
         elif self.is_pressing(hotkey2) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 1):
+                    s2_rain_dg = f"wp_s2_rain_{id(self)}_{current_time}"
+                    s2_vortex_dg = f"wp_s2_vortex_{id(self)}_{current_time}"
                     for i in [(300, True), (1000, False)]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', 350, True),
@@ -799,6 +807,8 @@ class Water_Princess(Player):
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
                             consume_mana=[i[1], self.atk2_mana_consume],
+                            damage_group_id=s2_rain_dg,
+                            damage_group_mode='frame',
                             status_effect='enemy_zone',
                         ))
 
@@ -819,6 +829,8 @@ class Water_Princess(Player):
                             sound=(True, self.atk1_sound, None, None),
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
+                            damage_group_id=s2_vortex_dg,
+                            damage_group_mode='frame',
                             status_effect='enemy_zone',
                         ))
 
@@ -827,6 +839,10 @@ class Water_Princess(Player):
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 1):
+                    sp_s2_rain_dg = f"wp_sp_s2_rain_{id(self)}_{current_time}"
+                    sp_s2_vortex_dg = f"wp_sp_s2_vortex_{id(self)}_{current_time}"
+                    sp_s2_shot_dg = f"wp_sp_s2_shot_{id(self)}_{current_time}"
+                    sp_s2_slow_grp = f"wp_sp_s2_slow_{id(self)}_{current_time}"
                     for i in [(300, True), (1000, False)]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', 350, True),
@@ -845,6 +861,8 @@ class Water_Princess(Player):
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
                             consume_mana=[i[1], self.atk2_special_mana_consume],
+                            damage_group_id=sp_s2_rain_dg,
+                            damage_group_mode='frame',
                             status_effect='enemy_zone',
                         ))
 
@@ -865,7 +883,11 @@ class Water_Princess(Player):
                             sound=(True, self.atk1_sound, None, None),
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
-                            stop_movement=(True, 1, 1),
+                            stop_movement=(True, 3, 1, 0.5),
+                            damage_group_id=sp_s2_vortex_dg,
+                            damage_group_mode='frame',
+                            slow_group_id=sp_s2_slow_grp,
+                            status_effect='enemy_zone',
                         ))
 
                     for i in [(300, 510), (1300, 680), (1800, 0), (2300, 340), (2800, 170)]:
@@ -885,7 +907,11 @@ class Water_Princess(Player):
                             sound=(True, self.atk1_sound, None, None),
                             hitbox_scale_x=0.7,
                             hitbox_scale_y=0.7,
-                            stop_movement=(True, 1, 1),
+                            stop_movement=(True, 3, 1, 0.5),
+                            damage_group_id=sp_s2_shot_dg,
+                            damage_group_mode='frame',
+                            slow_group_id=sp_s2_slow_grp,
+                            status_effect='enemy_zone',
                         ))
 
                     for i in [(600, 680), (1600, 510), (1900, 0), (2200, 170), (2500, 340)]:
@@ -905,7 +931,11 @@ class Water_Princess(Player):
                             sound=(False, None, None, None),
                             hitbox_scale_x=0.7,
                             hitbox_scale_y=0.7,
-                            stop_movement=(True, 1, 1),
+                            stop_movement=(True, 3, 1, 0.5),
+                            damage_group_id=sp_s2_shot_dg,
+                            damage_group_mode='frame',
+                            slow_group_id=sp_s2_slow_grp,
+                            status_effect='enemy_zone',
                         ))
 
                     self.reset_skill_cooldown(self.attacks_special, 1, current_time)
@@ -1036,9 +1066,9 @@ class Water_Princess(Player):
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 3):
                     for i in [
-                        (self.sp, 100, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage),
-                        (self.sp1, 40, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd),
-                        (self.sp2, 80, (120, 60), (True, 5), (True, 1500), (0.3, 0.5), False, self.sp_damage_3rd),
+                        (self.sp, 58, (130, -100), (False, 0), (True, 150), (0.55, 0.5), True, self.sp_damage),
+                        (self.sp1, 36, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd),
+                        (self.sp2, 60, (120, 60), (True, 5), (True, 1050), (0.3, 0.5), False, self.sp_damage_3rd),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i[2][0], True),
@@ -1065,12 +1095,14 @@ class Water_Princess(Player):
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 3):
+                    sp_s4_bubble_dg = f"wp_sp_s4_bubble_{id(self)}_{current_time}"
+                    sp_s4_shot_dg = f"wp_sp_s4_shot_{id(self)}_{current_time}"
                     for i in [
-                        (self.sp, 100, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage, (False, 0)),
-                        (self.sp_atk4, 50, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage, (False, 0)),
-                        (self.sp_atk4, 50, (550, -100), (False, 0), (True, 1600), (0.55, 0.5), False, self.sp_damage, (False, 0)),
-                        (self.sp1, 40, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd, (True, 4.5)),
-                        (self.sp2, 80, (550, 60), (True, 5), (True, 1500), (0.3, 0.5), False, self.sp_damage_3rd, (False, 0)),
+                        (self.sp, 58, (130, -100), (False, 0), (True, 150), (0.55, 0.5), True, self.sp_damage, (False, 0), True),
+                        (self.sp_atk4, 58, (130, -100), (False, 0), (True, 150), (0.55, 0.5), True, self.sp_damage, (False, 0), True),
+                        (self.sp_atk4, 58, (550, -100), (False, 0), (True, 1050), (0.55, 0.5), False, self.sp_damage, (False, 0), True),
+                        (self.sp1, 36, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd, (True, 4.5), False),
+                        (self.sp2, 60, (550, 60), (True, 5), (True, 1050), (0.3, 0.5), False, self.sp_damage_3rd, (False, 0), False),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i[2][0], True),
@@ -1091,6 +1123,8 @@ class Water_Princess(Player):
                             consume_mana=[i[6], self.atk4_special_mana_consume / 2],
                             moving=i[8][0],
                             stop_movement=(True, 1, 2),
+                            damage_group_id=sp_s4_bubble_dg if i[9] else None,
+                            damage_group_mode='frame',
                         ))
 
                     for i in [(100, 130 * 1.23), (300, 191.1 * 1.23), (700, 275 * 1.23), (1100, 369.5 * 1.23), (1500, 550 * 1.23)]:
@@ -1101,8 +1135,8 @@ class Water_Princess(Player):
                             frame_duration=40,
                             repeat_animation=1,
                             speed=0,
-                            dmg=self.sp_atk2_damage_3rd[1],
-                            final_dmg=self.sp_atk2_damage_3rd[1],
+                            dmg=self.sp_atk4_damage,
+                            final_dmg=0,
                             who_attacks=self,
                             who_attacked=self.enemy,
                             moving=True,
@@ -1110,6 +1144,8 @@ class Water_Princess(Player):
                             sound=(True if i[0] <= 100 else False, self.sound_2, self.sound_1, self.sound_3),
                             hitbox_scale_x=0.7,
                             hitbox_scale_y=0.7,
+                            damage_group_id=sp_s4_shot_dg,
+                            damage_group_mode='frame',
                         ))
 
                     self.reset_skill_cooldown(self.attacks_special, 3, current_time)
@@ -1264,9 +1300,9 @@ class Water_Princess(Player):
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):
             if self.health != 0:
-                if not DISABLE_MANA_REGEN:
+                if not global_vars.DISABLE_MANA_REGEN:
                     self.mana += self.mana_regen
-                if not DISABLE_HEAL_REGEN:
+                if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:
                 self.health = 0

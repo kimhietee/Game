@@ -81,22 +81,22 @@ class Phantom_Assassin(Player):
         self.atk1_mana_cost = 40
         self.atk2_mana_cost = 70
         self.atk3_mana_cost = 90
-        self.sp_mana_cost = 125
+        self.sp_mana_cost = 150
         
         self.atk1_cooldown = 8000
         self.atk2_cooldown = 15000
         self.atk3_cooldown = 20000
-        self.atk4_cooldown = 32000
+        self.atk4_cooldown = 45000
                 
         self.sp_atk1_mana_cost = 40
         self.sp_atk2_mana_cost = 70
         self.sp_atk3_mana_cost = 90
-        self.sp_atk4_mana_cost = 125
+        self.sp_atk4_mana_cost = 150
 
         self.special_atk1_cooldown = 8000
         self.special_atk2_cooldown = 12000
         self.special_atk3_cooldown = 18000
-        self.special_atk4_cooldown = 30000
+        self.special_atk4_cooldown = 45000
 
         self.void_slash_hitbox_size_modifier = 0.4
         self.void_slash_cast_range = 30
@@ -118,11 +118,11 @@ class Phantom_Assassin(Player):
         self.iaido_speed = 50
         self.thousan_cuts_speed = 80
 
-        self.step_back_stun_duration = 1000
+        self.step_back_stun_duration = 1500
         self.iaido_stun_duration = 1300
         self.thousan_cuts_airborne_duration = 1300
 
-        self.special_step_back_stun_duration = 700
+        self.special_step_back_stun_duration = 1500
 
         
 
@@ -134,12 +134,12 @@ class Phantom_Assassin(Player):
             'atk1dmg': (self.void_slash_damage, 0), # 12
             'atk2dmg': (14, 5), # 19
             'atk3dmg': (20, 5), # 25
-            'atk4dmg': (40, 0), #
+            'atk4dmg': (42, 0), #
 
             'atk5dmg': (self.void_slash_damage * self.secondary_void_slash_damage_multiplier, 0), # 12 * 0.7(8.4) = 20.4
             'atk6dmg': (15, 10), # 25
             'atk7dmg': (25, 5), # 30
-            'atk8dmg': (45, 0), # 
+            'atk8dmg': (47, 0), # 
 
             # For projectile damage
             #'sample': 20
@@ -446,7 +446,7 @@ class Phantom_Assassin(Player):
                 cooldown = self.atk2_cooldown, damage=[self.base_damage['atk2dmg'][0], self.base_damage['atk2dmg'][1]],
                 skill_name='Step Back',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0 , 'red'], 'Dash max distance': [f'{self.step_back_max_distance}' + ' units', 'green']},
-                skill_desc=f'Counters opening from behind, sliding@backwards to slash the enemy off guard@- Stun duration: {(self.step_back_stun_duration)/1000:.1f}'
+                skill_desc=f'Counters opening from behind, sliding@backwards to slash the enemy off guard.@- Slow: 70% ({(self.step_back_stun_duration)/1000:.1f}s) | Brief stun on hit'
             ),
             Attacks(
                 skill_rect = self.skill_3_rect,
@@ -457,7 +457,7 @@ class Phantom_Assassin(Player):
                 cooldown = self.atk3_cooldown, damage=[self.base_damage['atk3dmg'][0], self.base_damage['atk3dmg'][1]],
                 skill_name='Iaido Casualty',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0 , 'red'], 'Dash max distance': [f'{self.iaido_max_distance}' + ' units', 'green']},
-                skill_desc=f'Warps reality on cast, slashes through@the enemy. After a short delay, the@damage is then dealt.@- Stun duration: {(self.iaido_stun_duration + self.iaido_delay)/1000:.1f}'
+                skill_desc=f'Warps reality on cast, slashes through@the enemy. After a short delay, the@damage is then dealt.@- Freeze duration: 1.0s ({self.iaido_delay/1000:.1f}s cast delay)'
             ),
             Attacks(
                 skill_rect = self.skill_4_rect,
@@ -513,7 +513,7 @@ class Phantom_Assassin(Player):
                 cooldown = self.special_atk2_cooldown, damage=[self.base_damage['atk6dmg'][0], self.base_damage['atk6dmg'][1]],
                 skill_name='Step Back',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red'], 'Dash max distance': [f'{self.step_back_max_distance}' + ' units', 'green']},
-                skill_desc=f'Counters opening from behind, sliding@backwards to slash the enemy off guard.@Knocks the enemy in opposite direction.@- Stun duration: {(self.special_step_back_stun_duration)/1000:.1f}'
+                skill_desc=f'Counters opening from behind, sliding@backwards to slash and launch the enemy.@- Slow: 70% ({(self.special_step_back_stun_duration)/1000:.1f}s) | Brief stun on hit'
             ),
             Attacks(
                 skill_rect = self.special_skill_3_rect,
@@ -524,7 +524,7 @@ class Phantom_Assassin(Player):
                 cooldown = self.special_atk3_cooldown, damage=[self.base_damage['atk7dmg'][0], self.base_damage['atk7dmg'][1]],
                 skill_name='Iaijutsu',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red'], 'Dash max distance': [f'{self.iaido_max_distance}' + ' units', 'green']},
-                skill_desc=f'Warps reality on cast, slashes through@the enemy. After a short delay, the@damage is then dealt.@- Stun duration: {(self.iaido_stun_duration + self.iaido_delay)/1000:.1f}'
+                skill_desc=f'Warps reality on cast, slashes through@the enemy. After a short delay, the@damage is then dealt.@- Freeze duration: 1.0s ({self.iaido_delay/1000:.1f}s cast delay)'
             ),
             Attacks(
                 skill_rect = self.special_skill_4_rect,
@@ -715,7 +715,7 @@ class Phantom_Assassin(Player):
         elif self.is_pressing(hotkey2) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 1):
-                    
+                    s2_slow_grp = f"pa_s2_slow_{id(self)}_{current_time}"
                     frame_duration, repeat_animation = self.skill_duration(
                         set_mode = ('seconds', self.step_back_stun_duration),
                         frame_count = self.count_atk_frames(self.atk6),
@@ -741,7 +741,9 @@ class Phantom_Assassin(Player):
                         sound=(True, self.sound2, None, None),
                         follow=(False,True),
                         follow_self=True,
-                        stop_movement=(True, 1, 2),
+                        stop_movement=(True, 3, 2, 0.3),
+                        stun=(True, 10),
+                        slow_group_id=s2_slow_grp,
 
 
                         hitbox_scale_x=0.2,
@@ -762,7 +764,8 @@ class Phantom_Assassin(Player):
                                 'moving': False,
                                 'sound': (True, self.sound2, None, None),
                                 'delay': (False, 0),
-                                'stop_movement': (True, 1, 2),
+                                'stop_movement': (True, 3, 2, 0.3),
+                                'slow_group_id': s2_slow_grp,
                                 'follow': (False, True),
                                 'follow_offset': (0, 0),
                                 'hitbox_scale_x': 0.3,
@@ -782,6 +785,7 @@ class Phantom_Assassin(Player):
                     
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 1):
+                    sp_s2_slow_grp = f"pa_sp_s2_slow_{id(self)}_{current_time}"
                     frame_duration, repeat_animation = self.skill_duration(
                         set_mode = ('seconds', self.special_step_back_stun_duration),
                         frame_count = self.count_atk_frames(self.atk7),
@@ -807,7 +811,8 @@ class Phantom_Assassin(Player):
                         sound=(True, self.sound2, None, None),
                         follow=(False,True),
                         follow_self=True,
-                        stop_movement=(True, 1, 2),
+                        stop_movement=(True, 3, 2, 0.3),
+                        slow_group_id=sp_s2_slow_grp,
 
 
                         hitbox_scale_x=0.2,
@@ -829,9 +834,10 @@ class Phantom_Assassin(Player):
                                 'continuous_dmg': True,
                                 'sound': (True, self.sound2, None, None),
                                 'delay': (False, 0),
-                                'stop_movement': (True, 1, 2),
+                                'stop_movement': (True, 3, 2, 0.3),
                                 # 'follow': (False, True),
                                 'stun':(True, 10),
+                                'slow_group_id': sp_s2_slow_grp,
                                 'follow_offset': (0, 0),
                                 'hitbox_scale_x': 0.3,
                                 'hitbox_scale_y': 0.4,
@@ -1360,9 +1366,9 @@ class Phantom_Assassin(Player):
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):
             if self.health != 0:
-                if not DISABLE_MANA_REGEN:
+                if not global_vars.DISABLE_MANA_REGEN:
                     self.mana += self.mana_regen
-                if not DISABLE_HEAL_REGEN:
+                if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:
                 self.health = 0

@@ -16,9 +16,9 @@ from global_vars import (
 class Fire_Wizard(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
-        "str": 40,
-        "int": 40,
-        "agi": 26,
+        "str": 36,
+        "int": 46,
+        "agi": 22,
         "base_atk": 0.1,
         "atk_time": 1750,
         "atk_spd_mod": 0.5,
@@ -41,10 +41,12 @@ class Fire_Wizard(Player):
         
         # ----- Hero Specifications -----
         # Stats
-        self.strength = 40
-        self.intelligence = 40
-        self.agility = 26 # real agility = 27
-        
+        self.strength = 36
+        self.intelligence = 46
+        self.agility = 22
+        self.has_slow_burn_trait = True
+        self.cast_animation_speed = 88
+
         self.base_health_regen = 0.8
         self.base_mana_regen = 5.45
         self.base_attack_damage = 0.1
@@ -65,7 +67,7 @@ class Fire_Wizard(Player):
         self.sp_atk1_mana_cost = 50
         self.sp_atk2_mana_cost = 80
         self.sp_atk3_mana_cost = 80  # 100 - 20%
-        self.sp_atk4_mana_cost = 160 # 200 - 20%
+        self.sp_atk4_mana_cost = 200
         
         self.atk1_cooldown = 7000
         self.atk2_cooldown = 10000
@@ -75,7 +77,7 @@ class Fire_Wizard(Player):
         self.special_atk1_cooldown = 7000
         self.special_atk2_cooldown = 18000 # 5000 + 13000
         self.special_atk3_cooldown = 26000
-        self.special_atk4_cooldown = 60000
+        self.special_atk4_cooldown = 70000
 
         # Projectile & Skill Settings
         self.fireball_cast_range = 20
@@ -104,21 +106,22 @@ class Fire_Wizard(Player):
         self.fire_spire_frame_duration = 60
         self.fire_spire_damage_mult = 0.7
         
-        self.fire_blast_count = [-1000, -500, 0, 500, 1000]
+        self.fire_blast_count = [360, 720, 1080, 1440]  # 4 trailing Fireblast delays (ms after fireball launch)
         self.fire_blast_damage_mult = 0.9
 
-        # Damage Setup (Applying the 10% multiplier directly here to match PA's static base_damage approach)
-        dmg_mult = 0.1
+        # Damage Setup (Trait: +14% Spell Power; 80% instant + 20% Slow Burn over 1.5s)
+        dmg_mult = 0.14
         self.base_damage = {
-            'atk1dmg': (13 + (13 * dmg_mult), 0),
-            'atk2dmg': (20 + (20 * dmg_mult), 0),
-            'atk3dmg': (40 + (40 * dmg_mult), 0),
-            'atk4dmg': (50 + (50 * dmg_mult), 10 + (10 * dmg_mult)),
+            'atk1dmg': (13 * (1 + dmg_mult), 0),
+            'atk2dmg': (20 * (1 + dmg_mult), 0),
+            'atk3dmg': (40 * (1 + dmg_mult), 0),
+            'atk4dmg': (50 * (1 + dmg_mult), 10 * (1 + dmg_mult)),
 
-            'sp_atk1dmg': ((13 * self.special_fireball_damage_mult) * 1.1, 0),
-            'sp_atk2dmg': ((20 * self.special_fire_damage_mult) * 1.1, 0),
-            'sp_atk3dmg': ((40 * self.fire_spire_damage_mult) * 1.1, 0),
-            'sp_atk4dmg': ((50 * self.fire_blast_damage_mult) * 1.1, (10 * self.fire_blast_damage_mult) * 1.1)
+            'sp_atk1dmg': ((13 * self.special_fireball_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk2dmg': ((20 * self.special_fire_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk3dmg': ((40 * self.fire_spire_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk4dmg': (39 * (1 + dmg_mult), 9 * (1 + dmg_mult)),
+            'sp_atk4dmg_2nd': (18 * (1 + dmg_mult), (14 * (1 + dmg_mult)) / 22.0),
         }
 
         # Sound Effects
@@ -164,6 +167,10 @@ class Fire_Wizard(Player):
         # Load Attack Frames (Using Fire Wizard specific loading methods)
         self.atk1 = self.load_img_frames_tile_method(atk1[0], atk1[1], atk1[2], atk1[3])
         self.atk1_flipped = self.load_img_frames_flipped_tile_method(atk1[0], atk1[1], atk1[2], atk1[3])
+        self.atk1_giant = self.load_img_frames_tile_method(atk1[0], atk1[1], atk1[2], 5.5)
+        self.atk1_giant_flipped = self.load_img_frames_flipped_tile_method(atk1[0], atk1[1], atk1[2], 5.5)
+        _aura_surf = pygame.Surface((220, 220), pygame.SRCALPHA)
+        self.giant_aura_frames = [_aura_surf] * 10
         self.atk2 = self.load_img_frames_numbering_method(atk2[0], atk2[1], atk2[2], atk2[3])
         self.atk3 = self.load_img_frames_numbering_method_simple(atk3[0], atk3[1], atk3[2], atk3[3])
         self.sp = self.load_img_frames_numbering_method(sp_atk[0], sp_atk[1], sp_atk[2], sp_atk[3])
@@ -227,6 +234,7 @@ class Fire_Wizard(Player):
         self.sp_atk2_damage = (self.dmg_per_frame(self.base_damage['sp_atk2dmg'][0], self.atk2), self.base_damage['sp_atk2dmg'][1])
         self.sp_atk3_damage = (self.dmg_per_frame(self.base_damage['sp_atk3dmg'][0], self.atk3), self.base_damage['sp_atk3dmg'][1])
         self.sp_atk4_damage = (self.dmg_per_frame(self.base_damage['sp_atk4dmg'][0], self.sp), self.base_damage['sp_atk4dmg'][1])
+        self.sp_atk4_damage_2nd = (self.base_damage['sp_atk4dmg_2nd'][0], self.base_damage['sp_atk4dmg_2nd'][1])
 
         # Distances 
         self.fireball_hitbox_size = self.calculate_hitbox_size(self.atk1, self.fireball_hitbox_size_modifier)
@@ -303,7 +311,7 @@ class Fire_Wizard(Player):
                 skill_rect=self.special_rect, skill_img=special_icon, mana=0, mana_cost=0, special_skill=True, cooldown=0,
                 skill_name='Activate Special',
                 skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS-1)*100,1)}%', 'green'], 'Move Speed': ['+ 10%', 'green'], 'Duration': ['20s', 'white']},
-                skill_desc='Provides unique buffs and abilities to hero.'
+                skill_desc='Provides unique buffs and empowered spells.@Trait: +14% Spell Power; spells split 20%@damage into a stacking Slow Burn (1.5s).'
             )
         ]
 
@@ -333,10 +341,11 @@ class Fire_Wizard(Player):
             ),
             Attacks(
                 skill_rect=self.special_skill_4_rect, skill_img=special_skill_4_icon, mana=self.mana,
-                mana_cost=self.special_mana_cost_list[3], cooldown=self.special_atk4_cooldown, damage=[self.base_damage['sp_atk4dmg'][0], self.base_damage['sp_atk4dmg'][1]],
+                mana_cost=self.special_mana_cost_list[3], cooldown=self.special_atk4_cooldown,
+                damage=[self.base_damage['sp_atk4dmg_2nd'][0] + self.base_damage['sp_atk4dmg'][0], self.base_damage['sp_atk4dmg'][1]],
                 skill_name='Fireblast',
-                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red']},
-                skill_desc=f'Casts multiple fireblasts in whole area.@- Fireblast count: {len(self.fire_blast_count)}@- Damage per fireblast: {self.fire_blast_damage_mult*100:.0f}%'
+                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red'], 'Distance': ['~620 units', 'green']},
+                skill_desc=f'Launches a massive forward fireball with a burning aura,@leaving {len(self.fire_blast_count)} trailing non-stacking Fireblasts behind it.@Every spell applies +14% Spell Power & Slow Burn.'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -352,6 +361,23 @@ class Fire_Wizard(Player):
             'attacking3': False,  
             'sp_attacking': True,      
         }
+
+    def _run_fast_cast(self, fn, animation_speed=0):
+        prev = self.default_animation_speed
+        self.default_animation_speed = self.cast_animation_speed
+        try:
+            fn(animation_speed)
+        finally:
+            self.default_animation_speed = prev
+
+    def atk1_animation(self, animation_speed=0):
+        self._run_fast_cast(super().atk1_animation, animation_speed)
+
+    def atk2_animation(self, animation_speed=0):
+        self._run_fast_cast(super().atk2_animation, animation_speed)
+
+    def atk3_animation(self, animation_speed=0):
+        self._run_fast_cast(super().atk3_animation, animation_speed)
 
     def input(self, hotkey1, hotkey2, hotkey3, hotkey4, right_hotkey, left_hotkey, jump_hotkey, basic_hotkey, special_hotkey):
         self.keys = pygame.key.get_pressed()
@@ -388,7 +414,7 @@ class Fire_Wizard(Player):
                         who_attacks=self,
                         who_attacked=self.enemy,
                         moving=True,
-                        delay=(True, 800),
+                        delay=(True, 580),
                         sound=(True, self.atk1_sound, None, None),
                         hitbox_scale_x=self.fireball_hitbox_size_modifier,
                         hitbox_scale_y=self.fireball_hitbox_size_modifier
@@ -414,7 +440,7 @@ class Fire_Wizard(Player):
                             who_attacked=self.enemy,
                             moving=True,
                             sound=(True, self.atk1_sound, None, None),
-                            delay=(True, 750 + i * self.special_fire_delay_interval),
+                            delay=(True, 540 + i * self.special_fire_delay_interval),
                             hitbox_scale_x=self.fireball_hitbox_size_modifier,
                             hitbox_scale_y=self.fireball_hitbox_size_modifier
                         ))
@@ -439,7 +465,7 @@ class Fire_Wizard(Player):
                             final_dmg=self.atk2_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
-                            delay=(True, 800),
+                            delay=(True, 580),
                             sound=(True, self.atk2_sound, None, None),
                             status_effect='enemy_zone',
                             damage_group_id=_fw_s2_group
@@ -463,7 +489,7 @@ class Fire_Wizard(Player):
                             final_dmg=self.sp_atk2_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
-                            delay=(True, 800),
+                            delay=(True, 580),
                             status_effect='enemy_zone',
                             damage_group_id=_fw_s2_group
                         ))
@@ -487,7 +513,7 @@ class Fire_Wizard(Player):
                         final_dmg=self.atk3_damage[1],
                         who_attacks=self,
                         who_attacked=self.enemy,
-                        delay=(True, 800),
+                        delay=(True, 580),
                         sound=(True, self.atk3_sound, None, None),
                         status_effect='enemy_zone'
                     ))
@@ -512,7 +538,7 @@ class Fire_Wizard(Player):
                         moving=True,
                         continuous_dmg=True,
                         sound=(True, self.atk3_sound, None, None),
-                        delay=(True, 800),
+                        delay=(True, 580),
                         status_effect='enemy_zone'
                     ))
                     
@@ -544,22 +570,76 @@ class Fire_Wizard(Player):
                     
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 3):
-                    for i in self.fire_blast_count:
+                    launch_delay = 300
+                    fb_speed = 6.5
+                    dir_sign = 1 if self.facing_right else -1
+                    fb_start_x = self.attack_position(self.rect, 'x', 20, True)
+                    fb_y = self.attack_position(self.rect, 'y', -20, False)
+
+                    # 1) Giant Fireball (single pass, never repeats)
+                    attack_display.add(Attack_Display(
+                        x=fb_start_x,
+                        y=fb_y,
+                        frames=self.attack_frame_count(self.atk1_giant, self.atk1_giant_flipped),
+                        frame_duration=160,
+                        repeat_animation=1,
+                        speed=dir_sign * fb_speed,
+                        dmg=self.sp_atk4_damage_2nd[0],
+                        final_dmg=0,
+                        who_attacks=self,
+                        who_attacked=self.enemy,
+                        moving=True,
+                        delay=(True, launch_delay),
+                        sound=(True, self.atk1_sound, None, None),
+                        hitbox_scale_x=0.45,
+                        hitbox_scale_y=0.45,
+                    ))
+
+                    # 2) Continuous burning aura moving along with Giant Fireball
+                    attack_display.add(Attack_Display(
+                        x=fb_start_x,
+                        y=fb_y,
+                        frames=self.giant_aura_frames,
+                        frame_duration=160,
+                        repeat_animation=1,
+                        speed=dir_sign * fb_speed,
+                        dmg=self.sp_atk4_damage_2nd[1],
+                        final_dmg=0,
+                        who_attacks=self,
+                        who_attacked=self.enemy,
+                        moving=True,
+                        continuous_dmg=True,
+                        delay=(True, launch_delay),
+                        hitbox_scale_x=0.6,
+                        hitbox_scale_y=0.6,
+                        status_effect='enemy_zone',
+                    ))
+
+                    # 3) 4 trailing non-stacking Fireblasts spawned 70px behind the Giant Fireball
+                    _fw_s4_group = f"fw_sp4_{id(self)}_{current_time}"
+                    arena_w = getattr(global_vars, 'width', 1280)
+                    blast_y = self.attack_position(self.rect, 'y', -100, False)
+                    for d_ms in self.fire_blast_count:
+                        traveled = fb_speed * (d_ms / 16.67)
+                        spawn_offset = max(20.0, traveled - 70.0)
+                        bx = max(40.0, min(arena_w - 40.0, fb_start_x + dir_sign * spawn_offset))
                         attack_display.add(Attack_Display(
-                            x=self.attack_position(self.rect, 'x', i, True),
-                            y=self.attack_position(self.rect, 'y', -100, False),
+                            x=bx,
+                            y=blast_y,
                             frames=self.attack_frame_count(self.sp),
                             frame_duration=80,
                             repeat_animation=1,
-                            speed=5 if self.facing_right else -5,
+                            speed=0,
                             dmg=self.sp_atk4_damage[0],
                             final_dmg=self.sp_atk4_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
+                            delay=(True, launch_delay + d_ms),
                             sound=(True, self.sp_sound, None, None),
-                            status_effect='enemy_zone'
+                            status_effect='enemy_zone',
+                            damage_group_id=_fw_s4_group,
                         ))
-                        
+
                     self.consume_mana(self.attacks_special, 3)
                     self.reset_skill_cooldown(self.attacks_special, 3, current_time)
                     self.modify_current_state(running=False, animation="sp_attacking", ani_index="player_sp", ani_index_flipped="player_sp")
@@ -786,9 +866,9 @@ class Fire_Wizard(Player):
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):
             if self.health != 0:
-                if not DISABLE_MANA_REGEN:
+                if not global_vars.DISABLE_MANA_REGEN:
                     self.mana += self.mana_regen
-                if not DISABLE_HEAL_REGEN:
+                if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:
                 self.health = 0

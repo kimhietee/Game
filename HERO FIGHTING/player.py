@@ -40,6 +40,7 @@ def apply_soft_cap(raw: float, soft: float, hard: float, is_campaign: bool = Fal
 
 
 _GRIEVOUS_VFX_CACHE = None
+_SLOW_BURN_VFX_CACHE = None
 _STATUS_EFFECTS_DATA_CACHE = None
 
 
@@ -208,6 +209,168 @@ def tick_grievous_wounds_dot(target):
     target._grievous_next_tick_ms = next_tick
     if now_ms >= until:
         target.grievous_wounds_dps = 0.0
+
+
+def _get_slow_burn_vfx_frames():
+    """Lazily build and cache compact flame frames for Fire Wizard's Slow Burn trait."""
+    global _SLOW_BURN_VFX_CACHE
+    if _SLOW_BURN_VFX_CACHE is not None:
+        return _SLOW_BURN_VFX_CACHE
+    frames = []
+    folder = resource_path(r'assets\attacks\fire wizard\atk2')
+    for i in range(53):
+        img_path = rf"{folder}\{str(i + 1).zfill(2)}.png"
+        try:
+            img = pygame.image.load(img_path).convert_alpha()
+            img = pygame.transform.rotozoom(img, 0, 0.18)
+            frames.append(img)
+        except FileNotFoundError:
+            break
+    _SLOW_BURN_VFX_CACHE = frames
+    return frames
+
+
+def add_slow_burn_stack_effect(target, total_dmg, attacker=None, now_ms=None):
+    """Apply an independent non-refreshing 1.5s Slow Burn stack (ticks every 0.375s) with 1 shared flame VFX."""
+    if target is None or total_dmg is None or total_dmg <= 0 or (hasattr(target, 'is_dead') and target.is_dead()):
+        return
+    if now_ms is None:
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+
+    stacks = getattr(target, '_slow_burn_stacks', None)
+    if stacks is None:
+        stacks = []
+        target._slow_burn_stacks = stacks
+
+    att_id = id(attacker) if attacker is not None else 0
+    merged = False
+    for st in reversed(stacks):
+        if st['attacker_id'] == att_id and st['ticks_left'] > 0 and (int(now_ms) - st['created_ms']) < 200:
+            st['remaining_dmg'] += float(total_dmg)
+            merged = True
+            break
+    if not merged:
+        stacks.append({
+            'attacker': attacker,
+            'attacker_id': att_id,
+            'created_ms': int(now_ms),
+            'expires_at': int(now_ms) + 1500,
+            'next_tick': int(now_ms) + 375,
+            'ticks_left': 4,
+            'remaining_dmg': float(total_dmg),
+        })
+
+    if getattr(target, '_slow_burn_icon', None) is None and attacker is not None:
+        atks = getattr(attacker, 'attacks', None) or []
+        if len(atks) > 1:
+            target._slow_burn_icon = getattr(atks[1], 'skill_img', None)
+
+    vfx = getattr(target, '_slow_burn_vfx', None)
+    if vfx is None or not vfx.alive():
+        frames = _get_slow_burn_vfx_frames()
+        if frames:
+            from heroes import Attack_Display
+            bx, by = target.get_body_center() if hasattr(target, 'get_body_center') else target.hitbox_rect.center
+            vfx = Attack_Display(
+                x=bx, y=by,
+                frames=frames,
+                frame_duration=28,
+                repeat_animation=999,
+                dmg=0, final_dmg=0,
+                who_attacks=target, who_attacked=[],
+                speed=0, moving=False, heal=False,
+                continuous_dmg=False, per_end_dmg=(False, False),
+                disable_collide=True, stun=(False, 0),
+                sound=(False, None, None, None), kill_collide=False,
+                follow=(False, True), follow_self=True, follow_offset=(0, 0),
+            )
+            target._slow_burn_vfx = vfx
+            attack_display.add(vfx)
+
+
+def tick_slow_burn_dot(target):
+    """Process all active Slow Burn stacks on 0.375s ticks (one summed popup/hit per attacker)."""
+    if target is None or (hasattr(target, 'is_dead') and target.is_dead()) or getattr(target, 'reviving', False):
+        vfx = getattr(target, '_slow_burn_vfx', None) if target is not None else None
+        if vfx is not None and vfx.alive():
+            vfx.kill_self()
+            target._slow_burn_vfx = None
+        return
+    if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2:
+        return
+
+    stacks = getattr(target, '_slow_burn_stacks', None)
+    if not stacks:
+        vfx = getattr(target, '_slow_burn_vfx', None)
+        if vfx is not None and vfx.alive():
+            vfx.kill_self()
+            target._slow_burn_vfx = None
+        return
+
+    now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+    due_by_attacker = {}
+    kept = []
+    for st in stacks:
+        while st['ticks_left'] > 0 and st['next_tick'] <= now_ms:
+            chunk = st['remaining_dmg'] / st['ticks_left']
+            att = st['attacker']
+            aid = st['attacker_id']
+            if aid not in due_by_attacker:
+                due_by_attacker[aid] = [att, 0.0]
+            due_by_attacker[aid][1] += chunk
+            st['remaining_dmg'] = max(0.0, st['remaining_dmg'] - chunk)
+            st['ticks_left'] -= 1
+            st['next_tick'] += 375
+        if st['ticks_left'] > 0 and st['remaining_dmg'] > 1e-6 and now_ms < st['expires_at'] + 100:
+            kept.append(st)
+
+    target._slow_burn_stacks = kept
+    if not kept:
+        vfx = getattr(target, '_slow_burn_vfx', None)
+        if vfx is not None and vfx.alive():
+            vfx.kill_self()
+            target._slow_burn_vfx = None
+
+    from global_vars import SPECIAL_MULTIPLIER
+    is_non_hero = bool(getattr(target, 'is_enemy', False) or getattr(target, 'is_summon', False) or not isinstance(target, Player))
+    non_hero_scale = 0.20 if is_non_hero else 1.0
+    for att, total_due in due_by_attacker.values():
+        if total_due <= 0.0 or (hasattr(target, 'is_dead') and target.is_dead()):
+            continue
+        try:
+            target.take_damage(total_due, enemy=att, is_basic_attack=False, damage_source='spell')
+        except TypeError:
+            try:
+                target.take_damage(total_due, enemy=att)
+            except Exception:
+                pass
+        if att is not None and not (hasattr(att, 'is_dead') and att.is_dead()):
+            try:
+                att.take_special(total_due * SPECIAL_MULTIPLIER)
+                if (not getattr(att, 'is_summon', False)) and getattr(att, 'mana_refund', 0) > 0:
+                    qm = total_due * att.mana_refund * non_hero_scale
+                    if hasattr(att, 'queue_mana_essence'):
+                        att.queue_mana_essence(qm, now_ms)
+            except Exception:
+                pass
+
+
+def compute_effective_slow_rate(sources, rate_map) -> float:
+    """Multiply ungrouped speed modifiers while taking only the strongest slow per slow_group_id."""
+    eff_rate = 1.0
+    grouped_slows = {}
+    for src in (sources or ()):
+        r = float((rate_map or {}).get(id(src), 0.5))
+        gid = getattr(src, 'slow_group_id', None) if r < 1.0 else None
+        if gid is not None:
+            prev = grouped_slows.get(gid)
+            if prev is None or r < prev:
+                grouped_slows[gid] = r
+        else:
+            eff_rate *= r
+    for gr in grouped_slows.values():
+        eff_rate *= gr
+    return max(0.1, min(2.5, eff_rate))
 
 
 class _DynamicVolumeSound:
@@ -431,6 +594,11 @@ class Player(pygame.sprite.Sprite):
         self._grievous_next_tick_ms = 0
         self._grievous_attacker = None
         self._grievous_vfx = None
+        self._slow_burn_stacks = []
+        self._slow_burn_vfx = None
+        self._slow_burn_icon = None
+        self._stun_source = None
+        self._slow_source_rates = {}
         self.damage_immune_until = 0
         self.outgoing_damage_zero_until = 0
         self.has_venom_vial = False
@@ -1440,6 +1608,7 @@ class Player(pygame.sprite.Sprite):
                         self.mercy_flintlock_max_hp = float(rd['flintlock_max_hp'])
 
         # ── Stage 6: Soft/Hard Caps & Derived Engine Sync ───────────────────
+        self.bind_skill_hero_refs()
         skill_count = min(4, len(self.attacks), len(self.attacks_special))
 
         raw_mcr = bonuses.get('mana_reduce_per', 0.0)
@@ -2074,7 +2243,15 @@ class Player(pygame.sprite.Sprite):
                     
 
     def is_invulnerable(self) -> bool:
-        """Return True while the player is damage-immune (reviving, immortality, or post-revive grace)."""
+        """Return True while the player is damage-immune (reviving, immortality, post-revive grace, or Dev God Mode)."""
+        if (
+            getattr(global_vars, 'DEV_MODE', False)
+            and getattr(global_vars, 'DEV_GOD_MODE', False)
+            and global_vars.active_net_client is None
+            and getattr(self, 'player_type', None) == 1
+            and not getattr(self, 'is_summon', False)
+        ):
+            return True
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
         return bool(
             getattr(self, 'reviving', False)
@@ -2436,7 +2613,13 @@ class Player(pygame.sprite.Sprite):
 
 
             # show health regen (call player_status() firsts)
-            self.draw_regen_rate(screen, self.get_effective_health_regen(), self.mana_regen, p1_posx=self.player_1_x, p1_posy=self.player_1_y)
+            self.draw_regen_rate(
+                screen,
+                self.get_effective_health_regen(),
+                0.0 if getattr(global_vars, 'DISABLE_MANA_REGEN', False) else self.mana_regen,
+                p1_posx=self.player_1_x,
+                p1_posy=self.player_1_y,
+            )
             # self.draw_stats(screen, 20, 70)
 
 
@@ -2609,7 +2792,14 @@ class Player(pygame.sprite.Sprite):
 
 
             # show health regen (call player_status() firsts)
-            self.draw_regen_rate(screen, self.get_effective_health_regen(), self.mana_regen, p2_posx1=self.healthdecor_p2_starting, p2_posx2=self.hpdecor_end_p2, p2_posy=self.player_2_y)
+            self.draw_regen_rate(
+                screen,
+                self.get_effective_health_regen(),
+                0.0 if getattr(global_vars, 'DISABLE_MANA_REGEN', False) else self.mana_regen,
+                p2_posx1=self.healthdecor_p2_starting,
+                p2_posx2=self.hpdecor_end_p2,
+                p2_posy=self.player_2_y,
+            )
             
 
         
@@ -2694,8 +2884,8 @@ class Player(pygame.sprite.Sprite):
         return max(0.0, 1.0 + getattr(self, 'mana_restore_per', 0.0))
 
     def get_effective_health_regen(self) -> float:
-        """Return per-frame HP regen scaled by heal modifiers (0 while reviving)."""
-        if getattr(self, 'reviving', False):
+        """Return per-frame HP regen scaled by heal modifiers (0 while reviving or regen disabled)."""
+        if getattr(self, 'reviving', False) or getattr(global_vars, 'DISABLE_HEAL_REGEN', False):
             return 0.0
         return self.health_regen * self.get_heal_multiplier()
 
@@ -2891,8 +3081,11 @@ class Player(pygame.sprite.Sprite):
     def take_special(self, amount):
         if self.is_dead() or getattr(self, 'reviving', False):
             return
-        if self.special_increase > 0:
-            amount += (amount * self.special_increase)
+        if amount > 0:
+            if getattr(self, 'special_active', False):
+                amount *= getattr(global_vars, 'SPECIAL_ACTIVE_GAIN_MULT', 0.20)
+            if self.special_increase > 0:
+                amount += (amount * self.special_increase)
         self.special = max(0, min(self.max_special, self.special + amount))
 
     def draw_distance(self, enemy): # self.enemy_distance = int(abs(self.player.x_pos - self.x_pos))
@@ -3029,18 +3222,16 @@ class Player(pygame.sprite.Sprite):
             alive_sources.append(src)
         self._slow_sources = alive_sources
         base_spd = getattr(self, 'default_speed', getattr(self, 'speed', 0))
-        if getattr(self, 'was_hasted', False) and hasattr(self, 'haste_move_speed'):
-            base_spd = base_spd * self.haste_move_speed
+        if getattr(self, 'was_hasted', False):
+            h_ms = getattr(self, '_active_haste_ms', getattr(self, 'haste_move_speed', 1.0))
+            base_spd = base_spd * h_ms
         if not alive_sources:
             self.slowed = False
             self.speed_multiplier = 1.0
             self.slow_speed = base_spd
             return
-        eff_rate = 1.0
-        for src in alive_sources:
-            eff_rate *= float(rates.get(id(src), 0.5))
         self.slowed = True
-        self.speed_multiplier = max(0.1, min(2.5, eff_rate))
+        self.speed_multiplier = compute_effective_slow_rate(alive_sources, rates)
         self.slow_speed = base_spd * self.speed_multiplier
 
         # print(f"APPLY status {'freeze' if type == 1 else 'root' if type == 2 else 'slow'} from {source} in {self._freeze_sources if type == 1 else self._root_sources if type == 2 else self._slow_sources}")
@@ -3156,8 +3347,9 @@ class Player(pygame.sprite.Sprite):
             self.speed = self.slow_speed
         else:
             base_spd = self.default_speed
-            if getattr(self, 'was_hasted', False) and hasattr(self, 'haste_move_speed'):
-                base_spd = base_spd * self.haste_move_speed
+            if getattr(self, 'was_hasted', False):
+                h_ms = getattr(self, '_active_haste_ms', getattr(self, 'haste_move_speed', 1.0))
+                base_spd = base_spd * h_ms
             self.speed = base_spd
             
     def animate_reverse(self, frames, progress):
@@ -3402,6 +3594,21 @@ class Player(pygame.sprite.Sprite):
         """Inflict or refresh Grievous Wounds (+ poison DoT) with a single non-duplicating VFX overlay."""
         apply_grievous_wounds_effect(self, duration_ms=duration_ms, reduction=reduction, dps=dps, attacker=source)
 
+    def add_slow_burn_stack(self, total_dmg, attacker, now_ms=None):
+        """Queue an independent non-refreshing Slow Burn stack from Fire Wizard spells."""
+        add_slow_burn_stack_effect(self, total_dmg, attacker, now_ms=now_ms)
+
+    def get_trait_mana_regen_mult(self) -> float:
+        """Override on heroes with trait multipliers on mana regen (e.g. Wanderer Magician)."""
+        return 1.0
+
+    def bind_skill_hero_refs(self):
+        """Ensure every Attacks entry on self.attacks and self.attacks_special holds hero=self."""
+        for lst_name in ('attacks', 'attacks_special'):
+            for sk in getattr(self, lst_name, None) or ():
+                if getattr(sk, 'hero', None) is None:
+                    sk.hero = self
+
     def die(self):
         if not self.is_dead():  # Check if the player is already dead
             self.health = 0  # Ensure the health is set to 0 when dying
@@ -3558,9 +3765,24 @@ class Player(pygame.sprite.Sprite):
             return False
         return True
 
+    def _effective_skill_mana_cost(self, attack_obj, is_special=None):
+        """Return actual required mana for casting, accounting for hero-specific mana traits."""
+        if attack_obj is None:
+            return 0
+        cost = getattr(attack_obj, 'mana_cost', 0)
+        if is_special is None:
+            is_special = (attack_obj in getattr(self, 'attacks_special', ()))
+        if not getattr(attack_obj, 'special_skill', False) and hasattr(self, 'get_effective_mana_cost'):
+            try:
+                return float(self.get_effective_mana_cost(cost, is_special))
+            except Exception:
+                pass
+        return cost
+
     def can_cast_specific_skill(self, skill_index):
         """Returns True if the specific skill is ready and player can cast it."""
-        return self.can_cast_skill() and self.attacks[skill_index].is_ready() and self.mana >= self.attacks[skill_index].mana_cost
+        atk = self.attacks[skill_index]
+        return self.can_cast_skill() and atk.is_ready() and self.mana >= self._effective_skill_mana_cost(atk, False)
 
     def is_special_active(self):
         """Returns True if the player is in special mode."""
@@ -3662,7 +3884,9 @@ class Player(pygame.sprite.Sprite):
             3 - skill 4
             4 - basic attack
             5 - activate special (basic mode only)'''
-        return self.mana >= attack_mode[skill].mana_cost and attack_mode[skill].is_ready()
+        atk = attack_mode[skill]
+        is_sp = (attack_mode is getattr(self, 'attacks_special', None))
+        return self.mana >= self._effective_skill_mana_cost(atk, is_sp) and atk.is_ready()
 
     def consume_mana(self, attack_mode, skill):
         '''Consumes mana when skill is used.
@@ -4181,6 +4405,8 @@ class Player(pygame.sprite.Sprite):
 
         # ── Venom Vial Grievous Wounds poison DoT tick ──
         tick_grievous_wounds_dot(self)
+        # ── Fire Wizard Slow Burn DoT ticks ──
+        tick_slow_burn_dot(self)
 
         # ── Mana Essence O(1) buffered 5s mana refund (ticks every 1s) ──
         if not _is_lan_p2 and getattr(self, '_mana_essence_ticks_left', 0) > 0 and getattr(self, '_mana_essence_pool', 0.0) > 0.001:
@@ -4464,7 +4690,7 @@ class Player(pygame.sprite.Sprite):
         base_hp_regen = float(getattr(self, 'base_health_regen', DEFAULT_HEALTH_REGENERATION))
         base_mana_regen = float(getattr(self, 'base_mana_regen', DEFAULT_MANA_REGENERATION))
         live_hp_regen = float(self.get_effective_health_regen()) * FPS
-        live_mana_regen = float(self.mana_regen) * FPS
+        live_mana_regen = float(self.mana_regen) * float(self.get_trait_mana_regen_mult()) * FPS
         hp_regen_color = 'red' if now_ms < getattr(self, 'grievous_wounds_until', 0) else 'green'
 
         # Live attack speed: <baseAS> + <additional AS from agility/items/buffs>
@@ -4806,6 +5032,30 @@ class Player(pygame.sprite.Sprite):
                 'max_s': None if gw_bmode == 'solid' else max_s,
                 'border_mode': gw_bmode,
                 'desc': gw_desc,
+            })
+
+        sb_stacks = [
+            st for st in (getattr(self, '_slow_burn_stacks', None) or ())
+            if st.get('ticks_left', 0) > 0 and now_ms < st.get('expires_at', 0)
+        ]
+        if sb_stacks:
+            max_exp = max(st['expires_at'] for st in sb_stacks)
+            rem_s = max(0.0, (max_exp - now_ms) / 1000.0)
+            sb_name, sb_buff, sb_bmode, sb_desc = get_skill_status_meta(
+                'Fire Wizard', False, 'Slow Burn', 'debuff',
+                'Slow Burn', 'Burning for 20% of spell damage over 1.5s (stacks independently).',
+                fallback_is_buff=False, fallback_border_mode='drain',
+            )
+            if len(sb_stacks) > 1:
+                sb_name = f"{sb_name} (x{len(sb_stacks)})"
+            effects.append({
+                'name': sb_name,
+                'is_buff': sb_buff,
+                'icon': getattr(self, '_slow_burn_icon', None),
+                'remaining_s': None if sb_bmode == 'solid' else rem_s,
+                'max_s': None if sb_bmode == 'solid' else 1.5,
+                'border_mode': sb_bmode,
+                'desc': sb_desc,
             })
 
         if getattr(self, 'stunned', False):
@@ -5309,9 +5559,10 @@ class Player(pygame.sprite.Sprite):
 
         if getattr(self, 'flying', False):
             fly_end = float(getattr(self, 'flying_duration', 0) or 0)
+            fly_clock = now_ms if getattr(self, '_fly_pause_aware', False) else raw_ticks
             f_sp = bool(getattr(self, '_flying_is_special', getattr(self, 'special_active', False)))
             fly_max = max(0.1, float(getattr(self, '_flying_max_s', 15.0 if f_sp else 10.0)))
-            rem_s = min(fly_max, max(0.0, (fly_end - raw_ticks) / 1000.0)) if fly_end > raw_ticks else None
+            rem_s = min(fly_max, max(0.0, (fly_end - fly_clock) / 1000.0)) if fly_end > fly_clock else None
             fl_title, _, fl_bmode, fl_desc = get_skill_status_meta(
                 self_hero_name, f_sp, 'Eldritch Flight', 'self_buff',
                 'Flight', 'Soaring above on eldritch wings.',
@@ -5331,9 +5582,10 @@ class Player(pygame.sprite.Sprite):
 
         if getattr(self, 'invisible', False):
             inv_end = float(getattr(self, 'invisible_duration', 0) or 0)
+            inv_clock = now_ms if getattr(self, '_invi_pause_aware', False) else raw_ticks
             i_sp = bool(getattr(self, '_invisible_is_special', getattr(self, 'special_active', False)))
-            inv_max = max(0.1, float(getattr(self, '_invisible_max_s', 5.82)))
-            rem_s = min(inv_max, max(0.0, (inv_end - raw_ticks) / 1000.0)) if inv_end > raw_ticks else None
+            inv_max = max(0.1, float(getattr(self, '_invisible_max_s', 6.84)))
+            rem_s = min(inv_max, max(0.0, (inv_end - inv_clock) / 1000.0)) if inv_end > inv_clock else None
             inv_lst = getattr(self, 'attacks_special' if i_sp else 'attacks', None) or []
             inv_sk_name = getattr(inv_lst[3], 'skill_name', 'Haunting Vanish' if i_sp else 'Spectral Veil') if len(inv_lst) > 3 else ('Haunting Vanish' if i_sp else 'Spectral Veil')
             iv_title, _, iv_bmode, iv_desc = get_skill_status_meta(
@@ -5532,6 +5784,7 @@ class Player(pygame.sprite.Sprite):
             screen.blit(desc_s, (tip_rect.left + pad_x, tip_rect.top + pad_y + header_s.get_height() + 4))
 
     def show_skill_info(self, screen, mouse_pos):
+        self.bind_skill_hero_refs()
         if not self.special_active:
             for attack in self.attacks:
                 attack.display_info(screen, mouse_pos)
@@ -5597,6 +5850,10 @@ class Player(pygame.sprite.Sprite):
 
     # Phased out code (since I don't use super.init)
     def update(self):
+        if not getattr(self, '_hero_refs_bound', False):
+            self.bind_skill_hero_refs()
+            if getattr(self, 'attacks', None):
+                self._hero_refs_bound = True
         self.i_frames()
         """Base player update: handles universal effects."""
         self.draw_movement_status(screen)

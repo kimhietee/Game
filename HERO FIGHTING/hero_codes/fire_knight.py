@@ -41,7 +41,7 @@ class Fire_Knight(Player):
         "atk_spd": 60,
         "hp_regen": 0.85,
         "mana_regen": 5.05,
-        "move_speed": 1.76,
+        "move_speed": 1.94,
     }
 
     def __init__(self, player_type, enemy):
@@ -88,20 +88,20 @@ class Fire_Knight(Player):
         self.atk3_cooldown = 27000
         self.sp_cooldown = 60000
 
-        self.special_atk1_cooldown = int(self.atk1_cooldown / 2)
+        self.special_atk1_cooldown = 3500
         self.special_atk2_cooldown = self.atk2_cooldown
         self.special_atk3_cooldown = self.atk3_cooldown
         self.special_atk4_cooldown = self.sp_cooldown
 
         # Skill Settings
-        self.eruption_airborne_duration = 3000
+        self.eruption_airborne_duration = 2000
         self.eruption_airborne_distance = 50  # y distance enemies are lifted up in the air
-        self.special_eruption_count = [(130, 700), (250, 1700), (370, 2700)]
+        self.special_eruption_count = [(120, 700), (220, 1300), (320, 1900)]
         self.special_eruption_damage_mult = 0.4
         self.special_eruption_cast_range = self.special_eruption_count[-1][0]
-        self.special_eruption_frame_duration = 150
-        self.special_eruption_speed = 1
-        self.scorching_tornado_airborne_duration = 4000
+        self.special_eruption_frame_duration = 50
+        self.special_eruption_speed = 0
+        self.scorching_tornado_airborne_duration = 2500
         self.scorching_tornado_airborne_distance = 50
 
         self.burn_damage = 5
@@ -313,7 +313,7 @@ class Fire_Knight(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        self.speed = RUNNING_SPEED * 0.8  # speed_modifier: -0.2
+        self.speed = RUNNING_SPEED * 0.88  # speed_modifier: -0.12
         self.default_speed = self.speed
 
         # Set to new hp/mana
@@ -467,7 +467,7 @@ class Fire_Knight(Player):
                     'Damage': [0, 'red'],
                     'Distance': [f'{self.eruption_distance}' + ' units', 'green'],
                 },
-                skill_desc=f'Strikes the ground, causing multiple moving eruptions@of fire that damages enemies along the way. Enemies@caught are airborne for a short duration.@- Eruption count: {len(self.special_eruption_count)} (damage shown per eruption)@- Eruption interval: 1s@- Airborne duration: {(self.eruption_airborne_duration)/1000} seconds@- Burn damage: {(self.atk2_burn_damage) * self.burn_repeat}@- Burn duration: {(self.burn_duration/1000) * self.burn_repeat} seconds'
+                skill_desc=f'Strikes the ground, triggering {len(self.special_eruption_count)} stationary cascading@eruptions that juggle caught enemies forward.@- Pillar count: {len(self.special_eruption_count)} (damage per eruption)@- Interval: 0.6s | Max chained stun: 2.2s@- Burn damage: {(self.atk2_burn_damage) * self.burn_repeat} ({(self.burn_duration/1000) * self.burn_repeat:.0f}s)'
             ),
             Attacks(
                 skill_rect=self.special_skill_3_rect,
@@ -478,7 +478,7 @@ class Fire_Knight(Player):
                 damage=[self.base_damage['sp_atk3dmg'][0], self.base_damage['sp_atk3dmg'][1]],
                 skill_name='Scorching Tornado',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red']},
-                skill_desc=f'Strikes the ground with might, bursting scorching@tornado that sets caught enemies to airborne.@- Airborne duration: {(self.scorching_tornado_airborne_duration)/1000}@- Burn damage: {(self.atk3_burn_damage) * self.burn_repeat}@- Burn duration: {(self.burn_duration/1000) * self.burn_repeat} seconds'
+                skill_desc=f'Strikes the ground with might, bursting scorching@tornado that sets caught enemies to airborne.@- Airborne duration: {(self.scorching_tornado_airborne_duration)/1000:.1f}s@- Burn damage: {(self.atk3_burn_damage) * self.burn_repeat} ({(self.burn_duration/1000) * self.burn_repeat:.0f}s)'
             ),
             Attacks(
                 skill_rect=self.special_skill_4_rect,
@@ -688,19 +688,22 @@ class Fire_Knight(Player):
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 1):
-                    for i in self.special_eruption_count:
+                    _fk_trp_group = f"fk_trp_{id(self)}_{current_time}"
+                    for idx, i in enumerate(self.special_eruption_count):
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i[0], True),
                             y=self.attack_position(self.rect, 'y', 30, False),
                             frames=self.attack_frame_count(self.atk2),
                             frame_duration=self.special_eruption_frame_duration,
                             repeat_animation=1,
-                            speed=self.directional_speed(self.special_eruption_speed),
+                            speed=0,
                             dmg=self.sp_atk2_damage[0],
                             final_dmg=self.sp_atk2_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
                             stun=(True, 15),
+                            stun_chain_group=_fk_trp_group,
+                            stun_chain_order=idx,
                             sound=(True, self.atk2_sound, None, None),
                             delay=(True, i[1]),
                             moving=True,
@@ -973,9 +976,9 @@ class Fire_Knight(Player):
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):
             if self.health != 0:
-                if not DISABLE_MANA_REGEN:
+                if not global_vars.DISABLE_MANA_REGEN:
                     self.mana += self.mana_regen
-                if not DISABLE_HEAL_REGEN:
+                if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:
                 self.health = 0

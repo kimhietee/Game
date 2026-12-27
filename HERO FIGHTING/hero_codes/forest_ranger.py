@@ -62,7 +62,7 @@ class Forest_Ranger(Player):
         self.attack_speed_modifier = 1.1
 
         # Costs & Cooldowns
-        self.atk1_mana_cost = 120
+        self.atk1_mana_cost = 125
         self.atk2_mana_cost = 100
         self.atk3_mana_cost = 170
         self.sp_mana_cost = 220
@@ -74,11 +74,11 @@ class Forest_Ranger(Player):
         self.sp_atk3_mana_cost = self.atk3_mana_cost_for_special
         self.sp_atk4_mana_cost = self.sp_mana_cost_for_special
 
-        self.atk1_cooldown = 22000
+        self.atk1_cooldown = 28000
         self.atk2_cooldown = 7000
         self.atk3_cooldown = 12000
         self.sp_cooldown = 30000
-        self.sp_cooldown_for_special = 90000
+        self.sp_cooldown_for_special = 70000
         self.atk3_cooldown_for_special = 25000
 
         self.special_atk1_cooldown = self.atk1_cooldown
@@ -89,11 +89,12 @@ class Forest_Ranger(Player):
         # Projectile & Skill Settings
         self.arrow_stuck_duration = 5000
 
-        self.haste_duration = 6000
-        self.haste_attack_speed = 300
-        self.special_haste_attack_speed = 350
+        self.haste_duration = 8000
+        self.haste_attack_speed = 150
+        self.special_haste_attack_speed = 180
         self.frame_duration_divider = 2
-        self.haste_move_speed = 1.5
+        self.haste_move_speed = 1.4
+        self.special_haste_move_speed = 1.5
 
         self.arrow_volley_offset = [100, 250, 400]
         self.root_duration_atk2 = 1500
@@ -111,7 +112,7 @@ class Forest_Ranger(Player):
         self.raw_atk1_dmg = 0
         self.raw_atk2_dmg = 10
         self.raw_atk3_dmg = 15
-        self.raw_atk4_dmg = 40
+        self.raw_atk4_dmg = 32
 
         self.atk1_ani_count = 45
         self.atk2_ani_count = 8
@@ -395,7 +396,7 @@ class Forest_Ranger(Player):
                     'Damage': [0, 'red'],
                     'Mana as Damage': [0, 'maize'],
                 },
-                skill_desc='Charges up the bow to release a powerful@laser beam.'
+                skill_desc='Rapidly draws and releases a piercing@laser beam on a 30s cooldown.'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -430,7 +431,7 @@ class Forest_Ranger(Player):
                 mana_cost=self.special_mana_cost_list[0], cooldown=self.special_atk1_cooldown,
                 skill_name='Haste',
                 skill_stats={'Lv': [2, 'magenta'], 'Type': ['Buff', 'white'], 'Invulnerability': ['True', 'green']},
-                skill_desc=f'Rolls forward and grants a buff that increases@attack and move speed. Dodges most spells when casting.@Has no effect if buff is already active.@- Attack Speed: + {self.special_haste_attack_speed}@- Move Speed: + {(self.haste_move_speed - 1) * 100:.0f}%@- Buff duration: {self.haste_duration / 1000:.1f}s'
+                skill_desc=f'Rolls forward and grants a buff that increases@attack and move speed. Dodges most spells when casting.@Has no effect if buff is already active.@- Attack Speed: + {self.special_haste_attack_speed}@- Move Speed: + {(self.special_haste_move_speed - 1) * 100:.0f}%@- Buff duration: {self.haste_duration / 1000:.1f}s'
             ),
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=special_skill_2_icon, mana=self.mana,
@@ -472,7 +473,7 @@ class Forest_Ranger(Player):
                     'Damage': [0, 'red'],
                     'Mana as Damage': [0, 'maize'],
                 },
-                skill_desc='Releases a deadly laser beam that deals a@significant amount of damage across a large area.'
+                skill_desc='Releases a deadly laser beam that deals heavy@sustained damage across a large area.'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -544,6 +545,8 @@ class Forest_Ranger(Player):
     def _activate_haste(self, is_special, haste_as):
         """Start or refresh Haste buff using pause-adjusted game clock."""
         now_adj = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        new_ms = self.special_haste_move_speed if is_special else self.haste_move_speed
+        self._active_haste_ms = new_ms
         if self.atk_hasted and getattr(self, 'was_hasted', False):
             old_val = getattr(self, 'haste_value', haste_as)
             if old_val != haste_as:
@@ -551,12 +554,21 @@ class Forest_Ranger(Player):
                 self.attack_speed = self.calculate_effective_as()
                 self.basic_attack_cooldown = self.calculate_basic_attack_interval()
                 self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
+            self.speed = self.default_speed * self._active_haste_ms
         self.atk_hasted = True
         self._haste_is_special = bool(is_special)
         self._haste_max_s = (self.haste_duration + 611.11) / 1000.0
         self.haste_value = haste_as
         self.atk_haste_duration = (now_adj + 611.11) + self.haste_duration
         self.default_atk_speed = self.basic_attack_animation_speed
+
+    def sp_animation(self, animation_speed=0):
+        prev = self.default_animation_speed
+        self.default_animation_speed = 75 if not self.special_active else 120
+        try:
+            super().sp_animation(animation_speed)
+        finally:
+            self.default_animation_speed = prev
 
     def input(self, hotkey1, hotkey2, hotkey3, hotkey4, right_hotkey, left_hotkey, jump_hotkey, basic_hotkey, special_hotkey):
         """Processes player input each frame, handling movement and skill casting based on state."""
@@ -605,24 +617,6 @@ class Forest_Ranger(Player):
                         delay=(True, 500),
                     ))
 
-                    # Speed buff
-                    attack_display.add(Attack_Display(
-                        x=self.attack_position(self.rect, 'x', 0, True),
-                        y=self.attack_position(self.rect, 'y', 0, False),
-                        frames=self.attack_frame_count(self.blank_frame),
-                        frame_duration=self.haste_duration,
-                        repeat_animation=1,
-                        who_attacks=self,
-                        who_attacked=[self],
-                        follow=(True, False),
-                        disable_collide=True,
-                        follow_self=True,
-                        follow_offset=(0, 0),
-                        sound=(True, self.atk1_sound, None, None),
-                        delay=(True, 500),
-                        stop_movement=(True, 3, 3, 1.2),
-                    ))
-
                     self.consume_mana(self.attacks, 0)
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.modify_current_state(running=False, animation="attacking1", ani_index="player_atk1", ani_index_flipped="player_atk1")
@@ -647,27 +641,6 @@ class Forest_Ranger(Player):
                         follow_self=True,
                         sound=(True, self.atk1_sound, None, None),
                         delay=(True, 500),
-                    ))
-
-                    # Speed buff
-                    attack_display.add(Attack_Display(
-                        x=self.attack_position(self.rect, 'x', 0, True),
-                        y=self.attack_position(self.rect, 'y', 0, False),
-                        frames=self.attack_frame_count(self.blank_frame),
-                        frame_duration=self.haste_duration,
-                        repeat_animation=1,
-                        speed=0,
-                        dmg=0,
-                        final_dmg=0,
-                        who_attacks=self,
-                        who_attacked=self,
-                        follow=(True, False),
-                        disable_collide=True,
-                        follow_self=True,
-                        follow_offset=(0, 0),
-                        sound=(True, self.atk1_sound, None, None),
-                        delay=(True, 500),
-                        stop_movement=(True, 3, 3, 1.4),
                     ))
 
                     self.consume_mana(self.attacks_special, 0)
@@ -934,7 +907,7 @@ class Forest_Ranger(Player):
                         who_attacks=self,
                         who_attacked=self.enemy,
                         sound=(True, self.sp_sound, None, None),
-                        delay=(True, 1200),
+                        delay=(True, 750),
                         hitbox_scale_x=1,
                         hitbox_scale_y=0.10,
                         add_mana=True,
@@ -1126,9 +1099,9 @@ class Forest_Ranger(Player):
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):
             if self.health != 0:
-                if not DISABLE_MANA_REGEN:
+                if not global_vars.DISABLE_MANA_REGEN:
                     self.mana += self.mana_regen
-                if not DISABLE_HEAL_REGEN:
+                if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:
                 self.health = 0
@@ -1142,7 +1115,7 @@ class Forest_Ranger(Player):
         # Haste attack speed & move speed buff lifecycle
         if self.atk_hasted and not self.was_hasted:
             self.bonus_attack_speed_flat += self.haste_value
-            self.speed = self.default_speed * self.haste_move_speed
+            self.speed = self.default_speed * getattr(self, '_active_haste_ms', self.haste_move_speed)
             self.attack_speed = self.calculate_effective_as()
             self.basic_attack_cooldown = self.calculate_basic_attack_interval()
             self.basic_attack_animation_speed = self.calculate_attack_animation_speed()

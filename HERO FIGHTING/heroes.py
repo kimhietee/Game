@@ -229,7 +229,7 @@ from global_vars import (IMMEDIATE_RUN,
 from sprite_loader import SpriteSheet, SpriteSheet_Flipped, load_attack, load_attack_flipped
 from player import Player
 from player import display_inputs
-from button import ImageButton, draw_black_screen
+from button import ImageButton, draw_black_screen, create_title
 from bot_ai import create_bot
 import Animate_BG
 import global_vars
@@ -312,6 +312,7 @@ class Attacks:
     def __init__(self, mana_cost:int, skill_rect:pygame.Rect, skill_img:pygame.Surface, cooldown:int, mana:int='self.mana', damage:list=[0,0], special_skill=False,
                  skill_name='', skill_stats='', skill_desc='', mana_refund=1, hero=None):
         self.mana_cost = mana_cost
+        self._base_mana_cost = mana_cost
         self.skill_rect = skill_rect
         self.skill_img = skill_img
         self.cooldown = cooldown
@@ -485,7 +486,7 @@ class Attacks:
                     self.skill_rect.centery - cooldown_text.get_height() // 2
                 ))
 
-            elif mana < self.mana_cost:
+            elif mana < self._effective_mana_cost():
                 dark_overlay = pygame.Surface(self.skill_rect.size)
                 dark_overlay.fill((0, 0, 0))
                 dark_overlay.set_alpha(128)
@@ -558,7 +559,7 @@ class Attacks:
                     if self.special_skill:
                         border_col = (255, 215, 0) if special >= max_special else (140, 140, 150)
                     else:
-                        can_use = self.is_ready() and (self.is_basic_attack or mana >= self.mana_cost)
+                        can_use = self.is_ready() and (self.is_basic_attack or mana >= self._effective_mana_cost())
                         border_col = (235, 240, 255) if can_use else (140, 140, 150)
                     pygame.draw.rect(screen, border_col, self.skill_rect, 2)
 
@@ -580,10 +581,19 @@ class Attacks:
                 self.skill_rect.bottom + 5  # Position below the skill icon
             ))
 
+    def _effective_mana_cost(self):
+        if self.hero is not None and not self.special_skill and not self.is_basic_attack and hasattr(self.hero, 'get_effective_mana_cost'):
+            try:
+                is_sp_slot = (self in getattr(self.hero, 'attacks_special', ()))
+                return float(self.hero.get_effective_mana_cost(self.mana_cost, is_sp_slot))
+            except Exception:
+                pass
+        return self.mana_cost
+
     def draw_mana_cost(self, screen, mana):
         if not self.special_skill:
             mana_font = global_vars.get_font(self.mana_font_size)
-            color = 'Cyan2' if mana >= self.mana_cost else 'Red'
+            color = 'Cyan2' if mana >= self._effective_mana_cost() else 'Red'
             self.atk_mana_cost = mana_font.render(f'[{self.mana_cost}]', global_vars.TEXT_ANTI_ALIASING, color)
 
             screen.blit(self.atk_mana_cost, (
@@ -628,7 +638,16 @@ class Attacks:
             elif is_basic:
                 self.skill_stats['Cooldown'] = [f'{self.cooldown / 1000:.2f}s', 'white']
             else:
-                self.skill_stats['Mana Cost'] = [self.mana_cost, 'cyan']
+                base_cost = self.mana_cost
+                real_cost = base_cost
+                if self.hero is not None and hasattr(self.hero, 'get_effective_mana_cost'):
+                    is_sp_slot = (self in getattr(self.hero, 'attacks_special', ()))
+                    real_cost = float(self.hero.get_effective_mana_cost(base_cost, is_sp_slot))
+                if abs(real_cost - base_cost) >= 0.5:
+                    rc_fmt = f"{round(real_cost, 1):g}"
+                    self.skill_stats['Mana Cost'] = [f"{int(round(base_cost))} ({rc_fmt})", 'cyan']
+                else:
+                    self.skill_stats['Mana Cost'] = [base_cost, 'cyan']
                 self.skill_stats['Cooldown'] = [f'{self.cooldown / 1000:.1f}s', 'white']
 
     def display_info(self, screen, mouse_pos):
@@ -662,6 +681,8 @@ class Attacks:
             self.info_bubble.set_pos(mouse_pos, anchor='midbottom')
 
     def update(self, screen, mana, special=0, player_type=0, player=None, skill_name='', skill_desc='', mouse_pos=None):
+        if self.hero is None and player is not None:
+            self.hero = player
         self.draw_skill_icon(screen, mana, special, player_type, player=player)
         self.draw_mana_cost(screen, mana)
         # self.display_info(screen, mouse_pos, self.skill_count)
@@ -794,6 +815,11 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 damage_mode='single'#no use for now
                 ,is_basic_attack=False#used to identify basic attacks for crit
                 ,damage_group_id=None
+                ,damage_group_mode='frame'
+                ,slow_group_id=None
+                ,heal_allies=False
+                ,stun_chain_group=None
+                ,stun_chain_order=0
                 ,status_effect=None
                 ):
         super().__init__()
@@ -868,6 +894,14 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         self.mana_mult = mana_mult
         self.is_basic_attack = is_basic_attack
         self.damage_group_id = damage_group_id
+        self.damage_group_mode = damage_group_mode
+        self.slow_group_id = slow_group_id
+        self.heal_allies = bool(heal_allies)
+        self._healed_allies = set()
+        self.stun_chain_group = stun_chain_group
+        self.stun_chain_order = int(stun_chain_order)
+        self._stun_handed_off = set()
+        self._is_slow_burn_tick = False
         self.status_effect = status_effect
 
         self.reduce_mana = reduce_mana
@@ -985,16 +1019,28 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         non_hero_scale = 0.20 if is_non_hero_target else 1.0
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
 
-        # Shared attack damage_group_id guard (e.g., Burning Fury overlapping flames)
-        if getattr(self, 'damage_group_id', None) is not None:
+        # Shared attack damage_group_id guard ('frame' per-tick, 'once' lifetime, 'first_sprite' owner-locks each enemy)
+        dg_id = getattr(self, 'damage_group_id', None)
+        if dg_id is not None:
             hits_map = getattr(enemy, '_damage_group_hits', None)
             if hits_map is None:
                 hits_map = {}
                 enemy._damage_group_hits = hits_map
-            tick_key = (getattr(global_vars, 'FRAME_COUNTER', 0), pygame.time.get_ticks() // 15)
-            if hits_map.get(self.damage_group_id) == tick_key:
-                return
-            hits_map[self.damage_group_id] = tick_key
+            dg_mode = getattr(self, 'damage_group_mode', 'frame')
+            if dg_mode == 'once':
+                if hits_map.get(dg_id):
+                    return
+                hits_map[dg_id] = True
+            elif dg_mode == 'first_sprite':
+                owner_id = hits_map.get(dg_id)
+                if owner_id is not None and owner_id != id(self):
+                    return
+                hits_map[dg_id] = id(self)
+            else:
+                tick_key = (getattr(global_vars, 'FRAME_COUNTER', 0), pygame.time.get_ticks() // 15)
+                if hits_map.get(dg_id) == tick_key:
+                    return
+                hits_map[dg_id] = tick_key
 
         # Unbound Shackle outgoing lock (0% outgoing damage during immunity window)
         if attacker is not None and now_ms < getattr(attacker, 'outgoing_damage_zero_until', 0):
@@ -1176,6 +1222,21 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 lifesteal_amount = damage_amount * attacker.lifesteal
                 attacker.take_damage(abs(lifesteal_amount), damage_source='self_cost')
 
+        # Fire Wizard trait: Slow Burn splits 20% of spell damage into an independent 1.5s DoT
+        if (
+            attacker is not None
+            and not is_summon_attacker
+            and not self.is_basic_attack
+            and not getattr(self, '_is_slow_burn_tick', False)
+            and getattr(attacker, 'has_slow_burn_trait', False)
+            and damage_amount > 0
+            and enemy is not attacker
+            and hasattr(enemy, 'add_slow_burn_stack')
+        ):
+            burn_total = damage_amount * 0.20
+            damage_amount *= 0.80
+            enemy.add_slow_burn_stack(burn_total, attacker, now_ms=now_ms)
+
         if is_crit:
             enemy._pending_crit_popup = True
         try:
@@ -1222,13 +1283,42 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     attacker.take_damage(abs(spell_lifesteal_amount), damage_source='self_cost')
         
         
+    def _apply_ally_heals(self, heal_amount):
+        """Heal colliding allied summons/units when heal_allies=True (zero Special gained)."""
+        if not self.heal_allies or heal_amount <= 0 or self.who_attacks is None:
+            return
+        if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2:
+            return
+        caster = self.who_attacks
+        caster_pt = getattr(caster, 'player_type', None)
+        candidates = list(getattr(global_vars, 'summon_display', ()) or ()) + list(getattr(caster, 'allies', ()) or ())
+        seen = set()
+        for ally in candidates:
+            if ally is None or ally is caster or id(ally) in seen:
+                continue
+            seen.add(id(ally))
+            if hasattr(ally, 'is_dead') and ally.is_dead():
+                continue
+            if ally in self.who_attacked:
+                continue
+            is_ally = (getattr(ally, 'owner', None) is caster) or (
+                caster_pt is not None and getattr(ally, 'player_type', None) == caster_pt and not getattr(ally, 'is_enemy', False)
+            )
+            if not is_ally:
+                continue
+            if hasattr(ally, 'hitbox_rect') and self.hitbox_rect.colliderect(ally.hitbox_rect) and hasattr(ally, 'take_heal'):
+                if self.self_moving and id(ally) in self._healed_allies:
+                    continue
+                ally.take_heal(heal_amount)
+                if self.self_moving:
+                    self._healed_allies.add(id(ally))
+
     def _apply_heal(self, heal_amount):
-        """Helper method to apply healing with special gain."""
+        """Helper method to apply self healing cleanly (no Special meter gain from healing)."""
         # Host-authority: only the host applies heals; P2 mirrors via snapshots.
         if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2:
             return
         self.who_attacks.take_heal(heal_amount)
-        self.who_attacks.take_special(heal_amount * SPECIAL_MULTIPLIER)
     
     def _check_and_set_follow(self, enemy):
         """Helper method to check and set following_target flag for a specific enemy."""
@@ -1604,7 +1694,6 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                         self._check_and_set_follow(enemy)
                                         if not _is_lan_p2:
                                             enemy.take_heal(self.dmg)
-                                            self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
                                 else:
                                     for enemy in colliding_enemies:
                                         if enemy is None or enemy not in self.enemy_states:
@@ -1614,13 +1703,14 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                             self._check_and_set_follow(enemy)
                                             if not _is_lan_p2:
                                                 enemy.take_heal(self.dmg)
-                                                self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
                                             enemy_state['damaged'] = True
                             else:
                                 if not self.damaged:
                                     self._check_and_set_follow(self.who_attacks) if self.who_attacks in self.enemy_states else None
                                     self._apply_heal(self.dmg)
                                     self.damaged = True
+                        if not self.heal_enemy:
+                            self._apply_ally_heals(self.dmg)
 
                     else:#normal stuff
                         if self.heal_enemy:
@@ -1632,7 +1722,6 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                     self._check_and_set_follow(enemy)
                                     if not _is_lan_p2:
                                         enemy.take_heal(self.dmg)
-                                        self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
                             else:
                                 for enemy in colliding_enemies:
                                     if enemy is None or enemy not in self.enemy_states:
@@ -1642,12 +1731,12 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                         self._check_and_set_follow(enemy)
                                         if not _is_lan_p2:
                                             enemy.take_heal(self.dmg)
-                                            self.who_attacks.take_special(self.dmg * SPECIAL_MULTIPLIER)
                                         enemy_state['damaged'] = True
                         else:
                             if not self.damaged and self.hitbox_rect.colliderect(self.who_attacks.hitbox_rect):
                                 self._check_and_set_follow(self.who_attacks) if self.who_attacks in self.enemy_states else None
                                 self._apply_heal(self.dmg)
+                            self._apply_ally_heals(self.dmg)
 
 
                 if self.consume_mana[0] and not (
@@ -1669,10 +1758,41 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     self.kill_self()  # Remove the sprite if it goes off-screen
                     # (There, fixed, but somethings wrong with removing effect on kill self)
 
-            #stun logic - apply to all colliding enemies
-            for enemy in colliding_enemies:
+            #stun logic - apply to all colliding enemies (with optional ordered stun relay chain)
+            stun_candidates = list(colliding_enemies)
+            if self.stun[0] and not _is_lan_p2 and self.stun_chain_group is not None:
+                for enemy in self.who_attacked:
+                    if enemy is None or enemy not in self.enemy_states or enemy in stun_candidates:
+                        continue
+                    prev_src = getattr(enemy, '_stun_source', None)
+                    if (
+                        getattr(enemy, 'stunned', False)
+                        and prev_src is not None
+                        and prev_src is not self
+                        and getattr(prev_src, 'stun_chain_group', None) == self.stun_chain_group
+                        and getattr(prev_src, 'stun_chain_order', 0) < self.stun_chain_order
+                        and prev_src.alive()
+                        and abs(getattr(enemy, 'x_pos', self.rect.centerx) - self.rect.centerx) <= 150
+                    ):
+                        stun_candidates.append(enemy)
+
+            for enemy in stun_candidates:
                 if enemy is None or enemy not in self.enemy_states:
                     continue
+                if enemy in self._stun_handed_off:
+                    continue
+                if self.stun_chain_group is not None:
+                    prev_src = getattr(enemy, '_stun_source', None)
+                    if (
+                        prev_src is not None
+                        and prev_src is not self
+                        and getattr(prev_src, 'stun_chain_group', None) == self.stun_chain_group
+                        and getattr(prev_src, 'stun_chain_order', 0) < self.stun_chain_order
+                    ):
+                        try:
+                            prev_src._stun_handed_off.add(enemy)
+                        except Exception:
+                            pass
                 self._check_and_set_follow(enemy)
                 if self.stun[0] and not _is_lan_p2:
                     try:
@@ -1748,6 +1868,10 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     for enemy in colliding_enemies:
                         if enemy is None or enemy not in self.enemy_states:
                             continue
+                        if getattr(self, 'damage_group_id', None) is not None and getattr(self, 'damage_group_mode', 'frame') == 'first_sprite':
+                            owner_id = getattr(enemy, '_damage_group_hits', {}).get(self.damage_group_id)
+                            if owner_id is not None and owner_id != id(self):
+                                continue
                         try:
                             enemy.movement_status(self.stop_movement[1], source=self, slow_rate=self.stop_movement[3])
                             # record that this attack affected that enemy so we can remove symmetrically
@@ -2773,13 +2897,13 @@ def get_hero_display_info(hero_class):
 
 
 HERO_INFO = { # Agility on display based on total damage around 5-6 seconds, compared with data is above forest ranger class
-    "Fire Wizard": f"Strength: 40, Intelligence: 40, Agility: 26, , Trait: 10% Spell Power",
+    "Fire Wizard": f"Strength: 36, Intelligence: 46, Agility: 22, , Trait: 14% Spell Power &@Slow Burn (20% over 1.5s)",
     "Wanderer Magician": f"Strength: 40, Intelligence: 36, Agility: 35, , Trait: 20%->30% Mana Regen",
     "Fire Knight": f"Strength: 42, Intelligence: 36, Agility: 33, , Trait: 15% Base Health Regen",
     "Wind Hashashin": f"Strength: 38, Intelligence: 40, Agility: 24, , Trait: 15% Mana@Reduction",
     "Water Princess": f"Strength: 38, Intelligence: 48, Agility: 20, , Trait: 20%/25% Delayed Mana@Cost & Reduction",
     "Forest Ranger": f"Strength: 32, Intelligence: 52, Agility: 30, , Trait: 10% Lifesteal@20% Base Attack Speed@200% Mana as Damage",
-    "Yurei": f"Strength: 36, Intelligence: 40, Agility: 37, , Trait: 15% Cooldown Reduction",
+    "Yurei": f"Strength: 36, Intelligence: 40, Agility: 33, , Trait: 15% Cooldown Reduction",
     "Chthulu": f"Strength: 40, Intelligence: 40, Agility: 25, , Trait: +10% Str/Int & +5% Agi Scaling",
     "Phantom Assassin": f"Strength: 37, Intelligence: 40, Agility: 30, , Trait: 18% Critical Chance@+85% Critical Damage",
 }
@@ -3163,9 +3287,9 @@ class PlayerSelector:
 
 
 
-class ImageBro:
+class InfoTooltip:
     """
-    Flexible tooltip:
+    Flexible hover tooltip box (legacy alias: ImageBro).
     - fixed_size for manual control (items)
     - text_scale to make text smaller/bigger independently
     """
@@ -3247,6 +3371,9 @@ class ImageBro:
             y += line_surf.get_height() + 10
 
 
+ImageBro = InfoTooltip  # Backwards-compatible alias
+
+
 font_size = int(height * 0.02) # = 100
 scale = 0.8
 center_pos = (width / 2, height / 2)
@@ -3298,13 +3425,7 @@ done = ImageButton(
     text_anti_alias=global_vars.TEXT_ANTI_ALIASING
 )
 
-def create_title(text, font=None, scale=1, y_offset=100, color=white, angle=0, modify_xpos=False):
-    title = pygame.transform.rotozoom(font.render(f'{text}', global_vars.TEXT_ANTI_ALIASING, color), angle, scale)
-    title_rect = title.get_rect(center = (width / 2, y_offset))
-    if modify_xpos != False:
-        title_rect.x = modify_xpos
-    screen.blit(title, title_rect)
-    # print(title_rect)
+# create_title is imported directly from button.py (single source of truth)
 
 
 slot = ImageButton(
@@ -3952,56 +4073,46 @@ def player_selection(net_client=None):
     font = global_vars.get_font(50)
     default_size = (((width*0.2) * DEFAULT_HEIGHT) / ((height*0.2) * DEFAULT_WIDTH))
 
-    #upper position PlayerSelector(wind_hashashin_icon, (75, height - 75 * 3), Wind_Hashashin)
-    #p1
-    addd=int(width * 0.0079)#10 
-    # yposlower=75
-    # yposupper=200
+    # Hero selector grid positions
+    grid_x_offset = int(width * 0.0079)  # ~10px at 1280w
+    lower_row_offset = int(height * 0.10417)  # ~75px at 720h
+    upper_row_offset = int(height * 0.2778)   # ~200px at 720h
 
-    yposlower=int(height * 0.10417 ) #75
-    yposupper=int(height * 0.2778) #200
-
-    xpos1=width - int(yposlower * 7)+addd # 535
-    xpos2=width - int(yposlower * 5.5)+addd # 422
-    xpos3=width - int(yposlower * 4)+addd #310
-    xpos4=width - int(yposlower * 2.5)+addd #197
-    xpos5=width - int(yposlower)+addd #85
-
-    #difference 112.5
-    # last is only 75 position for xpos4
+    col_x_1 = width - int(lower_row_offset * 7) + grid_x_offset    # 535
+    col_x_2 = width - int(lower_row_offset * 5.5) + grid_x_offset  # 422
+    col_x_3 = width - int(lower_row_offset * 4) + grid_x_offset    # 310
+    col_x_4 = width - int(lower_row_offset * 2.5) + grid_x_offset  # 197
+    col_x_5 = width - int(lower_row_offset) + grid_x_offset        # 85
 
     #p2
     temp_icon = resource_path('assets/hero profiles/temp.jpg')
     
     # Heroes (large icons — default size)
-
-    p1_select = []
-
     p1_select = [
-        PlayerSelector(fire_wizard_icon, (xpos1, height - yposlower), Fire_Wizard),
-        PlayerSelector(wanderer_magician_icon, (xpos2, height - yposlower), Wanderer_Magician),
-        PlayerSelector(fire_knight_icon, (xpos3, height - yposlower), Fire_Knight),
-        PlayerSelector(phantom_assassin_icon, (xpos4, height - yposlower), Phantom_Assassin),
-        PlayerSelector(chthulu_icon, (xpos5, height - yposlower), Chthulu),
+        PlayerSelector(fire_wizard_icon, (col_x_1, height - lower_row_offset), Fire_Wizard),
+        PlayerSelector(wanderer_magician_icon, (col_x_2, height - lower_row_offset), Wanderer_Magician),
+        PlayerSelector(fire_knight_icon, (col_x_3, height - lower_row_offset), Fire_Knight),
+        PlayerSelector(phantom_assassin_icon, (col_x_4, height - lower_row_offset), Phantom_Assassin),
+        PlayerSelector(chthulu_icon, (col_x_5, height - lower_row_offset), Chthulu),
 
 
-        PlayerSelector(wind_hashashin_icon, (xpos3, height - yposupper), Wind_Hashashin),
-        PlayerSelector(water_princess_icon, (xpos2, height - yposupper), Water_Princess),
-        PlayerSelector(forest_ranger_icon, (xpos1, height - yposupper), Forest_Ranger),
-        PlayerSelector(yurei_icon, (xpos4, height - yposupper), Yurei),
+        PlayerSelector(wind_hashashin_icon, (col_x_3, height - upper_row_offset), Wind_Hashashin),
+        PlayerSelector(water_princess_icon, (col_x_2, height - upper_row_offset), Water_Princess),
+        PlayerSelector(forest_ranger_icon, (col_x_1, height - upper_row_offset), Forest_Ranger),
+        PlayerSelector(yurei_icon, (col_x_4, height - upper_row_offset), Yurei),
     ]
 
     p2_select = [
-        PlayerSelector(fire_wizard_icon, (xpos1, height - yposlower), Fire_Wizard),
-        PlayerSelector(wanderer_magician_icon, (xpos2, height - yposlower), Wanderer_Magician),
-        PlayerSelector(fire_knight_icon, (xpos3, height - yposlower), Fire_Knight),
-        PlayerSelector(phantom_assassin_icon, (xpos4, height - yposlower), Phantom_Assassin),
-        PlayerSelector(chthulu_icon, (xpos5, height - yposlower), Chthulu),
+        PlayerSelector(fire_wizard_icon, (col_x_1, height - lower_row_offset), Fire_Wizard),
+        PlayerSelector(wanderer_magician_icon, (col_x_2, height - lower_row_offset), Wanderer_Magician),
+        PlayerSelector(fire_knight_icon, (col_x_3, height - lower_row_offset), Fire_Knight),
+        PlayerSelector(phantom_assassin_icon, (col_x_4, height - lower_row_offset), Phantom_Assassin),
+        PlayerSelector(chthulu_icon, (col_x_5, height - lower_row_offset), Chthulu),
 
-        PlayerSelector(wind_hashashin_icon, (xpos3, height - yposupper), Wind_Hashashin),
-        PlayerSelector(water_princess_icon, (xpos2, height - yposupper), Water_Princess),
-        PlayerSelector(forest_ranger_icon, (xpos1, height - yposupper), Forest_Ranger),
-        PlayerSelector(yurei_icon, (xpos4, height - yposupper), Yurei),
+        PlayerSelector(wind_hashashin_icon, (col_x_3, height - upper_row_offset), Wind_Hashashin),
+        PlayerSelector(water_princess_icon, (col_x_2, height - upper_row_offset), Water_Princess),
+        PlayerSelector(forest_ranger_icon, (col_x_1, height - upper_row_offset), Forest_Ranger),
+        PlayerSelector(yurei_icon, (col_x_4, height - upper_row_offset), Yurei),
     ]
     
 

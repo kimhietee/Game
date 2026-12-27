@@ -50,7 +50,7 @@ class Wanderer_Magician(Player):
         "atk_spd_mod": 0.5,
         "atk_spd": 100,
         "hp_regen": 0.6,
-        "mana_regen": 6.75,
+        "mana_regen": 5.80,
         "move_speed": 2.2,
     }
 
@@ -73,7 +73,7 @@ class Wanderer_Magician(Player):
         self.agility = 35
 
         self.base_health_regen = 0.6
-        self.base_mana_regen = 6.75
+        self.base_mana_regen = 5.80
         self.base_attack_damage = 0.2
 
         self.base_attack_speed = 100
@@ -105,7 +105,7 @@ class Wanderer_Magician(Player):
         self.special_atk4_cooldown = self.sp_cooldown
 
         # Projectile & Skill Settings
-        self.starlight_chance = [1, 1, 1, 2, 2, 2, 2, 2, 3, 4]
+        self.starlight_chance = [1.4, 1.6, 1.8, 2.0, 2.0, 2.0, 2.0, 2.2, 2.4, 2.6]
         self.starlight_mult = 3
         self.starlight_frame_duration = 100
         self.starlight_repeat = 5
@@ -120,7 +120,7 @@ class Wanderer_Magician(Player):
         self.arcane_orb_speed = 5
         self.arcane_orb_frame_duration = 40
         self.arcane_orb_repeat = 30
-        self.arcane_orb_delay = 5000
+        self.arcane_orb_delay = 2700
         self.arcane_orb_radius_damage_mult = 0.03
 
         self.magic_bullets_damage = 0.3333
@@ -357,7 +357,7 @@ class Wanderer_Magician(Player):
                     'Damage': [0, 'red'],
                     'Distance': [f'{self.starlight_distance} units', 'green'],
                 },
-                skill_desc='Shoots a star in a straight direction. Damage@is multiplied at random when landed.@- Multiplier: 1/2/3/4@- Chances: 30%/50%/10%/10%'
+                skill_desc='Shoots a star in a straight direction. Damage@is multiplied at random when landed.@- Multiplier: 1.4x-2.6x (avg 2.0x)'
             ),
             Attacks(
                 skill_rect=self.skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
@@ -368,7 +368,7 @@ class Wanderer_Magician(Player):
                     'Lv': [1, 'blueviolet'],
                     'Heal': [0, 'green'],
                 },
-                skill_desc='Casts a healing aura around the hero. Heals@the hero over time while within its radius.'
+                skill_desc='Casts a healing aura around the hero. Heals@the hero and allies over time within its radius.'
             ),
             Attacks(
                 skill_rect=self.skill_3_rect, skill_img=skill_3_icon, mana=self.mana,
@@ -391,7 +391,7 @@ class Wanderer_Magician(Player):
                     'Damage': [0, 'red'],
                     'Distance': [f'{self.arcane_orb_distance} units', 'green'],
                 },
-                skill_desc=f'Channels powerful energies into a single@orb that travels through enemies, dealing@radius damage while moving.@- Radius damage: {self.arcane_orb_radius_damage_mult * 100:.0f}%@- Channel time: {self.arcane_orb_delay / 1000:.1f}s'
+                skill_desc=f'Channels powerful energies into a single@orb that travels through enemies, dealing@radius damage while moving.@- Radius damage: {self.arcane_orb_radius_damage_mult * 100:.0f}%@- Channel time: {self.arcane_orb_delay / 1000:.1f}s (3.0s cast)'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -431,7 +431,7 @@ class Wanderer_Magician(Player):
                     'Damage': [0, 'red'],
                     'Distance': [f'{self.starlight_distance} units', 'green'],
                 },
-                skill_desc=f'Shoots multiple stars in a straight direction.@Damage is multiplied at random when landed.@- Projectile count: {len(self.special_starlight_count)}@- Multiplier: 1/2/3/4@- Chances: 30%/50%/10%/10%'
+                skill_desc=f'Shoots multiple stars in a straight direction.@Damage is multiplied at random when landed.@- Projectile count: {len(self.special_starlight_count)}@- Multiplier: 1.4x-2.6x (avg 2.0x)'
             ),
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=special_skill_2_icon, mana=self.mana,
@@ -442,7 +442,7 @@ class Wanderer_Magician(Player):
                     'Lv': [2, 'magenta'],
                     'Heal': [0, 'green'],
                 },
-                skill_desc='Casts a healing aura around the hero. Heals@the hero over time while within its radius.@Heal rate is increased.'
+                skill_desc='Casts a healing aura around the hero. Heals@the hero and allies over time within its radius.@Heal rate is increased.'
             ),
             Attacks(
                 skill_rect=self.special_skill_3_rect, skill_img=special_skill_3_icon, mana=self.mana,
@@ -487,6 +487,18 @@ class Wanderer_Magician(Player):
             'attacking3': False,
             'sp_attacking': True,
         }
+
+    def get_trait_mana_regen_mult(self) -> float:
+        return 1.20 if not getattr(self, 'special_active', False) else 1.30
+
+    def sp_animation(self, animation_speed=0):
+        # Pace 16 charge frames evenly across 3.0s (187.5ms/frame) independent of FPS
+        prev = self.default_animation_speed
+        self.default_animation_speed = 187.5
+        try:
+            super().sp_animation(animation_speed)
+        finally:
+            self.default_animation_speed = prev
 
     def atk1_animation(self, animation_speed=0):
         if self.facing_right:
@@ -593,6 +605,7 @@ class Wanderer_Magician(Player):
                         who_attacks=self,
                         who_attacked=self.enemy,
                         heal=True,
+                        heal_allies=True,
                         sound=(True, self.atk2_sound, None, None),
                         status_effect='self_zone',
                     ))
@@ -614,6 +627,7 @@ class Wanderer_Magician(Player):
                         who_attacks=self,
                         who_attacked=self.enemy,
                         heal=True,
+                        heal_allies=True,
                         sound=(True, self.atk2_sound, None, None),
                         status_effect='self_zone',
                     ))
@@ -816,7 +830,7 @@ class Wanderer_Magician(Player):
         elif self.attacking2:
             self.atk2_animation()
         elif self.sp_attacking:
-            self.sp_animation(-11)
+            self.sp_animation()
         else:
             self.simple_idle_animation(RUNNING_ANIMATION_SPEED)
 
@@ -830,9 +844,9 @@ class Wanderer_Magician(Player):
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):
             if self.health != 0:
-                if not DISABLE_MANA_REGEN:
+                if not global_vars.DISABLE_MANA_REGEN:
                     self.mana += self.mana_regen * (1.20 if not self.special_active else 1.30)
-                if not DISABLE_HEAL_REGEN:
+                if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:
                 self.health = 0

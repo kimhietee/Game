@@ -30,6 +30,83 @@ WIND_HASHASHIN_SP_SIZE = 1      # x slash
 WIND_HASHASHIN_ATK3_SPECIAL_SIZE = 2
 
 
+class _WindHashashinFlurryDisplay(Attack_Display):
+    """Basic Omnislash flurry supporting mid-ult retargeting and Campaign AoE wave cleave."""
+
+    def __init__(self, *args, campaign_cleave_radius=95.0, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.campaign_cleave_radius = float(campaign_cleave_radius)
+
+    def _apply_damage(self, enemy, damage_amount, is_final=False):
+        super()._apply_damage(enemy, damage_amount, is_final=is_final)
+        caster = self.who_attacks
+        if (
+            self.campaign_cleave_radius <= 0
+            or caster is None
+            or not hasattr(caster, '_is_primary_ult_target')
+            or caster._is_primary_ult_target(enemy)
+            or enemy is None
+        ):
+            return
+        ex, ey = getattr(enemy, 'x_pos', 0), getattr(enemy, 'y_pos', 0)
+        for other in list(getattr(caster, 'enemy', ()) or ()):
+            if other is None or other is enemy or (hasattr(other, 'is_dead') and other.is_dead()):
+                continue
+            ox, oy = getattr(other, 'x_pos', 0), getattr(other, 'y_pos', 0)
+            if ((ox - ex) ** 2 + (oy - ey) ** 2) ** 0.5 <= self.campaign_cleave_radius:
+                super()._apply_damage(other, damage_amount, is_final=is_final)
+
+
+class _WindHashashinCloneDisplay(Attack_Display):
+    """Shadow clone display (visual or slash) that retargets within 300px to the same target class on kill."""
+
+    def __init__(self, *args, expects_primary=False, paired_atk=None, max_transfer_range=300.0, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._expects_primary = bool(expects_primary)
+        self._paired_atk = paired_atk
+        self._max_transfer_range = float(max_transfer_range)
+
+    def _retarget_in_class(self):
+        caster = self.who_attacks
+        if caster is None or not hasattr(caster, '_is_primary_ult_target'):
+            return None
+        cur_targets = [t for t in self.who_attacked if t is not None and (not hasattr(t, 'is_dead') or not t.is_dead())]
+        if cur_targets:
+            return cur_targets[0]
+        cx, cy = self.rect.center
+        best, best_d = None, self._max_transfer_range + 1e-6
+        for cand in list(getattr(caster, 'enemy', ()) or ()):
+            if cand is None or (hasattr(cand, 'is_dead') and cand.is_dead()):
+                continue
+            if caster._is_primary_ult_target(cand) != self._expects_primary:
+                continue
+            ox = getattr(cand, 'x_pos', getattr(cand.rect, 'centerx', cx))
+            oy = getattr(cand, 'y_pos', getattr(cand.rect, 'centery', cy))
+            dist = ((ox - cx) ** 2 + (oy - cy) ** 2) ** 0.5
+            if dist <= self._max_transfer_range and dist < best_d:
+                best, best_d = cand, dist
+        if best is not None:
+            for obj in (self, self._paired_atk):
+                if obj is None or not obj.alive():
+                    continue
+                obj.who_attacked = [best]
+                obj.enemy_states = {best: {'colliding': False, 'damaged': False, 'following': False}}
+                obj._followed_enemy = best
+            return best
+        return None
+
+    def update(self):
+        cur = [t for t in self.who_attacked if t is not None and (not hasattr(t, 'is_dead') or not t.is_dead())]
+        if not cur:
+            new_t = self._retarget_in_class()
+            if new_t is None:
+                if self._paired_atk is not None and self._paired_atk.alive():
+                    self._paired_atk.kill_self()
+                self.kill_self()
+                return
+        super().update()
+
+
 class Wind_Hashashin(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
@@ -118,7 +195,7 @@ class Wind_Hashashin(Player):
         self.raw_atk2_dmg_2nd = 9   # x slash
         self.raw_atk3_dmg = 10      # circle
         self.raw_atk3_dmg_2nd = 13  # x slash
-        self.raw_atk4_dmg = 15      # * 4
+        self.raw_atk4_dmg = 13      # * 4 = 52 total
 
         self.atk1_ani_count = None
         self.atk2_ani_count = 45
@@ -131,8 +208,8 @@ class Wind_Hashashin(Player):
         self.raw_sp_atk1_dmg = 12
         self.raw_sp_atk2_dmg = 26
         self.raw_sp_atk3_dmg = 50
-        self.raw_sp_atk4_dmg = 10     # times 4
-        self.raw_sp_atk4_dmg_2nd = 3  # times 4, times len(mark_of_death_count)
+        self.raw_sp_atk4_dmg = 8.5    # times 4 = 34 main flurry
+        self.raw_sp_atk4_dmg_2nd = 2.5  # times 4 = 10 per clone (3 main = 30 -> 64 total)
 
         self.sp_atk3_ani_count = 20
         self.sp_atk4_ani_count = 10
@@ -141,6 +218,7 @@ class Wind_Hashashin(Player):
 
         self.base_damage = {
             'atk1dmg': (self.raw_atk1_dmg, 0),
+            'sp_atk1dmg': (self.raw_sp_atk1_dmg, 0),
             'atk2dmg': (self.raw_atk2_dmg, 0),
             'atk2dmg_2nd': (self.raw_atk2_dmg_2nd, 5),
             'atk3dmg': (self.raw_atk3_dmg, 5),
@@ -301,6 +379,7 @@ class Wind_Hashashin(Player):
 
         # Inherited Attack Damages
         self.atk1_damage = (self.base_damage['atk1dmg'][0], self.base_damage['atk1dmg'][1])  # smoke dmg
+        self.sp_atk1_damage = (self.base_damage['sp_atk1dmg'][0], self.base_damage['sp_atk1dmg'][1])
         self.atk2_damage = (self.dmg_per_frame(self.base_damage['atk2dmg'][0], self.atk2), self.base_damage['atk2dmg'][1])  # tornado
         self.atk2_damage_2nd = (self.dmg_per_frame(self.base_damage['atk2dmg_2nd'][0], self.sp), self.base_damage['atk2dmg_2nd'][1])  # x slash
         self.atk3_damage = (self.base_damage['atk3dmg'][0], self.base_damage['atk3dmg'][1])  # circle
@@ -308,6 +387,22 @@ class Wind_Hashashin(Player):
         self.sp_damage = (self.base_damage['atk4dmg'][0], self.base_damage['atk4dmg'][1])  # times 4
 
         self.sp_atk3_damage = (self.dmg_per_frame(self.base_damage['sp_atk3dmg'][0], self.atk3_special), self.base_damage['sp_atk3dmg'][1])
+        self.sp_atk4_damage = (self.base_damage['sp_atk4dmg'][0], self.base_damage['sp_atk4dmg'][1])
+        self.sp_atk4_damage_2nd = (self.base_damage['sp_atk4dmg_2nd'][0], self.base_damage['sp_atk4dmg_2nd'][1])
+
+        # Ult Dash-Engage State
+        self._ult_rushing = False
+        self._ult_rush_is_special = False
+        self._ult_rush_start_x = 0.0
+        self._ult_rush_max = 450.0
+        self._ult_rush_speed = 24.0
+        self._ult_rush_frame_idx = 4
+        self._ult_rush_last_anim = 0
+        self._ult_tracked_fallback = None
+        self._ult_clone_spawned_ids = set()
+        self._ult_non_hero_clones = 0
+        self._active_ult_flurry_atk = None
+        self._active_ult_is_special = False
 
         # Distances
         self.tornado_hitbox_size = self.calculate_hitbox_size(self.atk2)
@@ -416,9 +511,11 @@ class Wind_Hashashin(Player):
                 skill_name='Omnislash',
                 skill_stats={
                     'Lv': [1, 'blueviolet'],
+                    'Invulnerability': ['True', 'green'],
                     'Damage': [0, 'red'],
+                    'Range': ['450 units', 'green'],
                 },
-                skill_desc='Teleports above the nearest enemy,@jumping the enemy and continuously@rips them apart.'
+                skill_desc='Dashes forward up to 450 units. Locks onto the@first Hero/Boss hit (or last enemy passed)@and unleashes rapid Omnislash strikes.'
             ),
             Attacks(
                 mana_cost=0,
@@ -460,7 +557,7 @@ class Wind_Hashashin(Player):
                 mana=self.mana,
                 mana_cost=self.special_mana_cost_list[0],
                 cooldown=self.atk1_cooldown,
-                damage=[self.raw_atk1_dmg, self.atk1_damage[1]],
+                damage=[self.raw_sp_atk1_dmg, self.atk1_damage[1]],
                 skill_name='Wind Dash',
                 skill_stats={
                     'Lv': [2, 'magenta'],
@@ -468,7 +565,7 @@ class Wind_Hashashin(Player):
                     'Distance': [f'{self.special_dash_max_distance}' + ' units', 'green'],
                     'Speed': [f'{self.special_dash_speed}' + ' units', 'green'],
                 },
-                skill_desc='Dashes forward while leaving gusts@of wind in its trail, damaging enemies.@Can be cast while on air.'
+                skill_desc='Dashes forward while leaving a trail of@6 wind gusts that slow and damage enemies@(once per cast). Can be cast while on air.'
             ),
             Attacks(
                 skill_rect=self.special_skill_2_rect,
@@ -513,9 +610,11 @@ class Wind_Hashashin(Player):
                 skill_name='Mark of Death',
                 skill_stats={
                     'Lv': [2, 'magenta'],
+                    'Invulnerability': ['True', 'green'],
                     'Damage': [0, 'red'],
+                    'Range': ['550 units', 'green'],
                 },
-                skill_desc='Teleports above the nearest enemy,@jumping the enemy and continuously rips@them apart, while summoning clones to@finish the job.'
+                skill_desc='Dashes up to 550 units, spawning Shadow Clones@(max 5) on passed enemies until stopping on a@Hero/Boss to execute with 3 fatal clones.'
             ),
             Attacks(
                 mana_cost=0,
@@ -536,6 +635,209 @@ class Wind_Hashashin(Player):
             'attacking3': False,
             'sp_attacking': True,
         }
+
+    def is_invulnerable(self) -> bool:
+        return bool(
+            getattr(self, '_ult_rushing', False)
+            or (getattr(self, 'sp_attacking', False) and self.skill_iframes_config.get('sp_attacking', False))
+            or super().is_invulnerable()
+        )
+
+    def is_busy_attacking(self):
+        return super().is_busy_attacking() or getattr(self, '_ult_rushing', False)
+
+    def _is_primary_ult_target(self, target) -> bool:
+        """True for Enemy Heroes and Campaign Boss/Elite enemies."""
+        if target is None or (hasattr(target, 'is_dead') and target.is_dead()):
+            return False
+        if getattr(target, 'is_boss', False) or getattr(target, 'is_elite', False):
+            return True
+        if isinstance(target, Player) and not getattr(target, 'is_enemy', False) and not getattr(target, 'is_summon', False):
+            return True
+        return False
+
+    def _stamp_ult_meta(self, atk_obj, is_special: bool):
+        lst = getattr(self, 'attacks_special' if is_special else 'attacks', None) or []
+        sk = lst[3] if len(lst) > 3 else None
+        if sk is not None:
+            atk_obj._source_skill_icon = getattr(sk, 'skill_img', None)
+            atk_obj._source_skill_name = getattr(sk, 'skill_name', None)
+        atk_obj._source_hero_name = 'Wind Hashashin'
+        atk_obj._source_is_special = bool(is_special)
+        atk_obj._source_skill_idx = 3
+
+    def _start_ult_rush(self, is_special: bool):
+        self._ult_rushing = True
+        self._ult_rush_is_special = bool(is_special)
+        self._ult_rush_start_x = float(self.x_pos)
+        self._ult_rush_max = 550.0 if is_special else 450.0
+        self._ult_rush_speed = 24.0
+        self._ult_rush_frame_idx = 4
+        self._ult_rush_last_anim = pygame.time.get_ticks()
+        self._ult_tracked_fallback = None
+        self._ult_clone_spawned_ids = set()
+        self._ult_non_hero_clones = 0
+        self._active_ult_flurry_atk = None
+        self._active_ult_is_special = bool(is_special)
+        self._sp_cast_is_special = bool(is_special)
+        self.running = False
+
+    def _spawn_mark_clone(self, target, delay_ms: int = 0, is_extra_clone: bool = False):
+        if target is None:
+            return
+        is_primary = self._is_primary_ult_target(target)
+        sfx_tuple = (False, None, None, None) if is_extra_clone else (True, self.sp_sound, self.x_slash_sound, self.sp_sound2)
+        vis_sfx = (False, None, None, None) if is_extra_clone else (True, self.sp_sound, self.sp_sound2, self.x_slash_sound)
+        slash_atk = _WindHashashinCloneDisplay(
+            x=self.attack_position(self.rect, 'x', 0, False),
+            y=self.attack_position(self.rect, 'y', 60, False),
+            frames=self.atk1,
+            frame_duration=5,
+            repeat_animation=self.omnislash_count,
+            speed=0,
+            dmg=self.sp_atk4_damage_2nd[0],
+            final_dmg=0,
+            who_attacks=self,
+            who_attacked=target,
+            per_end_dmg=(False, True),
+            disable_collide=True,
+            sound=sfx_tuple,
+            repeat_sound=not is_extra_clone,
+            delay=(delay_ms > 0, delay_ms),
+            expects_primary=is_primary,
+        )
+        vis_atk = _WindHashashinCloneDisplay(
+            x=target.x_pos if hasattr(target, 'x_pos') else target.rect.centerx,
+            y=(target.y_pos - 150) if hasattr(target, 'y_pos') else target.rect.centery,
+            frames=self.real_sp,
+            frame_duration=120,
+            repeat_animation=1,
+            speed=0,
+            dmg=0,
+            final_dmg=0,
+            who_attacks=self,
+            who_attacked=target,
+            per_end_dmg=(False, True),
+            disable_collide=False,
+            sound=vis_sfx,
+            repeat_sound=not is_extra_clone,
+            delay=(delay_ms > 0, delay_ms),
+            follow=(False, True),
+            follow_offset=(0, -80),
+            status_effect='enemy_stick',
+            expects_primary=is_primary,
+            paired_atk=slash_atk,
+        )
+        self._stamp_ult_meta(slash_atk, True)
+        self._stamp_ult_meta(vis_atk, True)
+        attack_display.add(vis_atk)
+        attack_display.add(slash_atk)
+
+    def _start_ult_flurry(self, target, is_special: bool):
+        if target is None or (hasattr(target, 'is_dead') and target.is_dead()):
+            return
+        self.target = target
+        dmg_per_hit = self.sp_atk4_damage[0] if is_special else self.sp_damage[0]
+        fd = 5 if is_special else 0.1
+        flurry = _WindHashashinFlurryDisplay(
+            x=self.attack_position(self.rect, 'x', 0, False),
+            y=self.attack_position(self.rect, 'y', 60, False),
+            frames=self.atk1,
+            frame_duration=fd,
+            repeat_animation=self.omnislash_count,
+            speed=0,
+            dmg=dmg_per_hit,
+            final_dmg=0,
+            who_attacks=self,
+            who_attacked=target,
+            per_end_dmg=(False, True),
+            disable_collide=True,
+            sound=(True, self.sp_sound, self.x_slash_sound, self.sp_sound2),
+            repeat_sound=True,
+            damage_mode='single',
+            campaign_cleave_radius=0.0 if is_special else 95.0,
+        )
+        self._stamp_ult_meta(flurry, is_special)
+        self._active_ult_flurry_atk = flurry
+        self._active_ult_is_special = bool(is_special)
+        attack_display.add(flurry)
+
+        if is_special:
+            for d_ms in self.mark_of_death_count:
+                self._spawn_mark_clone(target, delay_ms=d_ms, is_extra_clone=False)
+
+        self.modify_current_state(running=False, animation="sp_attacking", ani_index="player_sp", ani_index_flipped="player_sp")
+
+    def _find_next_ult_target(self, max_range: float = 350.0):
+        enemies_iter = self.enemy if isinstance(self.enemy, (list, tuple)) else ([self.enemy] if self.enemy is not None else [])
+        best, best_key = None, None
+        for cand in enemies_iter:
+            if cand is None or (hasattr(cand, 'is_dead') and cand.is_dead()):
+                continue
+            cx = getattr(cand, 'x_pos', cand.rect.centerx)
+            cy = getattr(cand, 'y_pos', cand.rect.centery)
+            dist = ((cx - self.x_pos) ** 2 + (cy - self.y_pos) ** 2) ** 0.5
+            if dist <= max_range:
+                prio = 0 if self._is_primary_ult_target(cand) else 1
+                key = (prio, dist)
+                if best_key is None or key < best_key:
+                    best, best_key = cand, key
+        return best
+
+    def _step_ult_rush(self):
+        now = pygame.time.get_ticks()
+        rush_frames = self.player_sp[4:7] if self.facing_right else self.player_sp_flipped[4:7]
+        if rush_frames:
+            if now - self._ult_rush_last_anim >= 45:
+                self._ult_rush_last_anim = now
+                self._ult_rush_frame_idx = (self._ult_rush_frame_idx + 1) % len(rush_frames)
+            self.image = rush_frames[self._ult_rush_frame_idx % len(rush_frames)]
+
+        step = self._ult_rush_speed if self.facing_right else -self._ult_rush_speed
+        new_x = self.x_pos + step
+        half_w = self.hitbox_rect.width / 2
+        min_x = self.limit_movement_left + half_w
+        max_x = self.limit_movement_right - half_w
+        hit_edge = (new_x <= min_x or new_x >= max_x)
+        self.x_pos = max(min_x, min(max_x, new_x))
+        self.y_velocity = 0
+        self.rect.midbottom = (self.x_pos, self.y_pos)
+
+        probe = pygame.Rect(0, 0, max(60, self.hitbox_rect.width + 16), max(85, self.hitbox_rect.height))
+        probe.midbottom = (int(self.x_pos), int(self.y_pos))
+
+        enemies_iter = self.enemy if isinstance(self.enemy, (list, tuple)) else ([self.enemy] if self.enemy is not None else [])
+        colliding = []
+        for cand in enemies_iter:
+            if cand is None or (hasattr(cand, 'is_dead') and cand.is_dead()):
+                continue
+            hb = getattr(cand, 'hitbox_rect', getattr(cand, 'rect', None))
+            if hb is not None and probe.colliderect(hb):
+                colliding.append(cand)
+
+        for cand in colliding:
+            if self._is_primary_ult_target(cand):
+                self._ult_rushing = False
+                self._start_ult_flurry(cand, is_special=self._ult_rush_is_special)
+                return
+
+        for cand in colliding:
+            self._ult_tracked_fallback = cand
+            if self._ult_rush_is_special and id(cand) not in self._ult_clone_spawned_ids and self._ult_non_hero_clones < 5:
+                self._ult_clone_spawned_ids.add(id(cand))
+                self._ult_non_hero_clones += 1
+                self._spawn_mark_clone(cand, delay_ms=0, is_extra_clone=True)
+
+        if abs(self.x_pos - self._ult_rush_start_x) >= self._ult_rush_max or hit_edge:
+            self._ult_rushing = False
+            fb = self._ult_tracked_fallback
+            fb_alive = fb is not None and (not hasattr(fb, 'is_dead') or not fb.is_dead())
+            if not self._ult_rush_is_special:
+                if fb_alive:
+                    self._start_ult_flurry(fb, is_special=False)
+            else:
+                if self._ult_non_hero_clones == 0 and fb_alive:
+                    self._start_ult_flurry(fb, is_special=True)
 
     def input(self, hotkey1, hotkey2, hotkey3, hotkey4, right_hotkey, left_hotkey, jump_hotkey, basic_hotkey, special_hotkey):
         """The most crucial part of collecting user input.
@@ -593,7 +895,9 @@ class Wind_Hashashin(Player):
 
             elif self.is_in_special_mode():
                 if self.is_skill_ready(self.attacks_special, 0):
-                    for i in [0, 200, 400, 600, 800, 1000]:  # 6 gusts
+                    _wh_s1_gid = f"wh_s1_sp_{id(self)}_{current_time}"
+                    _wh_s1_sgid = f"wh_s1_slow_{id(self)}_{current_time}"
+                    for i in [0, 110, 220, 330, 440, 550]:  # 6 tighter gusts (12 dmg once per cast)
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', 0, False),
                             y=self.attack_position(self.rect, 'y', 60, False),
@@ -601,7 +905,7 @@ class Wind_Hashashin(Player):
                             frame_duration=10,
                             repeat_animation=1,
                             speed=self.directional_speed(-1),
-                            dmg=self.atk1_damage[0] * 0.3,
+                            dmg=self.sp_atk1_damage[0],
                             final_dmg=self.atk1_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
@@ -609,7 +913,10 @@ class Wind_Hashashin(Player):
                             sound=(True, self.atk1_sound, None, None),
                             delay=(True, i),
                             use_live_position_on_delay=True,
-                            stop_movement=(True, 3, 1, 0.7)
+                            stop_movement=(True, 3, 1, 0.7),
+                            damage_group_id=_wh_s1_gid,
+                            damage_group_mode='once',
+                            slow_group_id=_wh_s1_sgid,
                         ))
 
                     self.consume_mana(self.attacks_special, 0)
@@ -730,93 +1037,15 @@ class Wind_Hashashin(Player):
         elif self.is_pressing(hotkey4) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 3):
-                    self.single_target()
-
-                    attack_display.add(Attack_Display(
-                        x=self.attack_position(self.rect, 'x', 0, False),
-                        y=self.attack_position(self.rect, 'y', 60, False),
-                        frames=self.atk1,
-                        frame_duration=0.1,
-                        repeat_animation=self.omnislash_count,
-                        speed=0,
-                        dmg=self.sp_damage[0],
-                        final_dmg=0,
-                        who_attacks=self,
-                        who_attacked=self.target,
-                        per_end_dmg=(False, True),
-                        disable_collide=True,
-                        sound=(True, self.sp_sound, self.x_slash_sound, self.sp_sound2),
-                        repeat_sound=True,
-                        damage_mode='single'
-                    ))
-
                     self.consume_mana(self.attacks, 3)
                     self.reset_skill_cooldown(self.attacks, 3, current_time)
-                    self.modify_current_state(running=False, animation="sp_attacking", ani_index="player_sp", ani_index_flipped="player_sp")
+                    self._start_ult_rush(is_special=False)
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 3):
-                    self.single_target()
-
-                    attack_display.add(Attack_Display(
-                        x=self.attack_position(self.rect, 'x', 0, False),
-                        y=self.attack_position(self.rect, 'y', 60, False),
-                        frames=self.atk1,
-                        frame_duration=5,
-                        repeat_animation=self.omnislash_count,
-                        speed=0,
-                        dmg=self.raw_sp_atk4_dmg,
-                        final_dmg=0,
-                        who_attacks=self,
-                        who_attacked=self.target,
-                        per_end_dmg=(False, True),
-                        disable_collide=True,
-                        sound=(True, self.sp_sound, self.x_slash_sound, self.sp_sound2),
-                        repeat_sound=True,
-                    ))
-
-                    for i in self.mark_of_death_count:
-                        attack_display.add(Attack_Display(
-                            x=self.target.x_pos if self.target is not None else self.attack_position(self.rect, 'x', 300, True),
-                            y=(self.target.y_pos - 150) if self.target is not None else self.rect.centery,
-                            frames=self.real_sp,
-                            frame_duration=120,
-                            repeat_animation=1,
-                            speed=0,
-                            dmg=self.sp_damage[0] * 0,
-                            final_dmg=0,
-                            who_attacks=self,
-                            who_attacked=self.target,
-                            per_end_dmg=(False, True),
-                            disable_collide=False,
-                            sound=(True, self.sp_sound, self.sp_sound2, self.x_slash_sound),
-                            repeat_sound=True,
-                            delay=(True, i),
-                            follow=(False, True),
-                            follow_offset=(0, -80),
-                            status_effect='enemy_stick'
-                        ))
-                        attack_display.add(Attack_Display(
-                            x=self.attack_position(self.rect, 'x', 0, False),
-                            y=self.attack_position(self.rect, 'y', 60, False),
-                            frames=self.atk1,
-                            frame_duration=5,
-                            repeat_animation=self.omnislash_count,
-                            speed=0,
-                            dmg=self.raw_sp_atk4_dmg_2nd,
-                            final_dmg=0,
-                            who_attacks=self,
-                            who_attacked=self.target,
-                            per_end_dmg=(False, True),
-                            disable_collide=True,
-                            sound=(True, self.sp_sound, self.x_slash_sound, self.sp_sound2),
-                            repeat_sound=True,
-                            delay=(True, i)
-                        ))
-
                     self.consume_mana(self.attacks_special, 3)
                     self.reset_skill_cooldown(self.attacks_special, 3, current_time)
-                    self.modify_current_state(running=False, animation="sp_attacking", ani_index="player_sp", ani_index_flipped="player_sp")
+                    self._start_ult_rush(is_special=True)
 
         elif self.is_pressing(basic_hotkey) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
@@ -896,6 +1125,9 @@ class Wind_Hashashin(Player):
             self.play_death_animation()
         elif getattr(self, 'reviving', False):
             self.update_revive()
+        elif getattr(self, '_ult_rushing', False):
+            self._step_ult_rush()
+            self.atk1_move_speed, self.atk2_move_speed = 1, 1
         elif self.running and not self.jumping:
             self.run_animation(self.running_animation_speed + 3)
             self.atk1_move_speed, self.atk2_move_speed = 1, 1
@@ -906,16 +1138,28 @@ class Wind_Hashashin(Player):
             else:
                 self.trigger_dash('attacking1', speed=self.special_dash_speed, max_distance=self.special_dash_max_distance, delay=0)
         elif self.sp_attacking:
-            # Lock onto target (even while target is airborne) without gravity/jump interrupting the ult
-            if self.target is not None and not self.target.is_dead():
+            # Lock onto target (or hop within 350px if target dies mid-ult) without forcing facing flip
+            if self.target is None or self.target.is_dead():
+                nxt = self._find_next_ult_target(max_range=350.0)
+                if nxt is not None:
+                    self.target = nxt
+                    fl = getattr(self, '_active_ult_flurry_atk', None)
+                    if fl is not None and fl.alive():
+                        fl.who_attacked = [nxt]
+                        fl.enemy_states = {nxt: {'colliding': False, 'damaged': False, 'following': False}}
+                else:
+                    self.target = None
+                    self.sp_attacking = False
+                    fl = getattr(self, '_active_ult_flurry_atk', None)
+                    if fl is not None and fl.alive():
+                        fl.kill_self()
+                    self._active_ult_flurry_atk = None
+            if self.sp_attacking and self.target is not None and not self.target.is_dead():
                 self.x_pos = self.target.x_pos
                 self.y_pos = self.target.y_pos
                 self.y_velocity = 0
                 self.jumping = False
                 self.on_platform = None
-            else:
-                self.target = None
-                self.sp_attacking = False
             self.sp_animation()
             self.atk1_move_speed, self.atk2_move_speed = 1, 1
         elif self.jumping:
@@ -933,8 +1177,8 @@ class Wind_Hashashin(Player):
             self.simple_idle_animation(RUNNING_ANIMATION_SPEED + 3)
             self.atk1_move_speed, self.atk2_move_speed = 1, 1
 
-        # Apply reduced gravity (-2%) unless locked onto target during ultimate
-        if not self.sp_attacking:
+        # Apply reduced gravity (-2%) unless locked onto target during ultimate or rushing
+        if not self.sp_attacking and not getattr(self, '_ult_rushing', False):
             self.y_velocity += (DEFAULT_GRAVITY - (DEFAULT_GRAVITY * 0.02))
             self.y_pos += self.y_velocity
 
@@ -944,9 +1188,9 @@ class Wind_Hashashin(Player):
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):
             if self.health != 0:
-                if not DISABLE_MANA_REGEN:
+                if not global_vars.DISABLE_MANA_REGEN:
                     self.mana += self.mana_regen
-                if not DISABLE_HEAL_REGEN:
+                if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:
                 self.health = 0

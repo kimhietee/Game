@@ -29,7 +29,7 @@ class Chthulu(Player):
         "atk_spd": 100,
         "hp_regen": 0.9,
         "mana_regen": 5.2,
-        "move_speed": 1.1,
+        "move_speed": round(RUNNING_SPEED * 0.70, 2),
     }
 
     def __init__(self, player_type, enemy):
@@ -69,21 +69,28 @@ class Chthulu(Player):
         self.atk3_mana_cost = 100
         self.sp_mana_cost = 200
 
+        import random
+        self._random = random
         self.atk1_cooldown = 10000 + 10000
         self.atk2_cooldown = 20000
         self.atk3_cooldown = 30000
-        self.sp_cooldown = 75000
+        self.sp_cooldown = 60000
 
         # Damage Setup
-        self.atk1_damage_2nd = 10         # Skill 2 special moving wave
-        self.atk2_damage = (15 / 55, 0)   # Skill 2 slow mire
-        self.atk2_damage_2nd = (2 / 40, 5)  # Skill 3 periodic poison clouds
-        self.atk3_damage = (10 / 20, 0)   # Skill 3 silence shroud
+        self.atk1_damage_2nd = 10             # Legacy wave attribute
+        self.atk2_damage = (15 / 55, 0)       # Skill 2 slow mire
+        self.atk2_damage_2nd = (2 / 40, 5)    # Skill 3 periodic poison clouds
+        self.atk3_damage = (10 / 20, 0)       # Skill 3 silence shroud
+        self.sp_atk2_damage = (22.0 / 55, 0)  # Special Skill 2 Tide of Dread pools (22 dmg / 5.5s)
 
-        self.sp_damage = (25 / 35, 0)     # Skill 4 charge (self damage)
-        self.sp_damage_2nd = (20, 0)      # Skill 4 explosion 2
-        self.sp_damage_3rd = (20 / 25, 0) # Skill 4 explosion up 3
-        self.sp_atk1_damage = (20 / 10, 0) # Skill 4 explosion real 4 (Total: 60)
+        self.sp_damage = (0, 0)               # Skill 4 charge slow only (self HP paid directly)
+        self.sp_atk1_damage = (18.0 / 10, 0)  # Skill 4 explosion gas 18
+        self.sp_damage_2nd = (26.0, 0)        # Skill 4 explosion burst 26
+        self.sp_damage_3rd = (20.0 / 25, 0)   # Skill 4 explosion aftermath 20 (Total Base: 64)
+
+        self.sp_atk4_damage = (20.0 / 10, 0)      # Special Skill 4 explosion gas 20
+        self.sp_atk4_damage_2nd = (30.0, 0)       # Special Skill 4 explosion burst 30
+        self.special_sp_damage1 = (24.0 / 25, 0)  # Special Skill 4 aftermath 24 (Total Special: 74)
 
         # Chthulu-specific Animation & State Flags
         self.player_fly_index = 0
@@ -93,10 +100,9 @@ class Chthulu(Player):
 
         self.flying = False
         self.flying_duration = 0
-
-        self.using_sp = False
-        self.using_sp_duration = 0
-        self.hp_cost = 1.0
+        self._fly_pause_aware = True
+        self._flying_is_special = False
+        self._flying_max_s = 10.0
 
         # ----- Assets -----
         # Sound Effects
@@ -220,7 +226,7 @@ class Chthulu(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        self.speed = RUNNING_SPEED * 0.5  # speed_modifier: -0.5
+        self.speed = RUNNING_SPEED * 0.70  # speed_modifier: -0.30
         self.default_speed = self.speed
 
         self.hp_regen_rate = DEFAULT_HEALTH_REGENERATION
@@ -256,8 +262,8 @@ class Chthulu(Player):
                 skill_rect=self.skill_1_rect, skill_img=skill_1_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[0], cooldown=self.atk1_cooldown,
                 skill_name='Eldritch Flight',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 150%', 'green'], 'Duration': ['10.0s', 'white']},
-                skill_desc='Spreads eldritch wings to take flight@for 10.0 seconds, gaining +150% move speed.'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 100%', 'green'], 'Duration': ['10.0s', 'white']},
+                skill_desc='Spreads eldritch wings to take flight@for 10.0 seconds, gaining +100% move speed.'
             ),
             Attacks(
                 skill_rect=self.skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
@@ -278,10 +284,10 @@ class Chthulu(Player):
             Attacks(
                 skill_rect=self.skill_4_rect, skill_img=skill_4_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[3], cooldown=self.sp_cooldown,
-                damage=[60, 0],
+                damage=[64, 0],
                 skill_name='Cataclysmic Burst',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red']},
-                skill_desc='Sacrifices health and lifesteal briefly to@trigger a 3-stage dark explosion dealing@heavy AoE damage around Chthulu.'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red']},
+                skill_desc='Pays 10 HP (scales with Spell Power) with brief@windup I-frames (30% slow), erupting into a@3-stage blast (45% slow for 3.0s).'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -304,16 +310,16 @@ class Chthulu(Player):
                 skill_rect=self.special_skill_1_rect, skill_img=skill_1_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[0], cooldown=self.atk1_cooldown,
                 skill_name='Eldritch Flight',
-                skill_stats={'Lv': [2, 'magenta'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 150%', 'green'], 'Duration': ['15.0s', 'white']},
-                skill_desc='Spreads eldritch wings for an extended@15.0 seconds, gaining +150% move speed.'
+                skill_stats={'Lv': [2, 'magenta'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 100%', 'green'], 'Duration': ['15.0s', 'white']},
+                skill_desc='Spreads eldritch wings for an extended@15.0 seconds, gaining +100% move speed.'
             ),
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[1], cooldown=self.atk2_cooldown,
-                damage=[17.5, 0],
+                damage=[22, 0],
                 skill_name='Tide of Dread',
-                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['6.0s', 'white']},
-                skill_desc='Launches a dark wave (10 dmg) forward that leaves@20 slowing pools along its path (7.5 dmg each).@- Shown damage: wave + 1 pool hit@- Slow: 70% (6.0s per pool)'
+                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['5.5s', 'white']},
+                skill_desc='Spawns up to 10 static abyssal mires across@and around enemies in front (non-stacking,@slows new units too).@- Slow: 70% | Duration: 5.5s'
             ),
             Attacks(
                 skill_rect=self.special_skill_3_rect, skill_img=special_skill_3_icon, mana=self.mana,
@@ -326,10 +332,10 @@ class Chthulu(Player):
             Attacks(
                 skill_rect=self.special_skill_4_rect, skill_img=special_skill_4_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[3], cooldown=self.sp_cooldown,
-                damage=[60 * 1.2, 0],
+                damage=[74, 0],
                 skill_name='Eldritch Cataclysm',
-                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red']},
-                skill_desc='Triggers an amplified 3-stage dark explosion@dealing 1.2x heavy AoE damage around Chthulu@with no health or lifesteal penalty.'
+                skill_stats={'Lv': [2, 'magenta'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red']},
+                skill_desc='Pays 15 HP (scales with Spell Power) with brief@windup I-frames (30% slow), erupting into an@amplified 3-stage blast (45% slow for 3.0s).'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -375,8 +381,36 @@ class Chthulu(Player):
 
         self.last_atk_time -= animation_speed
 
+    def is_invulnerable(self) -> bool:
+        if super().is_invulnerable():
+            return True
+        if getattr(self, 'sp_attacking', False):
+            idx = self.player_sp_index if self.facing_right else self.player_sp_index_flipped
+            if idx < 3:
+                return True
+        return False
+
+    def take_damage(self, damage, add_mana_to_self=False, enemy=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
+        if damage_source == 'self_cost':
+            if self.is_dead() or damage is None or damage <= 0:
+                return
+            actual_cost = min(max(0.0, self.health - 1.0), float(damage))
+            if actual_cost > 0:
+                self.health = max(1.0, self.health - actual_cost)
+                self.display_damage(actual_cost, color=(200, 70, 70))
+            return
+        return super().take_damage(
+            damage,
+            add_mana_to_self=add_mana_to_self,
+            enemy=enemy,
+            add_mana_to_enemy=add_mana_to_enemy,
+            mana_multiplier=mana_multiplier,
+            is_basic_attack=is_basic_attack,
+            damage_source=damage_source,
+        )
+
     def player_movement(self, right_hotkey, left_hotkey, jump_hotkey, current_time, jump_force, speed_modifier=0, special_active_speed=0.1, jump_force_modifier=0):
-        flying_speed_bonus = 1.5
+        flying_speed_bonus = 1.0
         if self.is_not_attacking():
             if self.special_active:
                 effective_speed = special_active_speed
@@ -441,21 +475,23 @@ class Chthulu(Player):
         if self.is_pressing(hotkey1) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 0):
+                    now_adj = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
                     self.atk1_sound.play()
                     self.consume_mana(self.attacks, 0)
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.flying = True
-                    self.flying_duration = current_time + 10000
+                    self.flying_duration = now_adj + 10000
                     self._flying_is_special = False
                     self._flying_max_s = 10.0
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 0):
+                    now_adj = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
                     self.atk1_sound.play()
                     self.consume_mana(self.attacks_special, 0)
                     self.reset_skill_cooldown(self.attacks_special, 0, current_time)
                     self.flying = True
-                    self.flying_duration = current_time + 15000
+                    self.flying_duration = now_adj + 15000
                     self._flying_is_special = True
                     self._flying_max_s = 15.0
 
@@ -484,40 +520,69 @@ class Chthulu(Player):
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 1):
-                    attack_display.add(Attack_Display(
-                        x=self.rect.centerx,
-                        y=self.attack_position(self.rect, 'y', 10, False),
-                        frames=self.blank_frame,
-                        frame_duration=100,  # 4s
-                        repeat_animation=40,
-                        speed=self.directional_speed(20),
-                        dmg=self.atk1_damage_2nd,
-                        final_dmg=0,
-                        who_attacks=self,
-                        who_attacked=self.enemy,
-                        delay=(True, 400),
-                        sound=(True, self.atk2_sound, None, None),
-                        moving=True,
-                        follow=(False, False),
-                        hitbox_offset_x=0.1,
-                        stop_movement=(False, 3, 3, 0.3),
-                        periodic_spawn={
-                            'attack_kwargs': {
-                                'frames': self.atk2,
-                                'frame_duration': 109.09,  # 6 sec
-                                'repeat_animation': 1,
-                                'dmg': self.atk2_damage[0] / 2,
-                                'final_dmg': 0,
-                                'who_attacks': self,
-                                'who_attacked': self.enemy,
-                                'sound': (False, self.atk1_sound, None, None),
-                                'stop_movement': (True, 3, 1, 0.3),
-                            },
-                            'interval': 50,
-                            'repeat_count': 20,
-                            'use_attack_pos': True,
-                        },
-                    ))
+                    sp_s2_dmg_grp = f"ch_sp_s2_dmg_{id(self)}_{current_time}"
+                    sp_s2_slow_grp = f"ch_sp_s2_slow_{id(self)}_{current_time}"
+                    enemies_raw = self.enemy if isinstance(self.enemy, list) else ([self.enemy] if self.enemy is not None else [])
+                    sx, sy = self.rect.centerx, self.rect.centery
+                    left_b = getattr(self, 'limit_movement_left', 0) + 60
+                    right_b = getattr(self, 'limit_movement_right', 1280) - 60
+
+                    in_area = []
+                    for e in enemies_raw:
+                        if e is None or (hasattr(e, 'is_dead') and e.is_dead()):
+                            continue
+                        dx = e.rect.centerx - sx
+                        dy = abs(e.rect.centery - sy)
+                        in_front = (0 <= dx <= 620) if self.facing_right else (-620 <= dx <= 0)
+                        if in_front and dy < 260:
+                            in_area.append((abs(dx), e))
+                    in_area.sort(key=lambda pair: pair[0])
+                    area_enemies = [e for _, e in in_area]
+
+                    pool_positions = []
+                    if not area_enemies:
+                        base_y = self.attack_position(self.rect, 'y', 15, False)
+                        for off in (120, 240, 360, 480):
+                            px = max(left_b, min(right_b, self.attack_position(self.rect, 'x', off, True)))
+                            pool_positions.append((px, base_y))
+                    elif len(area_enemies) >= 10:
+                        for e in area_enemies[:10]:
+                            px = max(left_b, min(right_b, e.rect.centerx))
+                            py = max(180, min(self.y_pos + 15, e.rect.centery + 15))
+                            pool_positions.append((px, py))
+                    else:
+                        for e in area_enemies:
+                            px = max(left_b, min(right_b, e.rect.centerx))
+                            py = max(180, min(self.y_pos + 15, e.rect.centery + 15))
+                            pool_positions.append((px, py))
+                        target_count = 7 if len(area_enemies) == 1 else 10
+                        idx = 0
+                        while len(pool_positions) < target_count:
+                            anchor = area_enemies[idx % len(area_enemies)]
+                            idx += 1
+                            px = max(left_b, min(right_b, anchor.rect.centerx + self._random.randint(-300, 300)))
+                            py = max(180, min(self.y_pos + 15, anchor.rect.centery + 15 + self._random.randint(-50, 50)))
+                            pool_positions.append((px, py))
+
+                    self.atk2_sound.play()
+                    for p_i, (px, py) in enumerate(pool_positions):
+                        attack_display.add(Attack_Display(
+                            x=px,
+                            y=py,
+                            frames=self.atk2,
+                            frame_duration=100,  # 55 frames * 100ms = 5.5s
+                            repeat_animation=1,
+                            dmg=self.sp_atk2_damage[0],
+                            final_dmg=self.sp_atk2_damage[1],
+                            who_attacks=self,
+                            who_attacked=self.enemy,
+                            sound=(p_i == 0, self.atk3_sound, None, None),
+                            stop_movement=(True, 3, 2, 0.3),
+                            damage_group_id=sp_s2_dmg_grp,
+                            damage_group_mode='first_sprite',
+                            slow_group_id=sp_s2_slow_grp,
+                            status_effect='enemy_zone',
+                        ))
                     self.consume_mana(self.attacks_special, 1)
                     self.reset_skill_cooldown(self.attacks_special, 1, current_time)
                     self.modify_current_state(running=False, animation="attacking2", ani_index="player_atk2", ani_index_flipped="player_atk2")
@@ -606,14 +671,14 @@ class Chthulu(Player):
         elif self.is_pressing(hotkey4) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 3):
-                    self.using_sp = True
-                    self.using_sp_duration = current_time + 1
-                    self.lifesteal -= self.hp_cost
-                    for frames, dur, pos, stun, delay, hb_scale, target_mode, dmg_tuple in [
-                        (self.sp, 30, (0, 10), (False, 0), (False, 0), (0.55, 0.5), True, self.sp_damage),
-                        (self.sp3, 120, (0, 10), (False, 0), (True, 700), (0.4, 0.4), None, self.sp_atk1_damage),
-                        (self.sp1, 50, (0, 10), (False, 0), (True, 1050 - 270), (0.4, 0.5), 'hit', self.sp_damage_2nd),
-                        (self.sp2, 80, (0, -80), (False, 0), (True, 1050 - 270 + 200), (0.4, 0.6), None, self.sp_damage_3rd),
+                    ult_slow_grp = f"ch_s4_slow_{id(self)}_{current_time}"
+                    self_cost = 10.0 * (1.0 + getattr(self, 'spell_power', 0.0))
+                    self.take_damage(self_cost, damage_source='self_cost')
+                    for frames, dur, pos, delay, hb_scale, is_moving, dmg_tuple, slow_cfg in [
+                        (self.sp, 30, (0, 10), (False, 0), (0.55, 0.5), False, self.sp_damage, (True, 3, 1, 0.70)),
+                        (self.sp3, 120, (0, 10), (True, 700), (0.4, 0.4), False, self.sp_atk1_damage, (False, 1, 2)),
+                        (self.sp1, 50, (0, 10), (True, 780), (0.4, 0.5), True, self.sp_damage_2nd, (True, 3, 2, 0.55)),
+                        (self.sp2, 120, (0, -80), (True, 980), (0.4, 0.6), False, self.sp_damage_3rd, (True, 3, 2, 0.55)),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', pos[0], True),
@@ -625,15 +690,16 @@ class Chthulu(Player):
                             dmg=dmg_tuple[0],
                             final_dmg=dmg_tuple[1],
                             who_attacks=self,
-                            who_attacked=self.enemy if target_mode is not True else self,
-                            moving=False if target_mode != 'hit' else True,
+                            who_attacked=self.enemy,
+                            moving=is_moving,
                             sound=(True, self.sp_sound, None, None),
-                            stun=(stun[0], stun[1]),
-                            delay=(delay[0], delay[1]),
+                            stun=(False, 0),
+                            delay=delay,
                             hitbox_scale_x=hb_scale[0],
                             hitbox_scale_y=hb_scale[1],
-                            stop_movement=(False, 1, 2),
-                            status_effect='enemy_zone' if target_mode is None else None,
+                            stop_movement=slow_cfg,
+                            slow_group_id=ult_slow_grp if slow_cfg[0] else None,
+                            status_effect='enemy_zone' if frames in (self.sp, self.sp1, self.sp2) else None,
                         ))
                     self.consume_mana(self.attacks, 3)
                     self.reset_skill_cooldown(self.attacks, 3, current_time)
@@ -641,11 +707,14 @@ class Chthulu(Player):
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 3):
-                    for frames, dur, pos, stun, delay, hb_scale, target_mode, dmg_tuple in [
-                        (self.sp, 30, (0, 10), (False, 0), (False, 0), (0.55, 0.5), True, self.sp_damage),
-                        (self.sp3, 120, (0, 10), (False, 0), (True, 700), (0.4, 0.4), None, self.sp_atk1_damage),
-                        (self.sp1, 50, (0, 10), (False, 0), (True, 1050 - 270), (0.4, 0.5), 'hit', self.sp_damage_2nd),
-                        (self.sp2, 80, (0, -80), (False, 0), (True, 1050 - 270 + 200), (0.4, 0.6), None, self.sp_damage_3rd),
+                    ult_slow_grp = f"ch_sp_s4_slow_{id(self)}_{current_time}"
+                    self_cost = 15.0 * (1.0 + getattr(self, 'spell_power', 0.0))
+                    self.take_damage(self_cost, damage_source='self_cost')
+                    for frames, dur, pos, delay, hb_scale, is_moving, dmg_tuple, slow_cfg in [
+                        (self.sp, 30, (0, 10), (False, 0), (0.55, 0.5), False, self.sp_damage, (True, 3, 1, 0.70)),
+                        (self.sp3, 120, (0, 10), (True, 700), (0.4, 0.4), False, self.sp_atk4_damage, (False, 1, 2)),
+                        (self.sp1, 50, (0, 10), (True, 780), (0.4, 0.5), True, self.sp_atk4_damage_2nd, (True, 3, 2, 0.55)),
+                        (self.sp2, 120, (0, -80), (True, 980), (0.4, 0.6), False, self.special_sp_damage1, (True, 3, 2, 0.55)),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', pos[0], True),
@@ -654,18 +723,19 @@ class Chthulu(Player):
                             frame_duration=dur,
                             repeat_animation=1,
                             speed=0,
-                            dmg=dmg_tuple[0] * 1.2,
-                            final_dmg=dmg_tuple[1] * 1.2,
+                            dmg=dmg_tuple[0],
+                            final_dmg=dmg_tuple[1],
                             who_attacks=self,
-                            who_attacked=self.enemy if target_mode is not True else self,
-                            moving=False if target_mode != 'hit' else True,
+                            who_attacked=self.enemy,
+                            moving=is_moving,
                             sound=(True, self.sp_sound, None, None),
-                            stun=(stun[0], stun[1]),
-                            delay=(delay[0], delay[1]),
+                            stun=(False, 0),
+                            delay=delay,
                             hitbox_scale_x=hb_scale[0],
                             hitbox_scale_y=hb_scale[1],
-                            stop_movement=(False, 1, 2),
-                            status_effect='enemy_zone' if target_mode is None else None,
+                            stop_movement=slow_cfg,
+                            slow_group_id=ult_slow_grp if slow_cfg[0] else None,
+                            status_effect='enemy_zone' if frames in (self.sp, self.sp1, self.sp2) else None,
                         ))
                     self.consume_mana(self.attacks_special, 3)
                     self.reset_skill_cooldown(self.attacks_special, 3, current_time)
@@ -741,7 +811,7 @@ class Chthulu(Player):
         elif self.jumping:
             self.jump_animation()
         elif self.running and not self.jumping:
-            self.run_animation(animation_speed=self.running_animation_speed)
+            self.run_animation(animation_speed=10 if not self.flying else self.running_animation_speed)
         elif self.attacking2:
             self.atk2_animation()
         elif self.sp_attacking:
@@ -758,9 +828,9 @@ class Chthulu(Player):
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):
             if self.health != 0:
-                if not DISABLE_MANA_REGEN:
+                if not global_vars.DISABLE_MANA_REGEN:
                     self.mana += self.mana_regen
-                if not DISABLE_HEAL_REGEN:
+                if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:
                 self.health = 0
@@ -773,12 +843,9 @@ class Chthulu(Player):
 
         if not getattr(self, 'reviving', False):
             if self.flying:
-                if pygame.time.get_ticks() >= self.flying_duration:
+                now_adj = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+                if now_adj >= self.flying_duration:
                     self.flying = False
-            if self.using_sp:
-                if pygame.time.get_ticks() >= self.using_sp_duration:
-                    self.lifesteal += self.hp_cost
-                    self.using_sp = False
 
         super().update()
 

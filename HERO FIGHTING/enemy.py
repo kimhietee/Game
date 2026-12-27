@@ -231,7 +231,13 @@ class Enemy(pygame.sprite.Sprite):
         self._freeze_sources = []
         self._root_sources = []
         self._slow_sources = []
+        self._slow_source_rates = {}
         self._silence_sources = []
+        self._stun_source = None
+        self._damage_group_hits = {}
+        self._slow_burn_stacks = []
+        self._slow_burn_vfx = None
+        self._slow_burn_icon = None
         self.slow_speed = 0.0
 
         # ── Targets this enemy attacks (list of heroes) ──
@@ -431,11 +437,31 @@ class Enemy(pygame.sprite.Sprite):
             rate = kwargs.get('rate', slow_rate)
             if rate is None or rate >= 1.0:
                 rate = 0.5
-            if not self.slowed:
-                self.slow_speed = self.default_speed * max(0.0, rate)
+            if not hasattr(self, '_slow_source_rates'):
+                self._slow_source_rates = {}
+            self._slow_source_rates[id(source)] = float(rate)
+            self._recompute_slow_state()
         if status in (1, 2):
             self.running = False
         setattr(self, flag, True)
+
+    def _recompute_slow_state(self):
+        from player import compute_effective_slow_rate
+        rates = getattr(self, '_slow_source_rates', {})
+        alive = []
+        for src in getattr(self, '_slow_sources', []):
+            if src is not None and hasattr(src, 'alive') and not src.alive():
+                rates.pop(id(src), None)
+                continue
+            alive.append(src)
+        self._slow_sources = alive
+        if not alive:
+            self.slowed = False
+            self.slow_speed = 0.0
+            return
+        eff_rate = compute_effective_slow_rate(alive, rates)
+        self.slowed = True
+        self.slow_speed = self.default_speed * eff_rate
 
     # Backwards-compatible alias used by older campaign code
     def add_movement_status(self, status, source=None, **kwargs):
@@ -453,6 +479,15 @@ class Enemy(pygame.sprite.Sprite):
             sources.clear()
         elif source in sources:
             sources.remove(source)
+        if status == 3:
+            rates = getattr(self, '_slow_source_rates', None)
+            if rates is not None:
+                if source is None:
+                    rates.clear()
+                else:
+                    rates.pop(id(source), None)
+            self._recompute_slow_state()
+            return
         if not sources:
             setattr(self, flag, False)
             if status == 3:
@@ -462,6 +497,12 @@ class Enemy(pygame.sprite.Sprite):
         for status in self._STATUS_TABLE:
             self.remove_movement_status(status, source=None)
         self.stunned = False
+        self._stun_source = None
+
+    def add_slow_burn_stack(self, total_dmg, attacker, now_ms=None):
+        """Queue an independent non-refreshing Slow Burn stack from Fire Wizard spells."""
+        from player import add_slow_burn_stack_effect
+        add_slow_burn_stack_effect(self, total_dmg, attacker, now_ms=now_ms)
 
     def stun(self, stunned, x_pos=None, y_pos=None, adjust_y_pos=0, *args, source=None, **kwargs):
         """Knock-up stun, mirrors Player.stun: lifted to the attack position and
@@ -469,6 +510,8 @@ class Enemy(pygame.sprite.Sprite):
         if not stunned or self.is_dead():
             return
         self.stunned = True
+        if source is not None:
+            self._stun_source = source
         self.jumping = True
         self.running = False
         self._cancel_attack()
@@ -753,6 +796,9 @@ class Enemy(pygame.sprite.Sprite):
 
         if landed_platform is not None:
             self.on_platform = landed_platform
+            self.jumping = False
+            self.stunned = False
+            self._stun_source = None
             landed_platform.apply_effects(self, just_landed=(prev_plat is not landed_platform))
         else:
             if self.y_pos >= DEFAULT_Y_POS:
@@ -760,6 +806,7 @@ class Enemy(pygame.sprite.Sprite):
                 self.y_velocity = 0.0
                 self.jumping = False
                 self.stunned = False
+                self._stun_source = None
                 self.on_platform = None
             else:
                 self.on_platform = None
@@ -802,8 +849,9 @@ class Enemy(pygame.sprite.Sprite):
             self._enter_death()
 
         if self._ai_state != DEAD:
-            from player import tick_grievous_wounds_dot
+            from player import tick_grievous_wounds_dot, tick_slow_burn_dot
             tick_grievous_wounds_dot(self)
+            tick_slow_burn_dot(self)
             if self.is_dead():
                 self._enter_death()
         if self._ai_state != DEAD:

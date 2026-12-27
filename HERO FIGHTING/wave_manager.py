@@ -135,40 +135,40 @@ def build_level_platforms(level: int, screen_w: float = width, ground_y: float =
     if level == 1:
         return [
             {
-                'x': int(W * 0.23), 'y': gy - 95,
-                'width': 210, 'height': 18, 'anchor': 'midtop',
-                'platform_type': 'pass_through',
-                'color': (72, 108, 96),
-            },
-            {
-                'x': int(W * 0.77), 'y': gy - 95,
-                'width': 210, 'height': 18, 'anchor': 'midtop',
-                'platform_type': 'pass_through',
-                'color': (72, 108, 96),
-            },
-            {
-                'x': int(W * 0.50), 'y': gy - 185,
+                'x': int(W * 0.28), 'y': gy - 95,
                 'width': 230, 'height': 18, 'anchor': 'midtop',
+                'platform_type': 'pass_through',
+                'color': (72, 108, 96),
+            },
+            {
+                'x': int(W * 0.72), 'y': gy - 95,
+                'width': 230, 'height': 18, 'anchor': 'midtop',
+                'platform_type': 'pass_through',
+                'color': (72, 108, 96),
+            },
+            {
+                'x': int(W * 0.50), 'y': gy - 170,
+                'width': 280, 'height': 18, 'anchor': 'midtop',
                 'platform_type': 'pass_through',
                 'color': (88, 128, 114),
             },
         ]
 
     if level == 2:
-        plat_w = 200
-        left_x = int(W * 0.32)
-        right_x = int(W * 0.68) - plat_w
-        mid_y = gy - 185
+        plat_w = 220
+        left_x = int(W * 0.31)
+        right_x = int(W * 0.69) - plat_w
+        mid_y = gy - 175
         return [
             {
-                'x': int(W * 0.18), 'y': gy - 95,
-                'width': 190, 'height': 18, 'anchor': 'midtop',
+                'x': int(W * 0.22), 'y': gy - 95,
+                'width': 210, 'height': 18, 'anchor': 'midtop',
                 'platform_type': 'pass_through',
                 'color': (78, 56, 98),
             },
             {
-                'x': int(W * 0.82), 'y': gy - 95,
-                'width': 190, 'height': 18, 'anchor': 'midtop',
+                'x': int(W * 0.78), 'y': gy - 95,
+                'width': 210, 'height': 18, 'anchor': 'midtop',
                 'platform_type': 'pass_through',
                 'color': (78, 56, 98),
             },
@@ -560,8 +560,9 @@ class WaveManager:
                     for enemy_obj in newly_spawned:
                         atk.add_target(enemy_obj)
 
-        # Update active enemy AI, physics, and animations
-        self.enemy_group.update()
+        # Update active enemy AI, physics, and animations (frozen in Dev Training Dummy mode)
+        if not (getattr(global_vars, 'DEV_MODE', False) and getattr(global_vars, 'DEV_FREEZE_ENEMIES', False)):
+            self.enemy_group.update()
 
         # Keep hero's living enemy target list synchronized in-place
         if self.hero is not None:

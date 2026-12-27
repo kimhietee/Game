@@ -1868,7 +1868,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     for enemy in colliding_enemies:
                         if enemy is None or enemy not in self.enemy_states:
                             continue
-                        if getattr(self, 'damage_group_id', None) is not None and getattr(self, 'damage_group_mode', 'frame') == 'first_sprite':
+                        if self.stop_movement[2] != 1 and getattr(self, 'damage_group_id', None) is not None and getattr(self, 'damage_group_mode', 'frame') == 'first_sprite':
                             owner_id = getattr(enemy, '_damage_group_hits', {}).get(self.damage_group_id)
                             if owner_id is not None and owner_id != id(self):
                                 continue
@@ -4304,6 +4304,15 @@ def player_selection(net_client=None):
 
         if hide_items:
             screen.blit(tf.render("Items Hidden", global_vars.TEXT_ANTI_ALIASING, (170, 170, 185)), (bx + 76, by + 54))
+        elif (
+            not is_left
+            and global_vars.SINGLE_MODE_ACTIVE
+            and global_vars.active_net_client is None
+            and getattr(global_vars, 'BOT_AI_ITEMS', True)
+            and not global_vars.all_items
+            and not is_rand_items
+        ):
+            screen.blit(tf.render("AI Counter Items", global_vars.TEXT_ANTI_ALIASING, cyan2), (bx + 76, by + 54))
         elif is_rand_items:
             screen.blit(tf.render("Random Items", global_vars.TEXT_ANTI_ALIASING, gold), (bx + 76, by + 54))
         else:
@@ -4324,6 +4333,7 @@ def player_selection(net_client=None):
     immediate_run = IMMEDIATE_RUN # for dev option only
 
     from button import RectButton
+    ai_items_p2_btn = RectButton((width/2), height*0.4, global_vars.FONT_PATH, int(height * 0.025), (0, 215, 255), "AI Items")
     all_items_button = RectButton((width/2), height*0.8, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "All Items")
     x2_bot = RectButton((width/2), height*0.5, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "2x Bot")
     random_p1 = RectButton((width/2), height*0.7, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "Random Hero")
@@ -4426,10 +4436,20 @@ def player_selection(net_client=None):
                     else:
                         return 'back_to_menu'
 
-                # Single-player fun options (All Items, 2x Bot)
+                # Single-player fun options (AI Items, All Items, 2x Bot)
                 if global_vars.SINGLE_MODE_ACTIVE:
+                    if _nc is None and ai_items_p2_btn.is_clicked(event.pos) and player_2_choose:
+                        global_vars.BOT_AI_ITEMS = ai_items_p2_btn.toggle(getattr(global_vars, 'BOT_AI_ITEMS', True))
+                        if global_vars.BOT_AI_ITEMS:
+                            global_vars.random_item_pick_p2 = False
+                            global_vars.all_items = False
+                            for _it in p2_items:
+                                _it.selected = False
+                            equipped_items_p2.item.clear()
                     if all_items_button.is_clicked(event.pos) and player_2_choose:
                         global_vars.all_items = all_items_button.toggle(global_vars.all_items)
+                        if global_vars.all_items:
+                            global_vars.BOT_AI_ITEMS = False
                     if x2_bot.is_clicked(event.pos) and player_2_choose:
                         global_vars.toggle_hero3 = x2_bot.toggle(global_vars.toggle_hero3)
                 # Toggle Bot: single-player only, never in LAN
@@ -4452,6 +4472,8 @@ def player_selection(net_client=None):
                         global_vars.random_item_pick_p1 = random_p1_item.toggle(global_vars.random_item_pick_p1)
                     if random_p2_item.is_clicked(event.pos) and player_2_choose:
                         global_vars.random_item_pick_p2 = random_p2_item.toggle(global_vars.random_item_pick_p2)
+                        if global_vars.random_item_pick_p2:
+                            global_vars.BOT_AI_ITEMS = False
                     if next_page_button.is_clicked(event.pos):
                         paginating(True)
                     if back_page_button.is_clicked(event.pos):
@@ -4597,8 +4619,11 @@ def player_selection(net_client=None):
                     label="Player 1", show_ready=False
                 )
             
-            # Hard Bot Option (has all_items) draws hard mode option
+            # Hard Bot Option (has all_items) & ML Counter-Itemizer toggle
             if global_vars.SINGLE_MODE_ACTIVE:
+                if _nc is None:
+                    ai_items_p2_btn.update(mouse_pos, getattr(global_vars, 'BOT_AI_ITEMS', True))
+                    ai_items_p2_btn.draw(screen, global_vars.TEXT_ANTI_ALIASING)
                 all_items_button.update(mouse_pos, global_vars.all_items)
                 all_items_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
                 x2_bot.update(mouse_pos, global_vars.toggle_hero3)
@@ -4634,7 +4659,11 @@ def player_selection(net_client=None):
                 back_page_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
 
                 for item in p2_items:
+                    was_sel = item.selected
                     item.update(mouse_pos, eff_press_p2, p2_items, max_selected=MAX_ITEM)
+                    if not was_sel and item.selected and global_vars.SINGLE_MODE_ACTIVE and _nc is None:
+                        # Manual item pick overrides AI auto counter-itemization
+                        global_vars.BOT_AI_ITEMS = False
                     if item.selected:
                         if item not in equipped_items_p2.item:
                             indexed = len(equipped_items_p2.item)
@@ -4857,12 +4886,41 @@ def player_selection(net_client=None):
                             if global_vars.HERO1_BOT:
                                 hero1.player = hero2 # modify hero1 live reference for hero2 to real referenced object
 
-                        # === AUTO-EQUIP RANDOM ITEMS BEFORE COLLECTING OR BUILDING GROUPS ===
+                        # === AUTO-EQUIP RANDOM OR ML COUNTER ITEMS BEFORE COLLECTING OR BUILDING GROUPS ===
                         if global_vars.random_item_pick_p1:
                             equipped_items.populate_random_items(MAX_ITEM)
                         
                         if global_vars.random_item_pick_p2:
                             equipped_items_p2.populate_random_items(MAX_ITEM)
+                        elif (
+                            global_vars.SINGLE_MODE_ACTIVE
+                            and getattr(global_vars, 'BOT_AI_ITEMS', True)
+                            and not global_vars.all_items
+                        ):
+                            try:
+                                from bot_ml.itemizer import get_itemizer
+                                p1_selected_names = [it.get_associated().name for it in p1_items if it.is_selected()]
+                                ai_chosen_names, ai_reason = get_itemizer().select_items(
+                                    bot_hero=chosen_2,
+                                    player_hero=chosen_1,
+                                    player_item_names=p1_selected_names,
+                                    max_items=MAX_ITEM,
+                                    max_ability_items=getattr(global_vars, 'MAX_ABILITY_ITEMS', 2),
+                                )
+                                global_vars.BOT_AI_ITEM_REASON = ai_reason
+                                for _it in p2_items:
+                                    _it.selected = False
+                                equipped_items_p2.item.clear()
+                                _name_to_sel = {it.get_associated().name: it for it in p2_items}
+                                for _nm in ai_chosen_names:
+                                    _sel_it = _name_to_sel.get(_nm)
+                                    if _sel_it is not None:
+                                        _sel_it.selected = True
+                                        equipped_items_p2.add(_sel_it)
+                                print(f"[MLItemizer] {chosen_2.__name__} vs {chosen_1.__name__} ({p1_selected_names}) -> {ai_chosen_names} | {ai_reason}")
+                            except Exception as exc:
+                                print(f"[MLItemizer] Fallback to random items ({exc})")
+                                equipped_items_p2.populate_random_items(MAX_ITEM)
 
                     # --- Create sprite groups (shared by LAN and local) ---
                     hero1_group = pygame.sprite.Group()

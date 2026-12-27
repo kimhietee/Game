@@ -808,7 +808,7 @@ class Water_Princess(Player):
                             hitbox_scale_y=0.4,
                             consume_mana=[i[1], self.atk2_mana_consume],
                             damage_group_id=s2_rain_dg,
-                            damage_group_mode='frame',
+                            damage_group_mode='first_sprite',
                             status_effect='enemy_zone',
                         ))
 
@@ -830,7 +830,7 @@ class Water_Princess(Player):
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
                             damage_group_id=s2_vortex_dg,
-                            damage_group_mode='frame',
+                            damage_group_mode='first_sprite',
                             status_effect='enemy_zone',
                         ))
 
@@ -862,7 +862,7 @@ class Water_Princess(Player):
                             hitbox_scale_y=0.4,
                             consume_mana=[i[1], self.atk2_special_mana_consume],
                             damage_group_id=sp_s2_rain_dg,
-                            damage_group_mode='frame',
+                            damage_group_mode='first_sprite',
                             status_effect='enemy_zone',
                         ))
 
@@ -885,7 +885,7 @@ class Water_Princess(Player):
                             hitbox_scale_y=0.4,
                             stop_movement=(True, 3, 1, 0.5),
                             damage_group_id=sp_s2_vortex_dg,
-                            damage_group_mode='frame',
+                            damage_group_mode='first_sprite',
                             slow_group_id=sp_s2_slow_grp,
                             status_effect='enemy_zone',
                         ))
@@ -909,7 +909,7 @@ class Water_Princess(Player):
                             hitbox_scale_y=0.7,
                             stop_movement=(True, 3, 1, 0.5),
                             damage_group_id=sp_s2_shot_dg,
-                            damage_group_mode='frame',
+                            damage_group_mode='first_sprite',
                             slow_group_id=sp_s2_slow_grp,
                             status_effect='enemy_zone',
                         ))
@@ -933,7 +933,7 @@ class Water_Princess(Player):
                             hitbox_scale_y=0.7,
                             stop_movement=(True, 3, 1, 0.5),
                             damage_group_id=sp_s2_shot_dg,
-                            damage_group_mode='frame',
+                            damage_group_mode='first_sprite',
                             slow_group_id=sp_s2_slow_grp,
                             status_effect='enemy_zone',
                         ))
@@ -1124,7 +1124,7 @@ class Water_Princess(Player):
                             moving=i[8][0],
                             stop_movement=(True, 1, 2),
                             damage_group_id=sp_s4_bubble_dg if i[9] else None,
-                            damage_group_mode='frame',
+                            damage_group_mode='first_sprite',
                         ))
 
                     for i in [(100, 130 * 1.23), (300, 191.1 * 1.23), (700, 275 * 1.23), (1100, 369.5 * 1.23), (1500, 550 * 1.23)]:

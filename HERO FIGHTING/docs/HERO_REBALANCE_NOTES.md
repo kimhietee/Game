@@ -8,9 +8,9 @@ Summary of all new engine hooks, item/campaign adjustments, status metadata upda
 
 ### `Attack_Display` New Parameters ([heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py))
 - **`damage_group_id` / `damage_group_mode`**: Prevents multiple overlapping hitboxes from the same skill from stacking damage:
-  - `'frame'` *(default)*: Only one sprite in the group can damage an enemy per game tick (used by Water Princess S2 waves/vortices/watershots, Special S4 bubbles, and Fire Wizard Special S4 Fireblasts).
+  - `'frame'` *(default)*: Only one sprite in the group can damage an enemy per game tick (used by synced same-delay multi-flames such as Fire Wizard S2 and Water Princess Special S4 watershot volleys).
   - `'once'`: Each enemy takes damage from at most one sprite across the group's entire lifetime (used by Wind Hashashin Special S1 multi-gust dash).
-  - `'first_sprite'`: Locks each colliding enemy to the first sprite in the group that touched it (`owner-locked`), preventing stacked damage/slow from surrounding sprites while letting newly spawned enemies trigger fresh pools (used by Chthulu Special S2 `Tide of Dread`).
+  - `'first_sprite'`: Locks each colliding enemy to the first sprite in the group that touched it (`owner-locked`), preventing stacked damage even when spawn delays are staggered out of phase (used by Fire Wizard Special S4 trailing Fireblasts, Water Princess S2 rains/vortices/shots & Special S4 bubbles, and Chthulu Special S2 `Tide of Dread`).
 - **`slow_group_id`**: Passed to `compute_effective_slow_rate()` in [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) and [enemy.py](file:///d:/Game/HERO%20FIGHTING/enemy.py). Multipliers sharing a `slow_group_id` take only the strongest slow rate (`min(...)`) instead of stacking multiplicatively.
 - **`heal_allies`**: When `heal=True, heal_allies=True`, collides with and heals friendly summons/allies (`_apply_ally_heals()`), never granting Special meter. Healing spells (`_apply_heal()`, `heal_enemy()`) grant **0 Special** across all heroes.
 - **`stun_chain_group` / `stun_chain_order`**: Ordered stun handoff for stationary multi-stage eruptions (Fire Knight Special S2), transferring airborne/stun lock cleanly from an earlier stage (`stun_chain_order` `0 -> 1 -> 2`) to the next eruption within `150px` even if gravity shifts the victim slightly upward or horizontally.

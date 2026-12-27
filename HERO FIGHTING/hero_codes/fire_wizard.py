@@ -638,6 +638,7 @@ class Fire_Wizard(Player):
                             sound=(True, self.sp_sound, None, None),
                             status_effect='enemy_zone',
                             damage_group_id=_fw_s4_group,
+                            damage_group_mode='first_sprite',
                         ))
 
                     self.consume_mana(self.attacks_special, 3)

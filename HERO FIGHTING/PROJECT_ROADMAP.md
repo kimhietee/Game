@@ -55,5 +55,6 @@ This document tracks the current baseline state and prioritized next milestones 
 - **Separate Standalone Sidebar Chats**: Best for distinct feature domains that need deep focus and clean context windows:
   - *Chat A*: **New Summoner Hero** (reads `docs/SUMMON_ARCHITECTURE.md`, `hero_codes/fire_wizard.py`, `summon.py`).
   - *Chat B*: **Campaign Level 3+ & Boss AI** (reads `wave_manager.py`, `campaign.py`, `enemy.py`, `arena_platform.py`).
-  - *Chat C*: **LAN P2 Sync & Summon Replication** (reads `gameloop.py`, `serialize_hero_guide.md`, `summon.py`).
+  - *Chat C*: **LAN P2 Sync & Summon Replication** (reads `gameloop.py`, `docs/serialize_hero_guide.md`, `summon.py`).
+- Follow [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) for all new file, symbol, and asset names (and check its Legacy Name Map before touching older asset paths).
 - Before merging any branch from any chat back into `master`, run `tests/test_v1_baseline.py` headless and verify 0 failures (see `docs/GIT_AND_WORKFLOW.md`).

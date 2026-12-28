@@ -5,6 +5,7 @@ Single source of truth for campaign level metadata, platform layouts, and enemy
 wave compositions so campaign.py and WaveManager always stay in sync.
 """
 
+import copy
 import pygame
 
 import global_vars
@@ -13,7 +14,32 @@ from global_vars import (
     DEFAULT_Y_POS, TEXT_ANTI_ALIASING,
     white, gold, green,
 )
-from enemy import CrystalMauler, GroundMonk, ForestRangerEnemy, preload_enemy_assets
+import enemy as enemy_mod
+from enemy import CrystalMauler, GroundMonk, ForestRangerEnemy, draw_boss_hp_bars, preload_enemy_types
+import enemy_abilities
+from campaign_level_data import (
+    ABILITY_CATALOG,
+    ARENA_WIDTH,
+    GROUND_Y,
+    discover_custom_levels,
+    normalize_level_data,
+)
+
+
+def get_enemy_class_map() -> dict:
+    """Return mapping of Enemy class name -> Enemy subclass (auto-synced with enemy.ENEMY_REGISTRY)."""
+    return dict(enemy_mod.ENEMY_REGISTRY)
+
+
+_CUSTOM_LEVELS = {}
+_TEMP_LEVELS = {}
+
+
+def _get_override_level_data(level: int):
+    """Return normalized override dict from temp playtest registry or custom JSON levels."""
+    if level in _TEMP_LEVELS:
+        return _TEMP_LEVELS[level]
+    return _CUSTOM_LEVELS.get(level)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -36,6 +62,39 @@ _WAVE_CLEAR_DELAY_MS = 900
 # ──────────────────────────────────────────────────────────────────────────────
 def _build_level_waves(level: int, screen_w: float) -> list:
     """Return list of waves; each wave is a list of enemy spawn dicts."""
+    override = _get_override_level_data(level)
+    if override is not None:
+        cls_map = get_enemy_class_map()
+        src_w = float(override.get("arena_width", ARENA_WIDTH) or ARENA_WIDTH)
+        scale_x = float(screen_w) / max(1.0, src_w)
+        waves_out = []
+        for w in override.get("waves") or []:
+            enemies_raw = w.get("enemies") if isinstance(w, dict) else w
+            wave_list = []
+            for edef in enemies_raw or []:
+                etype = edef.get("type", "CrystalMauler")
+                cls = cls_map.get(etype, CrystalMauler)
+                entry = {
+                    "cls": cls,
+                    "x": float(edef.get("x", ARENA_WIDTH * 0.8)) * scale_x,
+                    "hp": float(edef.get("hp", 1.0)),
+                    "dmg": float(edef.get("dmg", 1.0)),
+                    "speed": float(edef.get("speed", 1.0)),
+                    "elite": bool(edef.get("elite", False)),
+                    "delay": int(edef.get("delay", 0)),
+                    "scale": float(edef.get("scale", 1.0)),
+                    "custom_name": edef.get("custom_name"),
+                    "is_boss": bool(edef.get("is_boss", False)),
+                    "ai_profile": edef.get("ai_profile"),
+                    "abilities": edef.get("abilities"),
+                    "stat_overrides": edef.get("stat_overrides"),
+                }
+                if edef.get("y") is not None:
+                    entry["y"] = float(edef["y"])
+                wave_list.append(entry)
+            waves_out.append(wave_list)
+        return waves_out
+
     W = screen_w
 
     if level == 1:
@@ -129,6 +188,50 @@ def _build_level_waves(level: int, screen_w: float) -> list:
 
 def build_level_platforms(level: int, screen_w: float = width, ground_y: float = DEFAULT_Y_POS) -> list:
     """Return Platform constructor kwarg dicts for a campaign level."""
+    override = _get_override_level_data(level)
+    if override is not None:
+        src_w = float(override.get("arena_width", ARENA_WIDTH) or ARENA_WIDTH)
+        scale_x = float(screen_w) / max(1.0, src_w)
+        gy = int(ground_y)
+        out = []
+        for p in override.get("platforms") or []:
+            pdef = {
+                "x": int(round(float(p.get("x", 0)) * scale_x)),
+                "y": gy - (GROUND_Y - int(round(float(p.get("y", 400))))),
+                "width": max(20, int(round(float(p.get("width", 200)) * scale_x))),
+                "height": max(8, int(round(float(p.get("height", 18))))),
+                "anchor": p.get("anchor", "topleft"),
+                "image_path": p.get("image_path"),
+                "image_mode": p.get("image_mode", "stretch"),
+                "color": tuple(p.get("color", (100, 100, 100))),
+                "opacity": int(p.get("opacity", 255)),
+                "visible": bool(p.get("visible", True)),
+                "hitbox_offset_x": int(p.get("hitbox_offset_x", 0)),
+                "hitbox_offset_y": int(p.get("hitbox_offset_y", 0)),
+                "hitbox_width": int(round(p["hitbox_width"] * scale_x)) if p.get("hitbox_width") is not None else None,
+                "hitbox_height": int(p.get("hitbox_height", 10)),
+                "landing_tolerance": float(p.get("landing_tolerance", 8.0)),
+                "edge_forgiveness": float(p.get("edge_forgiveness", 5.0)),
+                "platform_type": p.get("platform_type", "pass_through"),
+                "friction": float(p.get("friction", 1.0)),
+                "bounce_force": float(p.get("bounce_force", 0.0)),
+                "breakable_hp": int(p.get("breakable_hp", 0)),
+                "break_delay": int(p.get("break_delay", 0)),
+                "respawn_time": int(p.get("respawn_time", 0)),
+                "move_path": [
+                    (int(round(float(pt[0]) * scale_x)), gy - (GROUND_Y - int(round(float(pt[1])))))
+                    for pt in (p.get("move_path") or [])
+                    if isinstance(pt, (list, tuple)) and len(pt) >= 2
+                ] or None,
+                "move_speed": float(p.get("move_speed", 1.0)),
+                "move_loop": bool(p.get("move_loop", True)),
+                "active": bool(p.get("active", True)),
+                "z_order": int(p.get("z_order", 0)),
+                "debug_show_hitbox": bool(p.get("debug_show_hitbox", False)),
+            }
+            out.append(pdef)
+        return out
+
     W = screen_w
     gy = int(ground_y)
 
@@ -222,6 +325,15 @@ CAMPAIGN_LEVELS = {
         'bg_idle': (18, 26, 38, 205),
         'bg_hover': (30, 45, 62, 225),
         'border_idle': (60, 110, 150),
+        'arena_width': 1280,
+        'parallax_speed': 0.40,
+        'max_item_slots': 4,
+        'max_ability_items': 2,
+        'hero_upgrade_points_gain': 0,
+        'item_upgrade_points_gain': 0,
+        'max_item_upgrade_rank': 5,
+        'hero_stat_bonuses': {},
+        'level_enemy_mults': {'hp': 1.0, 'dmg': 1.0, 'speed': 1.0},
         'highlights': [
             '3 Waves (5 -> 8 -> 12 enemies)',
             'Crystal Maulers, Ground Monks, Forest Rangers & Elite',
@@ -241,6 +353,15 @@ CAMPAIGN_LEVELS = {
         'bg_idle': (30, 18, 38, 205),
         'bg_hover': (52, 30, 64, 225),
         'border_idle': (130, 60, 110),
+        'arena_width': 1280,
+        'parallax_speed': 0.40,
+        'max_item_slots': 4,
+        'max_ability_items': 2,
+        'hero_upgrade_points_gain': 1,
+        'item_upgrade_points_gain': 1,
+        'max_item_upgrade_rank': 5,
+        'hero_stat_bonuses': {},
+        'level_enemy_mults': {'hp': 1.0, 'dmg': 1.0, 'speed': 1.0},
         'highlights': [
             '3 Waves (7 -> 11 -> 15 enemies)',
             'Melee flanks, Forest Ranger archers & Dual Elites',
@@ -251,9 +372,96 @@ CAMPAIGN_LEVELS = {
 
 MAX_CAMPAIGN_LEVEL = max(CAMPAIGN_LEVELS)
 
+_BUILTIN_CAMPAIGN_LEVELS = copy.deepcopy(CAMPAIGN_LEVELS)
+
+
+def _level_data_to_campaign_meta(lvl: dict) -> dict:
+    waves = lvl.get("waves") or []
+    base_count = sum(len(w.get("enemies") or []) for w in waves)
+    return {
+        "id": int(lvl["id"]),
+        "title": lvl["title"],
+        "short_name": lvl["short_name"],
+        "environment": lvl["environment"],
+        "bg_attr": lvl["bg_attr"],
+        "difficulty": lvl["difficulty"],
+        "difficulty_stars": int(lvl["difficulty_stars"]),
+        "is_boss": bool(lvl["is_boss"]),
+        "accent": tuple(lvl["accent"][:3]),
+        "bg_idle": tuple(lvl["bg_idle"][:4]),
+        "bg_hover": tuple(lvl["bg_hover"][:4]),
+        "border_idle": tuple(lvl["border_idle"][:3]),
+        "arena_width": int(lvl.get("arena_width", ARENA_WIDTH) or ARENA_WIDTH),
+        "parallax_speed": float(lvl.get("parallax_speed", 0.40)),
+        "max_item_slots": int(lvl.get("max_item_slots", 4) or 4),
+        "max_ability_items": int(lvl.get("max_ability_items", 2)),
+        "hero_upgrade_points_gain": int(lvl.get("hero_upgrade_points_gain", 0) or 0),
+        "item_upgrade_points_gain": int(lvl.get("item_upgrade_points_gain", 0) or 0),
+        "max_item_upgrade_rank": int(lvl.get("max_item_upgrade_rank", 5) or 5),
+        "hero_stat_bonuses": dict(lvl.get("hero_stat_bonuses") or {}),
+        "level_enemy_mults": dict(lvl.get("level_enemy_mults") or {"hp": 1.0, "dmg": 1.0, "speed": 1.0}),
+        "highlights": list(lvl.get("highlights") or []),
+        "hero_spawn": dict(lvl.get("hero_spawn") or {}),
+        "waves": len(waves),
+        "base_enemy_count": base_count,
+    }
+
+
+def _sync_campaign_levels_dict():
+    """Rebuild CAMPAIGN_LEVELS in-place from built-ins + custom JSONs + temp playtest overrides."""
+    global MAX_CAMPAIGN_LEVEL
+    merged = copy.deepcopy(_BUILTIN_CAMPAIGN_LEVELS)
+    for lid, lvl in _CUSTOM_LEVELS.items():
+        merged[lid] = _level_data_to_campaign_meta(lvl)
+    for lid, lvl in _TEMP_LEVELS.items():
+        merged[lid] = _level_data_to_campaign_meta(lvl)
+    CAMPAIGN_LEVELS.clear()
+    for lid in sorted(merged):
+        CAMPAIGN_LEVELS[lid] = merged[lid]
+    MAX_CAMPAIGN_LEVEL = max(CAMPAIGN_LEVELS) if CAMPAIGN_LEVELS else 1
+
+
+def reload_custom_levels(levels_dir: str = None) -> dict:
+    """Re-scan campaign_levels/ for *.json files and refresh CAMPAIGN_LEVELS."""
+    _CUSTOM_LEVELS.clear()
+    _CUSTOM_LEVELS.update(discover_custom_levels(levels_dir))
+    _sync_campaign_levels_dict()
+    return dict(_CUSTOM_LEVELS)
+
+
+def register_temp_level(level_data: dict) -> int:
+    """Register an in-memory level override (used by --playtest and tests)."""
+    norm = normalize_level_data(level_data)
+    lid = int(norm["id"])
+    _TEMP_LEVELS[lid] = norm
+    _sync_campaign_levels_dict()
+    return lid
+
+
+def unregister_temp_level(level_id: int):
+    """Remove an in-memory temporary level override."""
+    _TEMP_LEVELS.pop(int(level_id), None)
+    _sync_campaign_levels_dict()
+
+
+def get_max_campaign_level() -> int:
+    return max(CAMPAIGN_LEVELS) if CAMPAIGN_LEVELS else 1
+
+
+def get_next_campaign_level(current_level: int):
+    """Return the next available campaign level ID after current_level, or None."""
+    for lid in sorted(CAMPAIGN_LEVELS):
+        if lid > int(current_level):
+            return lid
+    return None
+
+
+reload_custom_levels()
+
 
 def get_level_info(level: int) -> dict:
-    return CAMPAIGN_LEVELS.get(level, CAMPAIGN_LEVELS[1])
+    fallback = CAMPAIGN_LEVELS.get(1) or next(iter(CAMPAIGN_LEVELS.values()))
+    return CAMPAIGN_LEVELS.get(level, fallback)
 
 
 def get_level_wave_counts(level: int) -> list:
@@ -316,7 +524,7 @@ CAMPAIGN_DIFFICULTY_STAT_SCALING = {
 }
 
 
-def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL') -> list:
+def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL', arena_width: float = None) -> list:
     """Scale Normal-baseline waves for EASY (-30% enemies), NORMAL (Base), or HARD (+50% enemies)."""
     diff_key = str(difficulty or 'NORMAL').upper()
     cfg = CAMPAIGN_DIFFICULTY_STAT_SCALING.get(diff_key, CAMPAIGN_DIFFICULTY_STAT_SCALING['NORMAL'])
@@ -324,6 +532,7 @@ def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL') -> list:
     hp_m = cfg['hp_mult']
     dmg_m = cfg['dmg_mult']
     spd_m = cfg['speed_mult']
+    aw = float(arena_width if arena_width is not None else width)
 
     scaled_waves = []
     for w in waves:
@@ -355,8 +564,9 @@ def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL') -> list:
             for idx in range(max(0, extra_need)):
                 clone = dict(pool[idx % len(pool)])
                 clone['elite'] = False
+                clone['y'] = None
                 clone['delay'] = base_delay + (idx + 1) * 1500
-                clone['x'] = (width * 0.08) if (idx % 2 == 0) else (width * 0.90)
+                clone['x'] = (aw * 0.08) if (idx % 2 == 0) else (aw * 0.90)
                 chosen.append(clone)
             elite_delay = max((e.get('delay', 0) for e in chosen), default=0) + 1800
             for idx, el in enumerate(elites):
@@ -398,8 +608,31 @@ class WaveManager:
         if self.difficulty not in CAMPAIGN_DIFFICULTY_STAT_SCALING:
             self.difficulty = 'NORMAL'
 
+        override = _get_override_level_data(level)
+        self._wave_rewards = []
+        if override is not None:
+            for w in override.get("waves") or []:
+                if isinstance(w, dict):
+                    self._wave_rewards.append(str(w.get("reward", "auto") or "auto"))
+                else:
+                    self._wave_rewards.append("auto")
+
         base_waves = _build_level_waves(level, screen_width)
-        self.waves = scale_waves_for_difficulty(base_waves, self.difficulty)
+        self.waves = scale_waves_for_difficulty(base_waves, self.difficulty, arena_width=self.screen_w)
+
+        # Apply optional per-level global enemy stat multipliers cleanly on top of difficulty scaling
+        level_cfg = override if override is not None else get_level_info(level)
+        lem = (level_cfg or {}).get('level_enemy_mults') or {}
+        l_hp = float(lem.get('hp', 1.0) or 1.0)
+        l_dmg = float(lem.get('dmg', 1.0) or 1.0)
+        l_spd = float(lem.get('speed', 1.0) or 1.0)
+        if abs(l_hp - 1.0) > 1e-4 or abs(l_dmg - 1.0) > 1e-4 or abs(l_spd - 1.0) > 1e-4:
+            for w in self.waves:
+                for entry in w:
+                    entry['hp'] = round(entry.get('hp', 1.0) * l_hp, 3)
+                    entry['dmg'] = round(entry.get('dmg', 1.0) * l_dmg, 3)
+                    entry['speed'] = round(entry.get('speed', 1.0) * l_spd, 3)
+
         self.total_waves = len(self.waves)
         self.total_level_enemies = sum(len(w) for w in self.waves)
         self.wave_index = 0
@@ -423,8 +656,22 @@ class WaveManager:
         self._reward_font = global_vars.get_font(34)
         self._desc_font = global_vars.get_font(18)
 
-        # Pre-cache all enemy animations and VFX into RAM before waves start
-        preload_enemy_assets()
+        # Pre-cache only enemy animations used in this level (+ summoned minions)
+        cls_map = get_enemy_class_map()
+        used_classes = set()
+        for w in self.waves:
+            for edef in w:
+                e_cls = edef.get("cls")
+                if e_cls is not None:
+                    used_classes.add(e_cls)
+                    ab_list = edef.get("abilities") if edef.get("abilities") is not None else getattr(e_cls, "DEFAULT_ABILITIES", ())
+                    for ab in ab_list or ():
+                        ab_cfg = ABILITY_CATALOG.get(ab, {}) if isinstance(ab, str) else (ab if isinstance(ab, dict) else {})
+                        stype = ab_cfg.get("summon_type")
+                        if stype and stype in cls_map:
+                            used_classes.add(cls_map[stype])
+        preload_enemy_types(list(used_classes))
+        enemy_abilities.clear_enemy_zones()
 
         # Kick off Wave 1
         self._begin_wave()
@@ -448,17 +695,57 @@ class WaveManager:
         self._spawn_queue = []
 
         for i, edef in enumerate(wave_def):
-            e = edef['cls'](x=edef['x'], y=self.ground_y, targets=[self.hero])
+            spawn_y = edef.get('y') if edef.get('y') is not None else self.ground_y
+            e = edef['cls'](
+                x=edef['x'],
+                y=spawn_y,
+                targets=[self.hero],
+                spawn_callback=self.spawn_minion,
+                allies_ref=self.enemy_group,
+                arena_width=self.screen_w,
+            )
             e.apply_difficulty(
                 hp_mult=edef.get('hp', 1.0),
                 dmg_mult=edef.get('dmg', 1.0),
                 speed_mult=edef.get('speed', 1.0),
                 is_elite=edef.get('elite', False),
             )
+            e.apply_spawn_overrides(
+                scale=edef.get('scale', 1.0),
+                custom_name=edef.get('custom_name'),
+                is_boss=True if edef.get('is_boss') else None,
+                ai_profile=edef.get('ai_profile'),
+                abilities=edef.get('abilities'),
+                stat_overrides=edef.get('stat_overrides'),
+            )
             trigger = now + edef.get('delay', i * self.SPAWN_STAGGER_MS)
             self._spawn_queue.append([trigger, e])
 
         self._state = 'spawning'
+
+    def spawn_minion(self, enemy_type_id: str, x: float, y: float, hp_mult: float = 0.75, dmg_mult: float = 0.8):
+        """Spawn a minion mid-wave (e.g. from summon_minions boss ability)."""
+        cls_map = get_enemy_class_map()
+        cls = cls_map.get(enemy_type_id, CrystalMauler)
+        minion = cls(
+            x=float(x),
+            y=float(y if y is not None else self.ground_y),
+            targets=[self.hero] if self.hero is not None else [],
+            spawn_callback=None,
+            allies_ref=self.enemy_group,
+            arena_width=self.screen_w,
+        )
+        minion.apply_difficulty(hp_mult=hp_mult, dmg_mult=dmg_mult)
+        self.enemy_group.add(minion)
+        if self.hero is not None:
+            if not isinstance(getattr(self.hero, 'enemy', None), list):
+                self.hero.enemy = []
+            if minion not in self.hero.enemy:
+                self.hero.enemy.append(minion)
+            for atk in global_vars.attack_display:
+                if getattr(atk, '_tracks_enemy_list', False) and getattr(atk, 'who_attacks', None) is self.hero:
+                    atk.add_target(minion)
+        return minion
 
     def _clear_temporary_buffs(self):
         if self._damage_boost_active and self.hero is not None:
@@ -497,8 +784,17 @@ class WaveManager:
                 h.special = h.max_special
 
     def _trigger_reward(self):
-        idx = self.wave_index % len(_REWARDS)
-        rid, label, desc = _REWARDS[idx]
+        reward_map = {r_id: (r_id, lbl, dsc) for r_id, lbl, dsc in _REWARDS}
+        chosen_id = None
+        if self.wave_index < len(self._wave_rewards):
+            cand = self._wave_rewards[self.wave_index]
+            if cand in reward_map:
+                chosen_id = cand
+        if chosen_id is not None:
+            rid, label, desc = reward_map[chosen_id]
+        else:
+            idx = self.wave_index % len(_REWARDS)
+            rid, label, desc = _REWARDS[idx]
         self._reward_id = rid
         self._reward_label = label
         self._reward_desc = desc
@@ -516,16 +812,18 @@ class WaveManager:
             entry[1].shift_timers(dt)
         for e in self.enemy_group:
             e.shift_timers(dt)
+        enemy_abilities.shift_enemy_zone_timers(dt)
         if self._wave_clear_time > 0:
             self._wave_clear_time += dt
         if self._reward_end_time > 0:
             self._reward_end_time += dt
 
     def cleanup(self):
-        """Reset temporary buffs and clear all enemies."""
+        """Reset temporary buffs, enemy zones, and clear all enemies."""
         self._clear_temporary_buffs()
         self._spawn_queue.clear()
         self.enemy_group.empty()
+        enemy_abilities.clear_enemy_zones()
 
     # ──────────────────────────────────────────────────────────────────────────
     #  UPDATE  (call once per frame when not paused)
@@ -563,6 +861,7 @@ class WaveManager:
         # Update active enemy AI, physics, and animations (frozen in Dev Training Dummy mode)
         if not (getattr(global_vars, 'DEV_MODE', False) and getattr(global_vars, 'DEV_FREEZE_ENEMIES', False)):
             self.enemy_group.update()
+            enemy_abilities.update_enemy_zones([self.hero] if self.hero is not None else [])
 
         # Keep hero's living enemy target list synchronized in-place
         if self.hero is not None:
@@ -603,13 +902,15 @@ class WaveManager:
     #  DRAW
     # ──────────────────────────────────────────────────────────────────────────
     def draw(self, surface):
-        """Render all active enemies, their status overlays, health bars, and damage numbers."""
+        """Render enemy ground zones and all active enemies, health bars, and damage numbers."""
+        enemy_abilities.draw_enemy_zones(surface)
         for e in self.enemy_group:
             e.draw(surface)
 
     def draw_hud(self, surface):
-        """Render wave counter, remaining enemy tally, and active reward notification."""
+        """Render wave counter, boss HP bars, and active reward notification."""
         self._draw_wave_label(surface)
+        draw_boss_hp_bars(surface, self.enemy_group)
         if self._state == 'reward':
             self._draw_reward_popup(surface)
 

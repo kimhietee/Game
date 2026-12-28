@@ -244,14 +244,14 @@ class _YureiSpiritLine(pygame.sprite.Sprite):
 class Yurei(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
-        "str": 36,
+        "str": 37,
         "int": 40,
         "agi": 33,
-        "base_atk": 0.5,
+        "base_atk": 1.8,
         "atk_time": 1500,
         "atk_spd_mod": 0.55,
         "atk_spd": 100,
-        "hp_regen": 0.75,
+        "hp_regen": 0.0,
         "mana_regen": 5.7,
         "move_speed": 2.31,
     }
@@ -269,13 +269,13 @@ class Yurei(Player):
 
         # ----- Hero Specifications -----
         # Stats
-        self.strength = 36
+        self.strength = 37
         self.intelligence = 40
         self.agility = 33
 
-        self.base_health_regen = 0.75
+        self.base_health_regen = 0.0
         self.base_mana_regen = 5.7
-        self.base_attack_damage = 0.5
+        self.base_attack_damage = 1.8
 
         self.base_attack_speed = 100
         self.base_attack_time = 1500
@@ -295,7 +295,7 @@ class Yurei(Player):
         self.atk1_cooldown = int((9000 + 2000) * cooldown_reduction)
         self.atk2_cooldown = int((12000 + 2000) * cooldown_reduction)
         self.atk3_cooldown = int((20000 + 3000) * cooldown_reduction)
-        self.sp_cooldown = int(30000 * cooldown_reduction)
+        self.sp_cooldown = int(24000 * cooldown_reduction)
         self.sp_atk1_cooldown = int((15000 + 2000) * cooldown_reduction)
 
         # Skill Durations & State Flags
@@ -305,14 +305,14 @@ class Yurei(Player):
         self._invi_pause_aware = True
         self._invi_vulnerable_until = 0
         self._invisible_is_special = False
-        self._invisible_max_s = 6.0
+        self._invisible_max_s = 5.0
 
         # Damage Setup
-        self.atk1_damage = (12 / 20, 0)
-        self.atk2_damage = (10 / 15, 5)
-        self.atk3_damage = (20 / 30, 0)
+        self.atk1_damage = (19 / 20, 0)
+        self.atk2_damage = (14 / 15, 6)
+        self.atk3_damage = (30 / 30, 0)
         self.sp_damage = (0, 0)
-        self.sp_atk2_damage_2nd = (20 / 20, 0)  # For Skill 1 special mode
+        self.sp_atk2_damage_2nd = (29 / 20, 0)  # For Skill 1 special mode
 
         # ----- Assets -----
         # Sound Effects
@@ -566,7 +566,7 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.skill_1_rect, skill_img=skill_1_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[0], cooldown=self.atk1_cooldown,
-                damage=[12, 0],
+                damage=[19, 0],
                 skill_name='Cursed Seal',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['2.0s', 'white']},
                 skill_desc='Summons a cursed seal beneath Yurei,@dealing damage and rooting enemies.@- Root duration: 2.0s'
@@ -574,7 +574,7 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[1], cooldown=self.atk2_cooldown,
-                damage=[10, 5],
+                damage=[14, 6],
                 skill_name='Phantom Apparition',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['1.5s', 'white']},
                 skill_desc='Sends a ghostly decoy that hunts for 7.0s,@reverses 1.0s if passed, and explodes in a@1.5s freeze burst on contact or expiry.'
@@ -582,17 +582,17 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.skill_3_rect, skill_img=skill_3_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[2], cooldown=self.atk3_cooldown,
-                damage=[20, 0],
+                damage=[30, 0],
                 skill_name="Banshee's Wail",
-                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['2.5s', 'white']},
-                skill_desc="Fires a sweeping spirit line across the lane@that pierces to strike a hero (or nearest hit@non-hero on retract), freezing for 2.5s."
+                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['2.0s', 'white']},
+                skill_desc="Fires a sweeping spirit line across the lane@that pierces to strike a hero (or nearest hit@non-hero on retract), freezing for 2.0s."
             ),
             Attacks(
                 skill_rect=self.skill_4_rect, skill_img=skill_4_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[3], cooldown=self.sp_cooldown,
                 skill_name='Spectral Veil',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Stealth', 'white'], 'Invulnerability': ['True', 'green'], 'Duration': ['6.0s', 'white']},
-                skill_desc='Vanishes for 6.0s while immune to damage.@Basic attacks keep stealth but expose you@briefly; casting a skill or taking damage breaks it.'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Stealth', 'white'], 'Invulnerability': ['True', 'green'], 'Duration': ['5.0s', 'white']},
+                skill_desc='Vanishes for 5.0s while immune to damage.@Basic attacks keep stealth but expose you@briefly; casting a skill or taking damage breaks it.'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -614,7 +614,7 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.special_skill_1_rect, skill_img=special_skill_1_icon, mana=self.mana,
                 mana_cost=self.special_mana_cost_list[0], cooldown=self.sp_atk1_cooldown,
-                damage=[20, 0],
+                damage=[29, 0],
                 skill_name='Abyssal Seal',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['2.5s', 'white']},
                 skill_desc='Summons an enlarged cursed seal dealing@higher damage and rooting nearby enemies.@- Root duration: 2.5s'
@@ -622,7 +622,7 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=special_skill_2_icon, mana=self.mana,
                 mana_cost=self.special_mana_cost_list[1], cooldown=self.atk2_cooldown,
-                damage=[10, 5],
+                damage=[14, 6],
                 skill_name='Twin Apparitions',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['1.5s', 'white']},
                 skill_desc='Sends decoys forward and backward for 7.0s@that reverse 1.0s if passed, exploding in@1.5s freeze bursts on contact or expiry.'
@@ -630,18 +630,18 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.special_skill_3_rect, skill_img=special_skill_3_icon, mana=self.mana,
                 mana_cost=self.special_mana_cost_list[2], cooldown=self.atk3_cooldown,
-                damage=[20 * 1.5, 0],
+                damage=[30 * 1.4, 0],
                 skill_name='Soul Shatter',
-                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['3.0s', 'white']},
-                skill_desc="Sweeps an amplified spirit line across the@lane dealing 1.5x damage and freezing for 3.0s.@Targets heroes first, or nearest hit unit."
+                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['2.4s', 'white']},
+                skill_desc="Sweeps an amplified spirit line across the@lane dealing 1.4x damage and freezing for 2.4s.@Targets heroes first, or nearest hit unit."
             ),
             Attacks(
                 skill_rect=self.special_skill_4_rect, skill_img=special_skill_4_icon, mana=self.mana,
                 mana_cost=self.special_mana_cost_list[3], cooldown=self.sp_cooldown,
-                damage=[10 * 1.25, 5],
+                damage=[14 * 1.35, 6],
                 skill_name='Haunting Vanish',
-                skill_stats={'Lv': [2, 'magenta'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red'], 'Duration': ['6.0s', 'white']},
-                skill_desc='Vanishes for 6.0s and releases a haunting@apparition (7.0s hunt, 1.5s freeze on hit/expiry).@Skills or damage while attacking break stealth.'
+                skill_stats={'Lv': [2, 'magenta'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red'], 'Duration': ['5.0s', 'white']},
+                skill_desc='Vanishes for 5.0s and releases a haunting@apparition (7.0s hunt, 1.5s freeze on hit/expiry).@Skills or damage while attacking break stealth.'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -954,7 +954,7 @@ class Yurei(Player):
                         who_attacked=self.enemy,
                         facing_right=self.facing_right,
                         atk3_frames=self.atk3,
-                        frame_duration=2500.0 / 30.0,  # 2.5s freeze
+                        frame_duration=2000.0 / 30.0,  # 2.0s freeze
                         dmg=self.atk3_damage[0],
                         final_dmg=self.atk3_damage[1],
                         sound=self.atk3_sound,
@@ -975,9 +975,9 @@ class Yurei(Player):
                         who_attacked=self.enemy,
                         facing_right=self.facing_right,
                         atk3_frames=self.atk3,
-                        frame_duration=3000.0 / 30.0,  # 3.0s freeze
-                        dmg=self.atk3_damage[0] * 1.5,
-                        final_dmg=self.atk3_damage[1] * 1.5,
+                        frame_duration=2400.0 / 30.0,  # 2.4s freeze
+                        dmg=self.atk3_damage[0] * 1.4,
+                        final_dmg=self.atk3_damage[1] * 1.4,
                         sound=self.atk3_sound,
                         skill_icon=getattr(sk3, 'skill_img', None),
                         skill_name=getattr(sk3, 'skill_name', 'Soul Shatter'),
@@ -997,11 +997,11 @@ class Yurei(Player):
 
                     vanish_ms = max(0, (len(self.player_sp) - 1) * int(self.default_animation_speed))
                     self.invisible = True
-                    self.invisible_duration = self._now_ms() + vanish_ms + 6000
+                    self.invisible_duration = self._now_ms() + vanish_ms + 5000
                     self.casting_invisible = True
                     self._invi_vulnerable_until = 0
                     self._invisible_is_special = False
-                    self._invisible_max_s = (vanish_ms + 6000) / 1000.0
+                    self._invisible_max_s = (vanish_ms + 5000) / 1000.0
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 3):
@@ -1010,7 +1010,7 @@ class Yurei(Player):
                         frames_left=self.player_run_flipped,
                         direction=1 if self.facing_right else -1,
                         burst_frames=self.atk2,
-                        burst_dmg=self.atk2_damage[0] * 1.25,
+                        burst_dmg=self.atk2_damage[0] * 1.35,
                         burst_final_dmg=self.atk2_damage[1],
                         burst_sound=self.atk2_sound,
                         x=self.rect.centerx,
@@ -1035,7 +1035,7 @@ class Yurei(Player):
                                 'frame_duration': 100,  # freeze for 1.5s (15 frames)
                                 'repeat_animation': 1,
                                 'speed': 0,
-                                'dmg': self.atk2_damage[0] * 1.25,
+                                'dmg': self.atk2_damage[0] * 1.35,
                                 'final_dmg': self.atk2_damage[1],
                                 'who_attacks': self,
                                 'moving': False,
@@ -1052,11 +1052,11 @@ class Yurei(Player):
 
                     vanish_ms = max(0, (len(self.player_sp) - 1) * int(self.default_animation_speed))
                     self.invisible = True
-                    self.invisible_duration = self._now_ms() + vanish_ms + 6000
+                    self.invisible_duration = self._now_ms() + vanish_ms + 5000
                     self.casting_invisible = True
                     self._invi_vulnerable_until = 0
                     self._invisible_is_special = True
-                    self._invisible_max_s = (vanish_ms + 6000) / 1000.0
+                    self._invisible_max_s = (vanish_ms + 5000) / 1000.0
 
         elif self.is_pressing(basic_hotkey) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():

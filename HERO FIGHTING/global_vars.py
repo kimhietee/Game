@@ -47,6 +47,9 @@ DEV_MODE = False            # Master switch for developer mode (toggleable in Se
 DEV_NO_COOLDOWN = False     # Dev Mode: keep skill/dash/item cooldowns refreshed every frame
 DEV_GOD_MODE = False        # Dev Mode: make P1 hero invulnerable to damage
 DEV_FREEZE_ENEMIES = False  # Dev Mode: freeze bot AI / campaign enemies (Training Dummy)
+CAMPAIGN_UNLOCK_ALL_LEVELS = True  # Default True during development; toggleable in Settings
+WORLD_SURFACE = None        # Transient scrolled world Surface used by wide Campaign arenas (> 1280px)
+CAMERA_X = 0.0              # Transient camera scroll X offset in wide Campaign arenas
 FRAME_COUNTER = 0
 
 HERO1_BOT = False
@@ -130,7 +133,7 @@ DEFAULT_SPECIAL_SKILL_COOLDOWN = 2000 #120000
 
 LOW_HP = 20
 LITERAL_HEALTH_DEAD = 0
-SPECIAL_MULTIPLIER = 1.35 # +dmg -> special gain
+SPECIAL_MULTIPLIER = 1 # +dmg -> special gain (1:1 damage-to-special)
 # SPECIAL_MULTIPLIER = 2
 MAX_SPECIAL = 200
 SPECIAL_DURATION_SECONDS = 20

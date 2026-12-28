@@ -33,14 +33,14 @@ WATER_PRINCESS_SP_SIZE = 4
 class Water_Princess(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
-        "str": 38,
+        "str": 37,
         "int": 48,
         "agi": 20,
         "base_atk": 0.0,
         "atk_time": 2700,
         "atk_spd_mod": 0.55,
         "atk_spd": 90,
-        "hp_regen": 0.8,
+        "hp_regen": 0.0,
         "mana_regen": 6.35,
         "move_speed": 2.035,
     }
@@ -58,11 +58,11 @@ class Water_Princess(Player):
 
         # ----- Hero Specifications -----
         # Stats
-        self.strength = 38
+        self.strength = 37
         self.intelligence = 48
         self.agility = 20
 
-        self.base_health_regen = 0.8
+        self.base_health_regen = 0.0
         self.base_mana_regen = 6.35
         self.base_attack_damage = 0.0
 
@@ -74,23 +74,23 @@ class Water_Princess(Player):
         self.attack_speed_modifier = 0.55
 
         # Basic & Special Attack Multipliers (balanced for faster 2.45s combo cadence)
-        self.atk_instance = [1.0, 0.8, 2.4]
+        self.atk_instance = [0.9, 0.8, 1.9]
         sp_mult_atk = DEFAULT_BASIC_ATK_DMG_BONUS
         self.special_instance = [round(m * sp_mult_atk, 2) for m in self.atk_instance]
 
         # Costs & Cooldowns (Trait: Delayed mana drain with 20% reduction; 25% in Special mode)
-        self.atk1_mana_cost = 100
-        self.atk2_mana_cost = 200
-        self.atk3_mana_cost = 250
-        self.sp_mana_cost = 300
+        self.atk1_mana_cost = 80
+        self.atk2_mana_cost = 160
+        self.atk3_mana_cost = 200
+        self.sp_mana_cost = 240
 
-        self.atk1_cooldown = 10000
-        self.atk2_cooldown = 26000
-        self.atk3_cooldown = 32000
-        self.sp_cooldown = 65000
+        self.atk1_cooldown = 8500
+        self.atk2_cooldown = 20000
+        self.atk3_cooldown = 26000
+        self.sp_cooldown = 52000
 
         # Raw Damage & Frame Count Setup
-        self.raw_atk1_dmg = 8
+        self.raw_atk1_dmg = 6
         self.raw_atk1_dmg_2nd = 15
         self.raw_atk2_dmg = 24
         self.raw_atk2_dmg_2nd = 10
@@ -120,8 +120,8 @@ class Water_Princess(Player):
         self.atk1_damage_2nd = self.raw_atk1_dmg_2nd
         self.atk2_damage = (24.0 / 40, 0)
         self.atk2_damage_2nd = (5.0 / 40, 5)
-        self.atk3_damage = (15 / 25, 0)
-        self.atk3_damage_2nd = 20
+        self.atk3_damage = (12 / 25, 0)
+        self.atk3_damage_2nd = 14
 
         self.sp_damage = (18.0 / 35, 0)
         self.sp_damage_2nd = (12.0 / 42, 15)
@@ -131,7 +131,7 @@ class Water_Princess(Player):
         self.sp_atk2_damage = 28.0 / 40
         self.sp_atk2_damage_2nd = (5.0 / 30, 4)
         self.sp_atk2_damage_3rd = (6.0 / 15, 5)
-        self.sp_atk3_damage = (15 / 20, 0)
+        self.sp_atk3_damage = (11.5 / 20, 0)
         self.sp_atk4_damage = 2.4
 
         # Custom Animation & Delayed Mana States
@@ -672,9 +672,6 @@ class Water_Princess(Player):
 
     def draw_movement_status(self, screen, display=True):
         super().draw_movement_status(screen, display)
-
-    def get_effective_mana_cost(self, base_cost, is_special=False):
-        return round(float(base_cost) * (0.75 if is_special else 0.80), 1)
 
     def update_mana_values(self):
         self.mana_mult = 0.2 if not self.special_active else 0.25

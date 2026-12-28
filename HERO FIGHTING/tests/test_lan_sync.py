@@ -205,7 +205,9 @@ class LanSyncLoopbackTests(unittest.TestCase):
                 h1_host.attacking1 = h1_host.attacking2 = h1_host.attacking3 = False
                 h1_host.sp_attacking = h1_host.basic_attacking = False
                 h1_host.jumping = False
-                h1_host.frozen = h1_host.silenced = h1_host.stunned = False
+                h1_host.dashing = False
+                h1_host._ult_rushing = False
+                h1_host.frozen = h1_host.silenced = h1_host.stunned = h1_host.rooted = False
                 h1_host.x_pos = 400.0
                 h1_host.y_pos = float(global_vars.DEFAULT_Y_POS)
                 h2_host.x_pos = 470.0
@@ -517,13 +519,14 @@ class LanSyncLoopbackTests(unittest.TestCase):
         fr.atk_hasted = True
         fr.was_hasted = True
 
+        hp_cost = getattr(ch, "hp_cost", 0.0)
         ch.using_sp = True
-        ch.lifesteal -= ch.hp_cost
+        ch.lifesteal -= hp_cost
         wm.max_mana = 999
         wp.player_atk1_2nd_index = 5
         wp.player_surf_index = 4
 
-        orig_hp_cost_ls = ch.lifesteal + ch.hp_cost
+        orig_hp_cost_ls = ch.lifesteal + hp_cost
         gameloop.reset_all()
 
         self.assertEqual(fr.last_health, fr.max_health)
@@ -560,6 +563,273 @@ class LanSyncLoopbackTests(unittest.TestCase):
         p2_remote.inputs()
         self.assertEqual(len(seen_calls), 2)
         self.assertTrue(seen_calls[0][0] and seen_calls[1][0], "P1 remote input should be level-triggered")
+
+    def test_07_async_send_state_coalescing_ping_rtt_and_adaptive_interp(self):
+        p1, p2 = self._start_loopback_pair()
+        p1.phase = "playing"
+        p2.phase = "playing"
+
+        # 1. Ping/pong RTT measurement through server relay
+        p1.send_ping()
+        self.assertTrue(wait_until(lambda: p1.rtt_ms > 0.0, timeout=2.0), "Expected pong RTT update on P1")
+        self.assertGreaterEqual(p1.get_interp_delay_s(), 0.050)
+        self.assertLessEqual(p1.get_interp_delay_s(), 0.160)
+        self.assertGreaterEqual(p1.get_cd_protect_ms(), 350)
+
+        # Adaptive scaling under high Wi-Fi RTT & jitter
+        p1.rtt_ms = 180.0
+        p1.jitter_ms = 35.0
+        self.assertGreater(p1.get_interp_delay_s(), 0.080)
+        self.assertLessEqual(p1.get_interp_delay_s(), 0.160)
+        self.assertGreaterEqual(p1.get_cd_protect_ms(), 420)
+
+        # 2. In-place 'state' coalescing in async send queue preserves lossless packets
+        nc = NetClient("127.0.0.1", 0)
+        nc.sock = object()
+        nc._running = True
+        nc._safe_send({"type": "state", "seq": 1})
+        nc._safe_send({"type": "input", "seq": 1})
+        nc._safe_send({"type": "state", "seq": 2})
+        queued = list(nc._send_queue)
+        state_items = [m for m in queued if m.get("type") == "state"]
+        input_items = [m for m in queued if m.get("type") == "input"]
+        self.assertEqual(len(state_items), 1, "Stale 'state' packets must coalesce in-place")
+        self.assertEqual(state_items[0].get("seq"), 2)
+        self.assertEqual(len(input_items), 1, "Lossless 'input' packets must never be dropped")
+
+        # 3. Expanded rising-edge latching for up, dash, active1, active2
+        base_false = {
+            "left": False, "right": False, "up": False,
+            "basic": False, "skill1": False, "skill2": False,
+            "skill3": False, "skill4": False, "special": False,
+            "dash": False, "active1": False, "active2": False,
+        }
+        tap_keys = dict(base_false, up=True, dash=True, active1=True, active2=True)
+        p2.send_input(tap_keys)
+        p2.send_input(base_false)
+        got_latch = wait_until(
+            lambda: all(p1.get_opponent_keys().get(k, False) for k in ("up", "dash", "active1", "active2")),
+            timeout=2.0,
+        )
+        self.assertTrue(got_latch, f"Missing latched keys on P1: {p1.get_opponent_keys()}")
+        p1.consume_opponent_presses()
+        after = p1.get_opponent_keys()
+        for k in ("up", "dash", "active1", "active2"):
+            self.assertFalse(after.get(k, False), f"Expected '{k}' latch to clear after consume")
+
+    def test_08_p2_item_vfx_events_and_full_buff_debuff_hud_sync(self):
+        p1, p2 = self._start_loopback_pair()
+        p1.phase = "playing"
+        p2.phase = "playing"
+
+        h1_host = heroes.Fire_Wizard(1, None)
+        h2_host = heroes.Fire_Knight(2, None)
+        h1_host.enemy = [h2_host]
+        h2_host.enemy = [h1_host]
+
+        h1_p2 = heroes.Fire_Wizard(1, None)
+        h2_p2 = heroes.Fire_Knight(2, None)
+        h1_p2.enemy = [h2_p2]
+        h2_p2.enemy = [h1_p2]
+
+        # 1. Host -> P2 item VFX relay across all 14 kinds
+        global_vars.active_net_client = p1
+        vfx_specs = [
+            ("siegebreaker", 2, 1, None),
+            ("mercy_flintlock", 2, 1, {"negative": False}),
+            ("mercy_flintlock", 2, 1, {"negative": True}),
+            ("titans_fang", 2, 1, None),
+            ("mana_leech", 2, 1, None),
+            ("last_breath", 1, 1, None),
+            ("ancient_elixir", 1, 1, None),
+            ("unbound_shackle", 2, 2, {"dur_ms": 2000}),
+            ("wrench", 1, 1, None),
+            ("crimson_orb", 1, 1, None),
+            ("arcane_orb", 1, 1, None),
+            ("elixir", 1, 1, None),
+            ("iron_bulwark", 1, 1, None),
+            ("burning_fury", 2, 1, {"positions": [[350, 540], [450, 540]]}),
+            ("crit_popup", 2, 1, None),
+        ]
+        for kind, tgt, src, extra in vfx_specs:
+            p1.send_vfx_event(kind=kind, target_hero=tgt, source_hero=src, extra=extra)
+
+        self.assertTrue(
+            wait_until(lambda: len(p2.vfx_events) >= len(vfx_specs), timeout=2.0),
+            f"Expected {len(vfx_specs)} vfx_events on P2, got {len(p2.vfx_events)}",
+        )
+
+        global_vars.active_net_client = p2
+        global_vars.attack_display.empty()
+        h2_p2._hp_crit_popup = False
+        gameloop.consume_vfx_events_for_p2(p2, h1_p2, h2_p2)
+        self.assertTrue(h2_p2._hp_crit_popup, "crit_popup VFX event did not flag P2 target")
+        self.assertGreaterEqual(
+            len(global_vars.attack_display),
+            10,
+            f"Expected item VFX sprites on P2, got {len(global_vars.attack_display)}",
+        )
+
+        # 2. Full buff/debuff + continuous aura + CC metadata HUD sync on P2
+        now = pygame.time.get_ticks()
+        now_sec = (now - getattr(global_vars, "PAUSED_TOTAL_DURATION", 0)) / 1000.0
+        # Host sets rich buffs & debuffs on h1_host and h2_host
+        h1_host.grievous_wounds_until = now + 4000
+        h1_host.grievous_wounds_reduction = 0.4
+        h1_host._slow_burn_stacks = [
+            {"ticks_left": 4, "expires_at": now + 4500},
+            {"ticks_left": 5, "expires_at": now + 5000},
+        ]
+        h1_host._mana_essence_pool = 35.0
+        h1_host._mana_essence_ticks_left = 4
+        h1_host._mana_essence_end_ms = now + 4000
+        h1_host._last_breath_active = True
+        h1_host._last_breath_end_time_s = now_sec + 5.0
+        h1_host._last_breath_dur_s = 6.0
+        h1_host._revive_invuln_until = now + 1500
+        h1_host._revive_invuln_dur_ms = 1500
+        h1_host._shackle_immune_until = now + 2000
+        h1_host._shackle_immune_dur_ms = 2000
+        h1_host.banner_temp_hp = 15.0
+        h1_host.banner_temp_hp_cap = 20.0
+        h1_host._banner_regenerating = True
+        h1_p2.banner_temp_hp_cap = 20.0
+
+        # Host CC metadata on h2_host (Attack_Display-shaped stun source from Fire Wizard Skill 1)
+        class _StubCCSource:
+            frames = [object()] * 20
+            frame_duration = 100.0
+            repeat_animation = 1
+            current_repeat = 0
+            frame_index = 2
+            who_attacks = h1_host
+            _source_hero_name = "Fire Wizard"
+            _source_is_special = False
+            _source_skill_idx = 0
+            _source_skill_name = "Fireball"
+
+            def alive(self):
+                return True
+
+        h2_host.stunned = True
+        h2_host._stun_source = _StubCCSource()
+
+        snap_h1 = json.loads(json.dumps(gameloop.serialize_hero(h1_host)))
+        snap_h2 = json.loads(json.dumps(gameloop.serialize_hero(h2_host)))
+
+        gameloop.apply_hero_state(h1_p2, snap_h1)
+        gameloop.apply_hero_game_state(h2_p2, snap_h2)
+
+        # Verify continuous aura VFX spawned on P2
+        self.assertIsNotNone(getattr(h1_p2, "_grievous_vfx", None), "P2 missing Grievous Wounds aura VFX")
+        self.assertIsNotNone(getattr(h1_p2, "_slow_burn_vfx", None), "P2 missing Slow Burn aura VFX")
+        self.assertEqual(len(getattr(h1_p2, "_slow_burn_stacks", [])), 2)
+
+        # Verify status effect HUD entries on P2 include all synced buffs/debuffs & CC metadata
+        h1_effects = h1_p2.get_active_status_effects()
+        h1_names = {e.get("name") for e in h1_effects}
+        self.assertTrue(any("Grievous" in n for n in h1_names), f"Missing Grievous Wounds HUD: {h1_names}")
+        self.assertTrue(any("Slow Burn" in n for n in h1_names), f"Missing Slow Burn HUD: {h1_names}")
+        self.assertTrue(any("Mana Essence" in n for n in h1_names), f"Missing Mana Essence HUD: {h1_names}")
+        self.assertTrue(any("Convalescent" in n or "Last Breath" in n for n in h1_names), f"Missing Last Breath HUD: {h1_names}")
+        self.assertTrue(any("Immortality" in n or "Revive" in n for n in h1_names), f"Missing Immortality grace HUD: {h1_names}")
+        self.assertTrue(any("Shackle" in n or "Unbound" in n for n in h1_names), f"Missing Unbound Shackle HUD: {h1_names}")
+        self.assertTrue(any("Banner Shield" in n for n in h1_names), f"Missing Banner Shield HUD: {h1_names}")
+        self.assertTrue(any("Banner Regen" in n for n in h1_names), f"Missing Banner Regen HUD: {h1_names}")
+
+        h2_effects = h2_p2.get_active_status_effects()
+        debuffs = [e for e in h2_effects if not e.get("is_buff", True)]
+        self.assertTrue(len(debuffs) >= 1, f"Missing Stun HUD entry on P2: {h2_effects}")
+        self.assertIsNotNone(debuffs[0].get("icon"), "P2 Stun HUD entry missing resolved caster skill icon")
+        self.assertGreater(debuffs[0].get("remaining_s", 0.0), 0.5)
+
+    def test_09_skill_event_stale_snapshot_guard_and_p2_cc_reconcile(self):
+        p1, p2 = self._start_loopback_pair()
+        p1.phase = "playing"
+        p2.phase = "playing"
+
+        h1_p2 = heroes.Fire_Wizard(1, None)
+        h2_p2 = heroes.Fire_Knight(2, None)
+        h1_p2.enemy = [h2_p2]
+        h2_p2.enemy = [h1_p2]
+        h1_p2.mana = h1_p2.max_mana
+        h2_p2.mana = h2_p2.max_mana
+
+        # 1. Stale 30Hz snapshot (attacking1=False) must NOT cancel a freshly replayed P1 skill_event
+        global_vars.active_net_client = p1
+        p1.send_skill_event(hero=1, skill=1, x=350.0, y=float(global_vars.DEFAULT_Y_POS), facing_right=True)
+        self.assertTrue(wait_until(lambda: len(p2.skill_events) >= 1, timeout=2.0))
+
+        global_vars.active_net_client = p2
+        gameloop.consume_skill_events_for_p2(p2, h1_p2, h2_p2)
+        self.assertTrue(h1_p2.attacking1, "Replayed skill 1 should set attacking1=True")
+
+        stale_snap = gameloop.serialize_hero(h1_p2)
+        stale_snap["attacking1"] = False
+        gameloop.apply_hero_state(h1_p2, stale_snap)
+        self.assertTrue(h1_p2.attacking1, "Stale attacking1=False snapshot prematurely cancelled fresh skill_event")
+
+        # After guard window expires, attacking1=False applies normally
+        h1_p2._p2_event_anim_until = pygame.time.get_ticks() - 50
+        gameloop.apply_hero_state(h1_p2, stale_snap)
+        self.assertFalse(h1_p2.attacking1, "attacking1 should clear once guard window expires")
+
+        # 2. Host hero=2 skill_event replays missed P2 casts, but skips already-played local casts
+        global_vars.attack_display.empty()
+        h2_p2._p2_local_cast_ms = {}
+        global_vars.active_net_client = p1
+        p1.send_skill_event(hero=2, skill=1, x=600.0, y=float(global_vars.DEFAULT_Y_POS), facing_right=False)
+        self.assertTrue(wait_until(lambda: len(p2.skill_events) >= 1, timeout=2.0))
+
+        global_vars.active_net_client = p2
+        gameloop.consume_skill_events_for_p2(p2, h1_p2, h2_p2)
+        self.assertTrue(
+            h2_p2.attacking1 or len(global_vars.attack_display) > 0,
+            "Missed hero=2 skill_event should replay on P2",
+        )
+
+        # Now mark local cast recent -> duplicate host confirmation must be skipped
+        global_vars.attack_display.empty()
+        h2_p2.attacking1 = False
+        h2_p2._p2_local_cast_ms = {(1, False): pygame.time.get_ticks()}
+        global_vars.active_net_client = p1
+        p1.send_skill_event(hero=2, skill=1, x=600.0, y=float(global_vars.DEFAULT_Y_POS), facing_right=False)
+        self.assertTrue(wait_until(lambda: len(p2.skill_events) >= 1, timeout=2.0))
+
+        global_vars.active_net_client = p2
+        gameloop.consume_skill_events_for_p2(p2, h1_p2, h2_p2)
+        self.assertFalse(h2_p2.attacking1, "Duplicate hero=2 skill_event should not double-play local cast")
+        self.assertEqual(len(global_vars.attack_display), 0)
+
+        # 3. Host position reconciliation on frozen/rooted & Host _host_use_p2_pos no double-move
+        h2_host = heroes.Fire_Knight(2, None)
+        h2_host.x_pos = 515.0
+        h2_host.y_pos = float(global_vars.DEFAULT_Y_POS)
+        h2_host.frozen = True
+        h2_p2.x_pos = 700.0
+        gameloop.apply_hero_game_state(h2_p2, gameloop.serialize_hero(h2_host))
+        self.assertEqual(h2_p2.x_pos, 515.0, "Frozen P2 must reconcile position to Host")
+
+        h2_host.frozen = False
+        h2_host.rooted = True
+        h2_host.x_pos = 480.0
+        h2_p2.x_pos = 720.0
+        gameloop.apply_hero_game_state(h2_p2, gameloop.serialize_hero(h2_host))
+        self.assertEqual(h2_p2.x_pos, 480.0, "Rooted P2 must reconcile position to Host")
+
+        # Host-side P2 movement suppression when _host_use_p2_pos=True
+        seen_moves = []
+        h2_remote = heroes.Fire_Wizard(2, None)
+        h2_remote.input = lambda *args: seen_moves.append(args)
+        global_vars.active_net_client = p1
+        h2_remote._host_use_p2_pos = True
+        h2_remote._net_keys = {"right": True, "left": False, "up": True, "skill1": True}
+        h2_remote.inputs()
+        self.assertEqual(len(seen_moves), 1)
+        self.assertTrue(seen_moves[0][0], "Skill1 must still pass through immediately on Host")
+        self.assertFalse(seen_moves[0][4], "Right move should be suppressed when _host_use_p2_pos=True")
+        self.assertFalse(seen_moves[0][5], "Left move should be suppressed when _host_use_p2_pos=True")
+        self.assertFalse(seen_moves[0][6], "Jump should be suppressed when _host_use_p2_pos=True")
 
 
 if __name__ == "__main__":

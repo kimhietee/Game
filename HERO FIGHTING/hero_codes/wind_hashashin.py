@@ -110,14 +110,14 @@ class _WindHashashinCloneDisplay(Attack_Display):
 class Wind_Hashashin(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
-        "str": 38,
+        "str": 36,
         "int": 40,
-        "agi": 24,
-        "base_atk": 0.0,
-        "atk_time": 1700,
+        "agi": 32,
+        "base_atk": 1.8,
+        "atk_time": 1450,
         "atk_spd_mod": 0.6,
         "atk_spd": 105,
-        "hp_regen": 0.82,
+        "hp_regen": 0.0,
         "mana_regen": 5.5,
         "move_speed": 2.64,
     }
@@ -135,16 +135,16 @@ class Wind_Hashashin(Player):
 
         # ----- Hero Specifications -----
         # Stats
-        self.strength = 38
+        self.strength = 36
         self.intelligence = 40
-        self.agility = 24
+        self.agility = 32
 
-        self.base_health_regen = 0.82
+        self.base_health_regen = 0.0
         self.base_mana_regen = 5.5
-        self.base_attack_damage = 0.0
+        self.base_attack_damage = 1.8
 
         self.base_attack_speed = 105
-        self.base_attack_time = 1700
+        self.base_attack_time = 1450
 
         self.base_animation_speed = 120
         self.min_animation_speed = 50
@@ -166,12 +166,12 @@ class Wind_Hashashin(Player):
         self.special_atk3_mana_cost = int(special_base3 - (special_base3 * percen))
         self.sp_mana_cost = int(base4 - (base4 * percen))
 
-        self.atk1_cooldown = 7000
-        self.atk2_cooldown = 10000
-        self.special_atk2_cooldown = 15000
-        self.atk3_cooldown = 26000
-        self.special_atk3_cooldown = 30000
-        self.sp_cooldown = 60000
+        self.atk1_cooldown = 6000
+        self.atk2_cooldown = 8500
+        self.special_atk2_cooldown = 12000
+        self.atk3_cooldown = 17000
+        self.special_atk3_cooldown = 19000
+        self.sp_cooldown = 48000
 
         # Skill Settings
         self.dash_speed = 12
@@ -190,12 +190,12 @@ class Wind_Hashashin(Player):
         self.mark_of_death_count = [500, 1500, 2500]
 
         # Damage Setup
-        self.raw_atk1_dmg = 10
+        self.raw_atk1_dmg = 16
         self.raw_atk2_dmg = 60
         self.raw_atk2_dmg_2nd = 9   # x slash
         self.raw_atk3_dmg = 10      # circle
         self.raw_atk3_dmg_2nd = 13  # x slash
-        self.raw_atk4_dmg = 13      # * 4 = 52 total
+        self.raw_atk4_dmg = 16.5    # * 4 = 66 total
 
         self.atk1_ani_count = None
         self.atk2_ani_count = 45
@@ -205,11 +205,11 @@ class Wind_Hashashin(Player):
         self.atk4_ani_count = None
         self.tornado_frame_duration = round(self.tornado_slow_duration / self.atk2_ani_count, 2)
 
-        self.raw_sp_atk1_dmg = 12
+        self.raw_sp_atk1_dmg = 20
         self.raw_sp_atk2_dmg = 26
         self.raw_sp_atk3_dmg = 50
-        self.raw_sp_atk4_dmg = 8.5    # times 4 = 34 main flurry
-        self.raw_sp_atk4_dmg_2nd = 2.5  # times 4 = 10 per clone (3 main = 30 -> 64 total)
+        self.raw_sp_atk4_dmg = 11.0   # times 4 = 44 main flurry (+30 clone = 74 total)
+        self.raw_sp_atk4_dmg_2nd = 2.5  # times 4 = 10 per clone (3 main = 30 -> 74 total)
 
         self.sp_atk3_ani_count = 20
         self.sp_atk4_ani_count = 10

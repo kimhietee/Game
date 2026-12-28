@@ -42,14 +42,14 @@ WANDERER_MAGICIAN_SPECIAL_BASICATK1_SIZE = 2
 class Wanderer_Magician(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
-        "str": 40,
+        "str": 37,
         "int": 36,
         "agi": 35,
-        "base_atk": 0.2,
+        "base_atk": 0.6,
         "atk_time": 1600,
         "atk_spd_mod": 0.5,
         "atk_spd": 100,
-        "hp_regen": 0.6,
+        "hp_regen": 0.0,
         "mana_regen": 5.80,
         "move_speed": 2.2,
     }
@@ -68,13 +68,13 @@ class Wanderer_Magician(Player):
 
         # ----- Hero Specifications -----
         # Stats
-        self.strength = 40
+        self.strength = 37
         self.intelligence = 36
         self.agility = 35
 
-        self.base_health_regen = 0.6
+        self.base_health_regen = 0.0
         self.base_mana_regen = 5.80
-        self.base_attack_damage = 0.2
+        self.base_attack_damage = 0.6
 
         self.base_attack_speed = 100
         self.base_attack_time = 1600
@@ -84,20 +84,20 @@ class Wanderer_Magician(Player):
         self.attack_speed_modifier = 0.5
 
         # Costs & Cooldowns
-        self.atk1_mana_cost = 65
-        self.atk2_mana_cost = 150
-        self.atk3_mana_cost = 125
-        self.sp_mana_cost = 175
+        self.atk1_mana_cost = 55
+        self.atk2_mana_cost = 125
+        self.atk3_mana_cost = 110
+        self.sp_mana_cost = 155
 
         self.sp_atk1_mana_cost = self.atk1_mana_cost
         self.sp_atk2_mana_cost = self.atk2_mana_cost
         self.sp_atk3_mana_cost = self.atk3_mana_cost
         self.sp_atk4_mana_cost = self.sp_mana_cost
 
-        self.atk1_cooldown = 8000
-        self.atk2_cooldown = 24000
-        self.atk3_cooldown = 17000
-        self.sp_cooldown = 60000
+        self.atk1_cooldown = 6000
+        self.atk2_cooldown = 20000
+        self.atk3_cooldown = 13000
+        self.sp_cooldown = 44000
 
         self.special_atk1_cooldown = self.atk1_cooldown
         self.special_atk2_cooldown = self.atk2_cooldown
@@ -124,10 +124,10 @@ class Wanderer_Magician(Player):
         self.arcane_orb_radius_damage_mult = 0.03
 
         self.magic_bullets_damage = 0.3333
-        self.curse_of_affliction_duration = 20000
+        self.curse_of_affliction_duration = 14000
         self.curse_of_affliction_repeat = 30
         self.curse_of_affliction_slow = 0.2
-        self.curse_of_affliction_total_damage = 80
+        self.curse_of_affliction_total_damage = 74
         self.curse_of_affliction_damage_per_repeat = self.curse_of_affliction_total_damage / self.curse_of_affliction_repeat
 
         self.basic_attack_frame_duration = 100
@@ -138,18 +138,18 @@ class Wanderer_Magician(Player):
         self.special_basic_attack_count = 4
 
         # Damage Setup
-        self.raw_atk1_dmg = 7.5
-        self.raw_atk2_dmg = 40
-        self.raw_atk3_dmg = 26
-        self.raw_atk4_dmg = 40
+        self.raw_atk1_dmg = 9.5
+        self.raw_atk2_dmg = 28
+        self.raw_atk3_dmg = 29
+        self.raw_atk4_dmg = 46
 
         self.atk1_ani_count = WANDERER_MAGICIAN_ATK1
         self.atk2_ani_count = WANDERER_MAGICIAN_ATK2
         self.atk3_ani_count = WANDERER_MAGICIAN_ATK3
         self.atk4_ani_count = WANDERER_MAGICIAN_SP
 
-        self.raw_sp_atk2_dmg = 50
-        self.raw_sp_atk3_dmg = 34
+        self.raw_sp_atk2_dmg = 35
+        self.raw_sp_atk3_dmg = 37
         self.raw_sp_atk4_dmg = self.curse_of_affliction_damage_per_repeat * 0.2
 
         self.sp_atk3_ani_count = WANDERER_MAGICIAN_SPECIAL_ATK3

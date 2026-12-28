@@ -31,15 +31,15 @@ FIRE_KNIGHT_SP_SIZE = 2.5
 class Fire_Knight(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
-        "str": 42,
+        "str": 35,
         "int": 36,
         "agi": 33,
-        "bonus_hp": 20,
-        "base_atk": 3.4,
+        "bonus_hp": 5,
+        "base_atk": 1.6,
         "atk_time": 1800,
         "atk_spd_mod": 0.5,
         "atk_spd": 60,
-        "hp_regen": 0.85,
+        "hp_regen": 0.15,
         "mana_regen": 5.05,
         "move_speed": 1.94,
     }
@@ -57,13 +57,13 @@ class Fire_Knight(Player):
 
         # ----- Hero Specifications -----
         # Stats
-        self.strength = 42
+        self.strength = 35
         self.intelligence = 36
         self.agility = 33
 
-        self.base_health_regen = 0.85  # +15% base HP regen trait
+        self.base_health_regen = 0.15  # +15% base HP regen trait
         self.base_mana_regen = 5.05
-        self.base_attack_damage = 3.4
+        self.base_attack_damage = 1.6
 
         self.base_attack_speed = 60
         self.base_attack_time = 1800
@@ -83,10 +83,10 @@ class Fire_Knight(Player):
         self.sp_atk3_mana_cost = self.atk3_mana_cost
         self.sp_atk4_mana_cost = self.sp_mana_cost
 
-        self.atk1_cooldown = 5000
-        self.atk2_cooldown = 20000
-        self.atk3_cooldown = 27000
-        self.sp_cooldown = 60000
+        self.atk1_cooldown = 6500
+        self.atk2_cooldown = 17000
+        self.atk3_cooldown = 22000
+        self.sp_cooldown = 50000
 
         self.special_atk1_cooldown = 3500
         self.special_atk2_cooldown = self.atk2_cooldown
@@ -94,14 +94,14 @@ class Fire_Knight(Player):
         self.special_atk4_cooldown = self.sp_cooldown
 
         # Skill Settings
-        self.eruption_airborne_duration = 2000
+        self.eruption_airborne_duration = 1600
         self.eruption_airborne_distance = 50  # y distance enemies are lifted up in the air
         self.special_eruption_count = [(120, 700), (220, 1300), (320, 1900)]
         self.special_eruption_damage_mult = 0.4
         self.special_eruption_cast_range = self.special_eruption_count[-1][0]
         self.special_eruption_frame_duration = 50
         self.special_eruption_speed = 0
-        self.scorching_tornado_airborne_duration = 2500
+        self.scorching_tornado_airborne_duration = 2000
         self.scorching_tornado_airborne_distance = 50
 
         self.burn_damage = 5
@@ -114,9 +114,9 @@ class Fire_Knight(Player):
 
         # Damage Setup
         self.raw_atk1_dmg = 10
-        self.raw_atk2_dmg = 26
-        self.raw_atk3_dmg = 35
-        self.raw_atk4_dmg = 50
+        self.raw_atk2_dmg = 22
+        self.raw_atk3_dmg = 25
+        self.raw_atk4_dmg = 40
 
         self.atk1_ani_count = 49
         self.atk2_ani_count = 20
@@ -124,10 +124,10 @@ class Fire_Knight(Player):
         self.atk4_ani_count = 65
 
         self.raw_sp_atk1_dmg = 12
-        self.raw_sp_atk2_dmg = 26 * self.special_eruption_damage_mult
+        self.raw_sp_atk2_dmg = 22 * self.special_eruption_damage_mult
         self.raw_sp_atk3_dmg = 30
-        self.raw_sp_atk4_dmg = 20
-        self.raw_sp_atk4_dmg_2nd = 60
+        self.raw_sp_atk4_dmg = 18
+        self.raw_sp_atk4_dmg_2nd = 46
 
         self.sp_atk3_ani_count = 20
         self.sp_atk4_ani_count = 10
@@ -136,8 +136,8 @@ class Fire_Knight(Player):
         self.base_damage = {
             'atk1dmg': (self.raw_atk1_dmg, 2),
             'atk2dmg': (self.raw_atk2_dmg, 2),
-            'atk3dmg': (self.raw_atk3_dmg, 7),
-            'atk4dmg': (self.raw_atk4_dmg, 15),
+            'atk3dmg': (self.raw_atk3_dmg, 5),
+            'atk4dmg': (self.raw_atk4_dmg, 10),
 
             'sp_atk1dmg': (self.raw_sp_atk1_dmg, 2),
             'sp_atk2dmg': (self.raw_sp_atk2_dmg, 2),
@@ -299,7 +299,7 @@ class Fire_Knight(Player):
         special_skill_4_icon = self.load_img_scaled(resource_path(r'assets\skill icons\fire knight\FireShieldIcon.webp'), (ICON_WIDTH, ICON_HEIGHT))
 
         # ----- Application -----
-        self.max_health = (self.strength * self.str_mult) + 20
+        self.max_health = (self.strength * self.str_mult) + 5
         self.max_mana = (self.intelligence * self.int_mult)
         self.health = self.max_health
         self.mana = self.max_mana

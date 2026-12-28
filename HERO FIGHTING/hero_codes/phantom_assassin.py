@@ -33,12 +33,12 @@ class Phantom_Assassin(Player):
     HERO_DISPLAY_DATA = {
         "str": 37,
         "int": 40,
-        "agi": 30,
-        "base_atk": 0.3,
-        "atk_time": 1600,
+        "agi": 34,
+        "base_atk": 1.8,
+        "atk_time": 1450,
         "atk_spd_mod": 1.2,
         "atk_spd": 110,
-        "hp_regen": 0.8,
+        "hp_regen": 0.0,
         "mana_regen": 5.7,
         "move_speed": round(RUNNING_SPEED * 1.1, 2),
     }
@@ -61,18 +61,18 @@ class Phantom_Assassin(Player):
         # Stats (Strength 40 -> 37 to balance innate Crit Trait)
         self.strength = 37
         self.intelligence = 40
-        self.agility = 30
+        self.agility = 34
 
         # Trait: Innate Critical Strike (+18% crit chance, +85% crit damage -> 185% crits, stacks with Machete)
         self.crit_chance = 0.18
         self.crit_damage = 0.85
 
-        self.base_health_regen = 0.8
+        self.base_health_regen = 0.0
         self.base_mana_regen = 5.7
-        self.base_attack_damage = 0.3
+        self.base_attack_damage = 1.8
 
         self.base_attack_speed = 110
-        self.base_attack_time = 1600
+        self.base_attack_time = 1450
         
         self.base_animation_speed = 120
         self.min_animation_speed = 50
@@ -83,20 +83,20 @@ class Phantom_Assassin(Player):
         self.atk3_mana_cost = 90
         self.sp_mana_cost = 150
         
-        self.atk1_cooldown = 8000
-        self.atk2_cooldown = 15000
-        self.atk3_cooldown = 20000
-        self.atk4_cooldown = 45000
+        self.atk1_cooldown = 5500
+        self.atk2_cooldown = 12000
+        self.atk3_cooldown = 16000
+        self.atk4_cooldown = 35000
                 
         self.sp_atk1_mana_cost = 40
         self.sp_atk2_mana_cost = 70
         self.sp_atk3_mana_cost = 90
         self.sp_atk4_mana_cost = 150
 
-        self.special_atk1_cooldown = 8000
-        self.special_atk2_cooldown = 12000
-        self.special_atk3_cooldown = 18000
-        self.special_atk4_cooldown = 45000
+        self.special_atk1_cooldown = 5500
+        self.special_atk2_cooldown = 10000
+        self.special_atk3_cooldown = 14000
+        self.special_atk4_cooldown = 35000
 
         self.void_slash_hitbox_size_modifier = 0.4
         self.void_slash_cast_range = 30
@@ -105,7 +105,7 @@ class Phantom_Assassin(Player):
         self.void_slash_delay = 500
         self.secondary_void_slash_raw_delay = 500
         self.secondary_void_slash_delay = self.void_slash_delay + self.secondary_void_slash_raw_delay
-        self.void_slash_damage = 12
+        self.void_slash_damage = 18
         self.secondary_void_slash_damage_multiplier = 0.7
 
         self.iaido_delay = 500
@@ -131,15 +131,15 @@ class Phantom_Assassin(Player):
         #       *refer to the Player's existing variables, or create one if not enough
         #   - [0] = damage, [1] = final damage (applies at last frame)
         self.base_damage = {
-            'atk1dmg': (self.void_slash_damage, 0), # 12
+            'atk1dmg': (self.void_slash_damage, 0), # 18
             'atk2dmg': (14, 5), # 19
             'atk3dmg': (20, 5), # 25
-            'atk4dmg': (42, 0), #
+            'atk4dmg': (56, 0), #
 
-            'atk5dmg': (self.void_slash_damage * self.secondary_void_slash_damage_multiplier, 0), # 12 * 0.7(8.4) = 20.4
+            'atk5dmg': (self.void_slash_damage * self.secondary_void_slash_damage_multiplier, 0), # 18 * 0.7 = 12.6 -> 30.6
             'atk6dmg': (15, 10), # 25
             'atk7dmg': (25, 5), # 30
-            'atk8dmg': (47, 0), # 
+            'atk8dmg': (64, 0), # 
 
             # For projectile damage
             #'sample': 20

@@ -5,3 +5,5 @@ build/
 dist/
 *.exe
 *.toc
+server_logs*.txt
+archive/

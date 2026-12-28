@@ -19,11 +19,11 @@ class Fire_Wizard(Player):
         "str": 36,
         "int": 46,
         "agi": 22,
-        "base_atk": 0.1,
+        "base_atk": 0.8,
         "atk_time": 1750,
         "atk_spd_mod": 0.5,
         "atk_spd": 100,
-        "hp_regen": 0.8,
+        "hp_regen": 0.0,
         "mana_regen": 5.45,
         "move_speed": 2.2,
     }
@@ -47,9 +47,9 @@ class Fire_Wizard(Player):
         self.has_slow_burn_trait = True
         self.cast_animation_speed = 88
 
-        self.base_health_regen = 0.8
+        self.base_health_regen = 0.0
         self.base_mana_regen = 5.45
-        self.base_attack_damage = 0.1
+        self.base_attack_damage = 0.8
 
         self.base_attack_speed = 100
         self.base_attack_time = 1750
@@ -70,14 +70,14 @@ class Fire_Wizard(Player):
         self.sp_atk4_mana_cost = 200
         
         self.atk1_cooldown = 7000
-        self.atk2_cooldown = 10000
-        self.atk3_cooldown = 26000
-        self.atk4_cooldown = 60000
+        self.atk2_cooldown = 11500
+        self.atk3_cooldown = 20000
+        self.atk4_cooldown = 48000
 
         self.special_atk1_cooldown = 7000
-        self.special_atk2_cooldown = 18000 # 5000 + 13000
-        self.special_atk3_cooldown = 26000
-        self.special_atk4_cooldown = 70000
+        self.special_atk2_cooldown = 15000 # 5000 + 10000
+        self.special_atk3_cooldown = 20000
+        self.special_atk4_cooldown = 54000
 
         # Projectile & Skill Settings
         self.fireball_cast_range = 20
@@ -112,16 +112,16 @@ class Fire_Wizard(Player):
         # Damage Setup (Trait: +14% Spell Power; 80% instant + 20% Slow Burn over 1.5s)
         dmg_mult = 0.14
         self.base_damage = {
-            'atk1dmg': (13 * (1 + dmg_mult), 0),
-            'atk2dmg': (20 * (1 + dmg_mult), 0),
-            'atk3dmg': (40 * (1 + dmg_mult), 0),
-            'atk4dmg': (50 * (1 + dmg_mult), 10 * (1 + dmg_mult)),
+            'atk1dmg': (11 * (1 + dmg_mult), 0),
+            'atk2dmg': (16 * (1 + dmg_mult), 0),
+            'atk3dmg': (30 * (1 + dmg_mult), 0),
+            'atk4dmg': (38 * (1 + dmg_mult), 8 * (1 + dmg_mult)),
 
-            'sp_atk1dmg': ((13 * self.special_fireball_damage_mult) * (1 + dmg_mult), 0),
-            'sp_atk2dmg': ((20 * self.special_fire_damage_mult) * (1 + dmg_mult), 0),
-            'sp_atk3dmg': ((40 * self.fire_spire_damage_mult) * (1 + dmg_mult), 0),
-            'sp_atk4dmg': (39 * (1 + dmg_mult), 9 * (1 + dmg_mult)),
-            'sp_atk4dmg_2nd': (18 * (1 + dmg_mult), (14 * (1 + dmg_mult)) / 22.0),
+            'sp_atk1dmg': ((11 * self.special_fireball_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk2dmg': ((16 * self.special_fire_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk3dmg': ((34 * self.fire_spire_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk4dmg': (30 * (1 + dmg_mult), 7 * (1 + dmg_mult)),
+            'sp_atk4dmg_2nd': (14 * (1 + dmg_mult), (10 * (1 + dmg_mult)) / 22.0),
         }
 
         # Sound Effects
@@ -617,7 +617,7 @@ class Fire_Wizard(Player):
 
                     # 3) 4 trailing non-stacking Fireblasts spawned 70px behind the Giant Fireball
                     _fw_s4_group = f"fw_sp4_{id(self)}_{current_time}"
-                    arena_w = getattr(global_vars, 'width', 1280)
+                    arena_w = getattr(self, 'limit_movement_right', getattr(global_vars, 'width', 1280))
                     blast_y = self.attack_position(self.rect, 'y', -100, False)
                     for d_ms in self.fire_blast_count:
                         traveled = fb_speed * (d_ms / 16.67)

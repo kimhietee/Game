@@ -16,6 +16,18 @@ import sys
 import pygame
 
 import Animate_BG
+from campaign_bg import get_bg_manager
+import campaign_progress
+from campaign_level_data import compute_cumulative_upgrade_points
+from campaign_upgrades import (
+    HERO_SELECT_SLOT_TRAY_RECT,
+    CampaignUpgradesPanel,
+    apply_campaign_hero_upgrades,
+    clone_and_upgrade_item,
+    compute_hero_select_slot_rects,
+    compute_ingame_item_centers,
+)
+import dev_mode
 import global_vars
 from global_vars import (
     width, height, FPS, clock, screen,
@@ -44,7 +56,9 @@ from wave_manager import (
     get_level_info,
     get_level_stars,
     get_level_wave_counts,
+    get_next_campaign_level,
     is_boss_level,
+    reload_custom_levels,
 )
 
 
@@ -356,16 +370,20 @@ class CampaignLevelTooltip:
     """
     Cached dark/gold pixel-art tooltip for Campaign Level tiles.
     Shows enemy count, star difficulty rating, Normal-baseline note,
-    and per-tier enemy counts (Easy / Normal / Hard) right beside stars.
+    per-tier enemy counts, cumulative upgrade points, and lock status.
     """
 
-    def __init__(self, level_id: int, cfg: dict, base_enemies: int, wave_counts: list, stars: int, is_boss: bool):
+    def __init__(self, level_id: int, cfg: dict, base_enemies: int, wave_counts: list, stars: int,
+                 is_boss: bool, unlocked: bool = True, cumulative_points: dict = None, max_slots: int = 4):
         self.level_id = level_id
         self.cfg = cfg
         self.base_enemies = base_enemies
         self.wave_counts = wave_counts
         self.stars = stars
         self.is_boss = is_boss
+        self.unlocked = bool(unlocked)
+        self.cumulative_points = cumulative_points or {"hero_points": 0, "item_points": 0}
+        self.max_slots = int(max_slots or 4)
         self.surface = self._build_surface()
 
     def _build_surface(self) -> pygame.Surface:
@@ -382,12 +400,23 @@ class CampaignLevelTooltip:
 
         pad_x, pad_y = 18, 16
         title_str = self.cfg.get('title', f'LEVEL {self.level_id}')
-        title_surf = title_font.render(title_str, TEXT_ANTI_ALIASING, (255, 224, 115))
+        title_surf = title_font.render(title_str, TEXT_ANTI_ALIASING, (255, 224, 115) if self.unlocked else (180, 175, 165))
         boss_surf = sub_font.render('[BOSS]', TEXT_ANTI_ALIASING, (255, 105, 95)) if self.is_boss else None
+        lock_surf = note_font.render("LOCKED - Clear previous level to unlock", TEXT_ANTI_ALIASING, (255, 120, 110)) if not self.unlocked else None
 
         env_str = self.cfg.get('environment', 'Unknown Arena')
         wave_num = len(self.wave_counts) if self.wave_counts else int(self.cfg.get('waves', 3))
         meta_surf = note_font.render(f"{env_str}  |  {wave_num} Waves", TEXT_ANTI_ALIASING, (182, 206, 228))
+
+        h_pts = int(self.cumulative_points.get('hero_points', 0) or 0)
+        i_pts = int(self.cumulative_points.get('item_points', 0) or 0)
+        prog_surf = None
+        if h_pts > 0 or i_pts > 0 or self.max_slots != 4:
+            prog_surf = note_font.render(
+                f"Slots: {self.max_slots}  |  Hero Pts: {h_pts}  |  Item Pts: {i_pts}",
+                TEXT_ANTI_ALIASING,
+                (145, 232, 255),
+            )
 
         if self.wave_counts:
             wave_split = " / ".join(str(c) for c in self.wave_counts)
@@ -426,7 +455,9 @@ class CampaignLevelTooltip:
 
         content_w = max(
             title_w,
+            lock_surf.get_width() if lock_surf else 0,
             meta_surf.get_width(),
+            prog_surf.get_width() if prog_surf else 0,
             enemy_surf.get_width(),
             tier_hdr_w,
             baseline_note.get_width(),
@@ -438,7 +469,9 @@ class CampaignLevelTooltip:
         row_h = max(STAR_TOOLTIP_SIZE[1] + 6, 22)
         content_h = (
             title_surf.get_height() + 4
+            + (lock_surf.get_height() + 4 if lock_surf else 0)
             + meta_surf.get_height() + 6
+            + (prog_surf.get_height() + 5 if prog_surf else 0)
             + enemy_surf.get_height() + 10
             + 2 + 8  # divider 1
             + tier_header.get_height() + 4
@@ -464,8 +497,16 @@ class CampaignLevelTooltip:
             panel.blit(boss_surf, (pad_x + title_surf.get_width() + 8, y + 2))
         y += title_surf.get_height() + 4
 
+        if lock_surf:
+            panel.blit(lock_surf, (pad_x, y))
+            y += lock_surf.get_height() + 4
+
         panel.blit(meta_surf, (pad_x, y))
         y += meta_surf.get_height() + 6
+
+        if prog_surf:
+            panel.blit(prog_surf, (pad_x, y))
+            y += prog_surf.get_height() + 5
 
         panel.blit(enemy_surf, (pad_x, y))
         y += enemy_surf.get_height() + 10
@@ -519,40 +560,51 @@ class CampaignLevelTooltip:
 
 
 def get_earned_level_stars(level_id: int) -> int:
-    """Return earned stars (0..3) for a campaign level. Starts at 0 when not logged in; persists for session."""
-    stars_map = getattr(global_vars, 'campaign_level_stars', None)
-    if not isinstance(stars_map, dict):
-        return 0
-    return max(0, min(3, int(stars_map.get(level_id, 0))))
+    """Return earned stars (0..3) for a campaign level (persisted + session)."""
+    return campaign_progress.get_earned_stars(level_id)
 
 
 def record_campaign_level_clear(level_id: int, difficulty: str):
-    """Record earned stars (Easy=1, Normal=2, Hard=3) for this session when completing a campaign level."""
-    diff_stars = {'EASY': 1, 'NORMAL': 2, 'HARD': 3}.get(str(difficulty or 'NORMAL').upper(), 2)
-    if not isinstance(getattr(global_vars, 'campaign_level_stars', None), dict):
-        global_vars.campaign_level_stars = {}
-    prev = int(global_vars.campaign_level_stars.get(level_id, 0))
-    global_vars.campaign_level_stars[level_id] = max(prev, diff_stars)
+    """Persist earned stars (Easy=1, Normal=2, Hard=3) and unlock the next campaign level."""
+    next_id = get_next_campaign_level(level_id)
+    campaign_progress.record_level_clear(level_id, difficulty, next_level_id=next_id)
 
 
 class CampaignLevelTile:
     """Single campaign level slot: earned stars on top, numbered box in center, NAME plaque below."""
 
-    def __init__(self, level_id: int, cfg: dict, box_center: tuple):
+    def __init__(self, level_id: int, cfg: dict, box_center: tuple, unlocked: bool = True, levels_dict: dict = None):
         self.level_id = level_id
         self.cfg = cfg
+        self.unlocked = bool(unlocked)
         self.stars = get_earned_level_stars(level_id)
         self.is_boss = is_boss_level(level_id, {level_id: cfg})
         self.base_enemies = get_level_base_enemy_count(level_id, {level_id: cfg})
         self.wave_counts = get_level_wave_counts(level_id)
+        self.cumulative_points = compute_cumulative_upgrade_points(level_id, levels_dict or CAMPAIGN_LEVELS)
+        self.max_slots = int(cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)
 
         self.box_center = box_center
-        self.box_surf = _build_level_box_surface(level_id, boss=self.is_boss)
+        self.box_surf = _build_level_box_surface(level_id, boss=self.is_boss).copy()
+        if not self.unlocked:
+            dim = pygame.Surface(self.box_surf.get_size(), pygame.SRCALPHA)
+            dim.fill((90, 90, 100, 175))
+            self.box_surf.blit(dim, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+            lf = global_vars.get_font(9)
+            ls = lf.render("LOCKED", False, (255, 195, 110))
+            lr = pygame.Rect((BOX_SIZE - ls.get_width() - 8) // 2, BOX_SIZE - ls.get_height() - 7, ls.get_width() + 8, ls.get_height() + 4)
+            pygame.draw.rect(self.box_surf, (22, 18, 22, 230), lr)
+            pygame.draw.rect(self.box_surf, (185, 120, 65), lr, 1)
+            self.box_surf.blit(ls, ls.get_rect(center=lr.center))
         self.box_rect = self.box_surf.get_rect(center=box_center)
 
         short_name = cfg.get('short_name') or cfg.get('title', f'LEVEL {level_id}')
         self.name_idle = _build_name_bar_surface(short_name, hovered=False)
         self.name_hover = _build_name_bar_surface(short_name, hovered=True)
+        if not self.unlocked:
+            self.name_idle = self.name_idle.copy()
+            self.name_idle.set_alpha(150)
+            self.name_hover = self.name_idle
         self.name_rect = self.name_idle.get_rect(midtop=(box_center[0], self.box_rect.bottom + 5))
 
         self.star_surf = pygame.transform.scale(
@@ -579,13 +631,16 @@ class CampaignLevelTile:
             wave_counts=self.wave_counts,
             stars=self.stars,
             is_boss=self.is_boss,
+            unlocked=self.unlocked,
+            cumulative_points=self.cumulative_points,
+            max_slots=self.max_slots,
         )
 
     def contains(self, pos: tuple) -> bool:
         return self.box_rect.collidepoint(pos) or self.name_rect.collidepoint(pos)
 
     def draw(self, surface: pygame.Surface, hovered: bool):
-        lift = -2 if hovered else 0
+        lift = -2 if (hovered and self.unlocked) else 0
         for sx, sy in self.star_positions:
             surface.blit(self.star_surf, (sx, sy + lift))
 
@@ -593,9 +648,9 @@ class CampaignLevelTile:
         surface.blit(self.box_surf, box_pos)
         if hovered:
             hl_rect = pygame.Rect(box_pos[0] + 3, box_pos[1], BOX_SIZE - 3, BOX_SIZE - 3)
-            pygame.draw.rect(surface, (250, 212, 95), hl_rect, 2)
+            pygame.draw.rect(surface, (250, 212, 95) if self.unlocked else (180, 120, 85), hl_rect, 2)
 
-        surface.blit(self.name_hover if hovered else self.name_idle, self.name_rect)
+        surface.blit(self.name_hover if (hovered and self.unlocked) else self.name_idle, self.name_rect)
 
 
 class CampaignLevelSelectView:
@@ -606,6 +661,7 @@ class CampaignLevelSelectView:
         self.level_ids = sorted(self.levels_dict.keys())
         self.page = 0
         self._page_tiles_cache = {}
+        self._last_unlock_all = bool(getattr(global_vars, 'CAMPAIGN_UNLOCK_ALL_LEVELS', True))
         init_diff = (difficulty or getattr(global_vars, 'campaign_difficulty', 'NORMAL')).upper()
         self.selected_difficulty = init_diff if init_diff in ('EASY', 'NORMAL', 'HARD') else 'NORMAL'
         global_vars.campaign_difficulty = self.selected_difficulty
@@ -627,6 +683,10 @@ class CampaignLevelSelectView:
         return self.level_ids[start:start + LEVELS_PER_PAGE]
 
     def get_tiles(self) -> list:
+        cur_unlock_all = bool(getattr(global_vars, 'CAMPAIGN_UNLOCK_ALL_LEVELS', True))
+        if cur_unlock_all != self._last_unlock_all:
+            self._last_unlock_all = cur_unlock_all
+            self._page_tiles_cache.clear()
         tiles = self._page_tiles_cache.get(self.page)
         if tiles is not None:
             return tiles
@@ -636,7 +696,12 @@ class CampaignLevelSelectView:
             row = idx // GRID_COLS
             cx = GRID_ORIGIN_X + col * GRID_COL_PITCH
             cy = GRID_ORIGIN_Y + row * GRID_ROW_PITCH
-            tiles.append(CampaignLevelTile(lid, self.levels_dict[lid], (cx, cy)))
+            unlocked = campaign_progress.is_level_unlocked(lid, self.level_ids)
+            tiles.append(CampaignLevelTile(
+                lid, self.levels_dict[lid], (cx, cy),
+                unlocked=unlocked,
+                levels_dict=self.levels_dict,
+            ))
         self._page_tiles_cache[self.page] = tiles
         return tiles
 
@@ -667,7 +732,7 @@ class CampaignLevelSelectView:
             return 'page_changed'
         for tile in self.get_tiles():
             if tile.contains(pos):
-                return tile.level_id
+                return tile.level_id if tile.unlocked else None
         return None
 
     def draw(self, surface: pygame.Surface, mouse_pos: tuple, draw_bg: bool = True):
@@ -712,6 +777,7 @@ def campaign_level_select():
     Display available campaign missions driven from CAMPAIGN_LEVELS.
     Returns chosen level int (e.g. 1 or 2), or 'back_to_menu'.
     """
+    reload_custom_levels()
     view = CampaignLevelSelectView()
 
     while True:
@@ -744,13 +810,65 @@ def campaign_level_select():
 # ──────────────────────────────────────────────────────────────────────────────
 #  SCREEN 2: HERO & ITEM SELECT
 # ──────────────────────────────────────────────────────────────────────────────
-def campaign_hero_select(level: int, difficulty: str = None):
+def _step_item_selector_slide(selector):
+    """Smoothly slide an item PlayerSelector toward its target_pos without spawning Deselect."""
+    cur_c = selector.profile_rect.center
+    tgt = selector.target_pos
+    if cur_c == tgt:
+        return
+    dx = tgt[0] - cur_c[0]
+    dy = tgt[1] - cur_c[1]
+    if abs(dx) <= 2 and abs(dy) <= 2:
+        selector._apply_position(tgt)
+    else:
+        sx = dx * (selector.move_speed if abs(dx) > 10 else 0.3)
+        sy = dy * (selector.move_speed if abs(dy) > 10 else 0.3)
+        selector._apply_position((round(cur_c[0] + sx), round(cur_c[1] + sy)))
+
+
+def _unpack_hero_select_result(res):
+    """Normalize 4-tuple or 5-tuple return values from campaign_hero_select()."""
+    if not isinstance(res, tuple):
+        return None
+    if len(res) >= 5:
+        hero_cls, items_list, sel_ref, diff, upg = res[:5]
+    else:
+        hero_cls, items_list, sel_ref, diff = res[:4]
+        upg = {}
+    h_upg = dict((upg or {}).get("hero_upgrades") or {})
+    i_upg = dict((upg or {}).get("item_upgrades") or {})
+    return hero_cls, items_list, sel_ref, diff, h_upg, i_upg
+
+
+def campaign_hero_select(level: int, difficulty: str = None,
+                         initial_hero_upgrades: dict = None, initial_item_upgrades: dict = None):
     """
-    Player 1 hero, difficulty, and item selection screen for Campaign Mode.
-    Returns (selected_hero_class, equipped_items_list, selector_ref, selected_difficulty) or 'back_to_levels'.
+    Player 1 hero, difficulty, dynamic item tray, and Hero/Item upgrade selection screen.
+    Returns (selected_hero_class, equipped_items_list, selector_ref, selected_difficulty, upgrade_payload)
+    or 'back_to_levels'.
     """
     font = global_vars.get_font(46)
+    small_ui_font = global_vars.get_font(10)
+    tiny_ui_font = global_vars.get_font(9)
     default_size = (((width * 0.2) * DEFAULT_HEIGHT) / ((height * 0.2) * DEFAULT_WIDTH))
+
+    level_cfg = get_level_info(level)
+    max_slots = max(1, min(10, int(level_cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)))
+    max_ability = max(0, min(10, int(level_cfg.get('max_ability_items', getattr(global_vars, 'MAX_ABILITY_ITEMS', 2)))))
+    max_forge_rank = max(1, int(level_cfg.get('max_item_upgrade_rank', 5) or 5))
+    cum_pts = compute_cumulative_upgrade_points(level, CAMPAIGN_LEVELS)
+
+    saved_h, saved_i = campaign_progress.get_saved_allocations()
+    init_h = saved_h if initial_hero_upgrades is None else initial_hero_upgrades
+    init_i = saved_i if initial_item_upgrades is None else initial_item_upgrades
+    upgrades_panel = CampaignUpgradesPanel(
+        hero_points=cum_pts['hero_points'],
+        item_points=cum_pts['item_points'],
+        max_item_rank=max_forge_rank,
+        max_slots=max_slots,
+        initial_hero_alloc=init_h,
+        initial_item_alloc=init_i,
+    )
 
     selected_difficulty = (difficulty or getattr(global_vars, 'campaign_difficulty', 'NORMAL')).upper()
     if selected_difficulty not in ('EASY', 'NORMAL', 'HARD'):
@@ -767,26 +885,26 @@ def campaign_hero_select(level: int, difficulty: str = None):
         rect = pygame.Rect(db_start_x + idx * (db_w + 12), db_y, db_w, db_h)
         diff_btn_rects.append((d_key, d_label, d_mod, d_color, rect))
 
-    addd = int(width * 0.0079)
-    yposlower = int(height * 0.10417)
-    yposupper = int(height * 0.2778)
+    grid_x_offset = int(width * 0.0079)
+    lower_row_offset = int(height * 0.10417)
+    upper_row_offset = int(height * 0.2778)
 
-    xpos1 = width - int(yposlower * 7) + addd
-    xpos2 = width - int(yposlower * 5.5) + addd
-    xpos3 = width - int(yposlower * 4) + addd
-    xpos4 = width - int(yposlower * 2.5) + addd
-    xpos5 = width - int(yposlower) + addd
+    col_x_1 = width - int(lower_row_offset * 7) + grid_x_offset
+    col_x_2 = width - int(lower_row_offset * 5.5) + grid_x_offset
+    col_x_3 = width - int(lower_row_offset * 4) + grid_x_offset
+    col_x_4 = width - int(lower_row_offset * 2.5) + grid_x_offset
+    col_x_5 = width - int(lower_row_offset) + grid_x_offset
 
     p1_select = [
-        main.PlayerSelector(main.fire_wizard_icon, (xpos1, height - yposlower), main.Fire_Wizard),
-        main.PlayerSelector(main.wanderer_magician_icon, (xpos2, height - yposlower), main.Wanderer_Magician),
-        main.PlayerSelector(main.fire_knight_icon, (xpos3, height - yposlower), main.Fire_Knight),
-        main.PlayerSelector(main.phantom_assassin_icon, (xpos4, height - yposlower), main.Phantom_Assassin),
-        main.PlayerSelector(main.chthulu_icon, (xpos5, height - yposlower), main.Chthulu),
-        main.PlayerSelector(main.wind_hashashin_icon, (xpos3, height - yposupper), main.Wind_Hashashin),
-        main.PlayerSelector(main.water_princess_icon, (xpos2, height - yposupper), main.Water_Princess),
-        main.PlayerSelector(main.forest_ranger_icon, (xpos1, height - yposupper), main.Forest_Ranger),
-        main.PlayerSelector(main.yurei_icon, (xpos4, height - yposupper), main.Yurei),
+        main.PlayerSelector(main.fire_wizard_icon, (col_x_1, height - lower_row_offset), main.Fire_Wizard),
+        main.PlayerSelector(main.wanderer_magician_icon, (col_x_2, height - lower_row_offset), main.Wanderer_Magician),
+        main.PlayerSelector(main.fire_knight_icon, (col_x_3, height - lower_row_offset), main.Fire_Knight),
+        main.PlayerSelector(main.phantom_assassin_icon, (col_x_4, height - lower_row_offset), main.Phantom_Assassin),
+        main.PlayerSelector(main.chthulu_icon, (col_x_5, height - lower_row_offset), main.Chthulu),
+        main.PlayerSelector(main.wind_hashashin_icon, (col_x_3, height - upper_row_offset), main.Wind_Hashashin),
+        main.PlayerSelector(main.water_princess_icon, (col_x_2, height - upper_row_offset), main.Water_Princess),
+        main.PlayerSelector(main.forest_ranger_icon, (col_x_1, height - upper_row_offset), main.Forest_Ranger),
+        main.PlayerSelector(main.yurei_icon, (col_x_4, height - upper_row_offset), main.Yurei),
     ]
 
     upper = height * 0.76
@@ -814,7 +932,13 @@ def campaign_hero_select(level: int, difficulty: str = None):
     main.p2_items = []
     main.item_page = 1
 
-    equipped_items = main.EquippedItem(p1_items)
+    equipped_entries = []
+    equipped_items = main.EquippedItem(p1_items, max_items=max_slots)
+    tray_slot_rects = compute_hero_select_slot_rects(max_slots)
+    tray_icon_cache = {}
+    notice_msg = ""
+    notice_until_ms = 0
+
     next_page_button = RectButton((width / 3.5), height * 0.75, global_vars.FONT_PATH,
                                   int(height * 0.025), (0, 255, 0), ">", height_position=0)
     back_page_button = RectButton((width / 6), height * 0.75, global_vars.FONT_PATH,
@@ -824,9 +948,10 @@ def campaign_hero_select(level: int, difficulty: str = None):
     selected_selector_ref = None
 
     main.paginating(False, True)
-    level_name = get_level_info(level)['short_name']
+    level_name = level_cfg['short_name']
 
     while True:
+        now_ms = pygame.time.get_ticks()
         mouse_pos = pygame.mouse.get_pos()
         mouse_press = pygame.mouse.get_pressed()
 
@@ -848,13 +973,55 @@ def campaign_hero_select(level: int, difficulty: str = None):
                     if d_rect.collidepoint(event.pos):
                         selected_difficulty = d_key
                         global_vars.campaign_difficulty = d_key
+
+                # Upper-right Campaign Upgrades Panel (Hero Stats & Item Forge tabs)
+                if upgrades_panel.handle_click(event.pos, [e.class_item for e in equipped_entries]):
+                    continue
+
                 if selected_hero_class is not None:
                     if next_page_button.is_clicked(event.pos):
                         main.paginating(True)
-                    if back_page_button.is_clicked(event.pos):
+                    elif back_page_button.is_clicked(event.pos):
                         main.paginating(False)
-                    if campaign_start_button.is_clicked(event.pos):
+                    elif campaign_start_button.is_clicked(event.pos):
                         start_triggered = True
+                    else:
+                        # Check Equipped Tray click (remove item from slot)
+                        removed_from_tray = False
+                        for s_idx, s_rect in enumerate(tray_slot_rects):
+                            if s_idx < len(equipped_entries) and s_rect.collidepoint(event.pos):
+                                equipped_entries.pop(s_idx)
+                                equipped_items.item[:] = equipped_entries
+                                upgrades_panel.sync_equipped_items([e.class_item for e in equipped_entries])
+                                removed_from_tray = True
+                                break
+
+                        # Check Item Picker click (toggle equip / unequip)
+                        if not removed_from_tray:
+                            for item_sel in p1_items:
+                                if item_sel.decor_rect.left >= 0 and item_sel.decor_rect.collidepoint(event.pos):
+                                    if item_sel in equipped_entries:
+                                        equipped_entries.remove(item_sel)
+                                        notice_msg = ""
+                                    else:
+                                        raw_it = getattr(item_sel, 'class_item', item_sel)
+                                        is_ab = hasattr(raw_it, 'is_ability_item') and raw_it.is_ability_item()
+                                        ab_cnt = sum(
+                                            1 for e in equipped_entries
+                                            if hasattr(e.class_item, 'is_ability_item') and e.class_item.is_ability_item()
+                                        )
+                                        if len(equipped_entries) >= max_slots:
+                                            notice_msg = f"All {max_slots} item slots full!"
+                                            notice_until_ms = now_ms + 1800
+                                        elif is_ab and ab_cnt >= max_ability:
+                                            notice_msg = f"Max {max_ability} ability items!"
+                                            notice_until_ms = now_ms + 1800
+                                        else:
+                                            equipped_entries.append(item_sel)
+                                            notice_msg = ""
+                                    equipped_items.item[:] = equipped_entries
+                                    upgrades_panel.sync_equipped_items([e.class_item for e in equipped_entries])
+                                    break
 
         screen.fill((0, 0, 0))
         Animate_BG.waterfall_night_bg.display(screen, speed=50)
@@ -864,7 +1031,7 @@ def campaign_hero_select(level: int, difficulty: str = None):
             create_title("CHOOSE DIFFICULTY & HERO", font, default_size * 0.48, int(height * 0.13), color=(255, 220, 100))
         else:
             hero_name = get_hero_display_name(selected_hero_class.__name__)
-            create_title(f"HERO: {hero_name} | CHOOSE ITEMS", font, default_size * 0.48, int(height * 0.13), color=(100, 255, 180))
+            create_title(f"HERO: {hero_name} | CHOOSE ITEMS & UPGRADES", font, default_size * 0.45, int(height * 0.13), color=(100, 255, 180))
 
         # Draw Easy / Normal / Hard clickable difficulty selector
         for d_key, d_label, d_mod, d_color, d_rect in diff_btn_rects:
@@ -879,7 +1046,9 @@ def campaign_hero_select(level: int, difficulty: str = None):
             screen.blit(txt_s, txt_s.get_rect(center=d_rect.center))
 
         campaign_back_button.draw(screen, mouse_pos)
-        campaign_slot_button.draw(screen, mouse_pos)
+
+        # Upper-right Upgrades Panel (Hero Stats & Item Forge)
+        upgrades_panel.draw(screen, mouse_pos, [e.class_item for e in equipped_entries])
 
         # Update all hero selectors
         for selector in p1_select:
@@ -888,7 +1057,7 @@ def campaign_hero_select(level: int, difficulty: str = None):
         selected_selector_ref = next((s for s in p1_select if s.is_selected()), None)
         selected_hero_class = selected_selector_ref.get_associated() if selected_selector_ref is not None else None
 
-        # Draw item picker when a hero is chosen
+        hovered_tray_slot = None
         if selected_selector_ref is not None:
             create_title(f"Page {main.item_page}", font, 0.45, height * 0.78, modify_xpos=width * 0.22)
             next_page_button.update(mouse_pos, next_page_button.is_clicked(mouse_pos) and mouse_press[0])
@@ -899,17 +1068,70 @@ def campaign_hero_select(level: int, difficulty: str = None):
 
             selected_selector_ref.set_position((75, int(height - (height * 0.07))))
 
-            for item in p1_items:
-                item.update(mouse_pos, mouse_press, p1_items, max_selected=MAX_ITEM)
-                if item.selected and item not in equipped_items.item:
-                    indexed = len(equipped_items.item)
-                    if indexed < len(item_equip_hashmap):
-                        item.set_position((item_equip_hashmap[indexed], int(height - (height * 0.139))))
-                        equipped_items.add(item)
-            equipped_items.update()
+            # Item Picker grid (7x4 left panel, no overlapping Deselect shifts)
+            for item_sel in p1_items:
+                _step_item_selector_slide(item_sel)
+                is_eq = item_sel in equipped_entries
+                item_sel.hovered = (item_sel.decor_rect.left >= 0 and item_sel.decor_rect.collidepoint(mouse_pos))
+                frame_col = (95, 240, 140) if is_eq else (white if item_sel.hovered else (20, 22, 28))
+                pygame.draw.rect(screen, frame_col, item_sel.decor_rect)
+                screen.blit(item_sel.profile, item_sel.profile_rect)
+                if hasattr(item_sel.class_item, 'get_border_color'):
+                    pygame.draw.rect(screen, item_sel.class_item.get_border_color(), item_sel.profile_rect, 2)
+                if is_eq:
+                    eq_badge = tiny_ui_font.render("EQ", False, (10, 25, 14))
+                    er = pygame.Rect(item_sel.profile_rect.x, item_sel.profile_rect.y, eq_badge.get_width() + 4, eq_badge.get_height() + 2)
+                    pygame.draw.rect(screen, (95, 240, 140), er)
+                    screen.blit(eq_badge, (er.x + 2, er.y + 1))
 
-            for item in p1_items:
-                item.draw()
+            # Dynamic Equipped Items Tray strictly inside HERO_SELECT_SLOT_TRAY_RECT (136, 584, 408, 128)
+            tray_surf = pygame.Surface(HERO_SELECT_SLOT_TRAY_RECT.size, pygame.SRCALPHA)
+            tray_surf.fill((14, 17, 25, 222))
+            screen.blit(tray_surf, HERO_SELECT_SLOT_TRAY_RECT.topleft)
+            pygame.draw.rect(screen, (175, 142, 62), HERO_SELECT_SLOT_TRAY_RECT, 2, border_radius=6)
+
+            if notice_msg and now_ms < notice_until_ms:
+                hdr_txt, hdr_col = notice_msg, (255, 165, 105)
+            else:
+                hdr_txt = f"EQUIPPED ({len(equipped_entries)}/{max_slots})  [Click slot to remove]"
+                hdr_col = (225, 220, 195)
+            hdr_s = small_ui_font.render(hdr_txt, TEXT_ANTI_ALIASING, hdr_col)
+            screen.blit(hdr_s, (HERO_SELECT_SLOT_TRAY_RECT.x + 10, HERO_SELECT_SLOT_TRAY_RECT.y + 6))
+
+            for s_idx, s_rect in enumerate(tray_slot_rects):
+                has_item = s_idx < len(equipped_entries)
+                is_s_hov = has_item and s_rect.collidepoint(mouse_pos)
+                if is_s_hov:
+                    hovered_tray_slot = (s_idx, s_rect, equipped_entries[s_idx])
+                s_bg = (32, 38, 52) if has_item else (20, 23, 33)
+                s_bd = (245, 205, 95) if is_s_hov else ((105, 118, 140) if has_item else (60, 64, 78))
+                pygame.draw.rect(screen, s_bg, s_rect, border_radius=4)
+                pygame.draw.rect(screen, s_bd, s_rect, 2 if is_s_hov else 1, border_radius=4)
+
+                if has_item:
+                    it_obj = equipped_entries[s_idx].class_item
+                    ic_key = (getattr(it_obj, 'base_name', it_obj.name), s_rect.width - 6)
+                    ic_img = tray_icon_cache.get(ic_key)
+                    if ic_img is None:
+                        ic_img = pygame.transform.smoothscale(it_obj.image, (s_rect.width - 6, s_rect.height - 6))
+                        tray_icon_cache[ic_key] = ic_img
+                    screen.blit(ic_img, (s_rect.x + 3, s_rect.y + 3))
+                    if hasattr(it_obj, 'get_border_color'):
+                        pygame.draw.rect(screen, it_obj.get_border_color(), s_rect.inflate(-4, -4), 1)
+
+                    rank = upgrades_panel.get_item_rank(getattr(it_obj, 'base_name', it_obj.name))
+                    if rank > 0:
+                        rs = tiny_ui_font.render(f"+{rank}", False, (255, 224, 95))
+                        rw, rh = rs.get_width() + 4, rs.get_height() + 2
+                        rb = pygame.Rect(s_rect.right - rw - 2, s_rect.bottom - rh - 2, rw, rh)
+                        pygame.draw.rect(screen, (16, 16, 22), rb)
+                        screen.blit(rs, (rb.x + 2, rb.y + 1))
+
+                    if is_s_hov:
+                        xs = tiny_ui_font.render("X", False, (255, 120, 120))
+                        xb = pygame.Rect(s_rect.right - 13, s_rect.y + 2, 11, 11)
+                        pygame.draw.rect(screen, (36, 14, 18), xb)
+                        screen.blit(xs, xs.get_rect(center=xb.center))
 
             campaign_start_button.draw(screen, mouse_pos)
 
@@ -918,12 +1140,24 @@ def campaign_hero_select(level: int, difficulty: str = None):
             if selector.hovered:
                 selector.show_hover_tooltip(mouse_pos)
         if selected_selector_ref is not None:
-            for item in p1_items:
-                if item.hovered:
-                    item.class_item.update(mouse_pos)
+            if hovered_tray_slot is not None:
+                _si, s_rect, eq_sel = hovered_tray_slot
+                iname = getattr(eq_sel.class_item, 'base_name', eq_sel.class_item.name)
+                rank = upgrades_panel.get_item_rank(iname)
+                preview = clone_and_upgrade_item(eq_sel.class_item, rank)
+                preview.update((s_rect.right + 10, s_rect.bottom), anchor='bottomleft')
+            else:
+                for item_sel in p1_items:
+                    if item_sel.hovered:
+                        item_sel.class_item.update(mouse_pos)
 
         if start_triggered and selected_hero_class is not None:
-            return selected_hero_class, list(equipped_items.item), selected_selector_ref, selected_difficulty
+            campaign_progress.save_allocations(upgrades_panel.hero_alloc, upgrades_panel.item_alloc)
+            upgrade_payload = {
+                "hero_upgrades": dict(upgrades_panel.hero_alloc),
+                "item_upgrades": dict(upgrades_panel.item_alloc),
+            }
+            return selected_hero_class, list(equipped_entries), selected_selector_ref, selected_difficulty, upgrade_payload
 
         pygame.display.update()
         clock.tick(FPS)
@@ -932,7 +1166,49 @@ def campaign_hero_select(level: int, difficulty: str = None):
 # ──────────────────────────────────────────────────────────────────────────────
 #  SCREEN 3: IN-GAME COMBAT SCENE
 # ──────────────────────────────────────────────────────────────────────────────
-def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None, difficulty: str = None):
+def _draw_offscreen_enemy_indicators(surface: pygame.Surface, enemies, camera_x: float):
+    """Show edge arrows (`< N` / `M >`) when living enemies are outside the camera viewport."""
+    left_cnt = 0
+    left_boss = False
+    right_cnt = 0
+    right_boss = False
+    cam_r = camera_x + width
+    for e in enemies or ():
+        if hasattr(e, 'is_dead') and e.is_dead():
+            continue
+        if e.x_pos < camera_x - 16:
+            left_cnt += 1
+            if getattr(e, 'is_boss', False):
+                left_boss = True
+        elif e.x_pos > cam_r + 16:
+            right_cnt += 1
+            if getattr(e, 'is_boss', False):
+                right_boss = True
+
+    if left_cnt == 0 and right_cnt == 0:
+        return
+
+    ind_font = global_vars.get_font(14)
+    cy = int(height * 0.52)
+    for is_left, cnt, has_boss in ((True, left_cnt, left_boss), (False, right_cnt, right_boss)):
+        if cnt <= 0:
+            continue
+        txt = f"< {cnt}" if is_left else f"{cnt} >"
+        col = (255, 115, 105) if has_boss else (255, 224, 115)
+        ts = ind_font.render(txt, TEXT_ANTI_ALIASING, col)
+        pw = ts.get_width() + 18
+        ph = ts.get_height() + 10
+        px = 14 if is_left else (width - 14 - pw)
+        rect = pygame.Rect(px, cy - ph // 2, pw, ph)
+        bg_s = pygame.Surface((pw, ph), pygame.SRCALPHA)
+        bg_s.fill((22, 16, 20, 210))
+        surface.blit(bg_s, rect.topleft)
+        pygame.draw.rect(surface, col, rect, 2, border_radius=5)
+        surface.blit(ts, ts.get_rect(center=rect.center))
+
+
+def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None,
+                  difficulty: str = None, hero_upgrades: dict = None, item_upgrades: dict = None):
     """
     Run a single campaign level attempt.
     Returns one of: 'retry', 'next_level', 'change_hero', 'back_to_levels'.
@@ -941,19 +1217,33 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
     if active_diff not in ('EASY', 'NORMAL', 'HARD'):
         active_diff = 'NORMAL'
     level_cfg = get_level_info(level)
-    bg = getattr(Animate_BG, level_cfg['bg_attr'], Animate_BG.waterfall_bg)
+    bg_id = level_cfg.get('bg_attr', 'waterfall_bg')
+    bg_manager = get_bg_manager()
     level_name = f"{level_cfg['title']} [{active_diff}]"
 
-    # Build fresh hero instance
+    arena_w = max(width, int(level_cfg.get('arena_width', width) or width))
+    parallax_speed = float(level_cfg.get('parallax_speed', 0.40))
+    is_wide = arena_w > width
+
+    # Build fresh hero instance + forged items + Hero Upgrade stats
     hero1 = hero_class(PLAYER_1, [])
     hero1.is_campaign = True
     hero1.items = []
-    for item_sel in equipped_items_list:
+    item_up_map = dict(item_upgrades or {})
+    for item_entry in equipped_items_list:
         try:
-            hero1.items.append(copy.copy(item_sel.get_associated()))
+            base_it = item_entry.get_associated() if hasattr(item_entry, 'get_associated') else item_entry
+            iname = getattr(base_it, 'base_name', getattr(base_it, 'name', ''))
+            rank = int(item_up_map.get(iname, 0) or 0)
+            hero1.items.append(clone_and_upgrade_item(base_it, rank))
         except Exception:
             pass
     hero1.apply_item_bonuses()
+    apply_campaign_hero_upgrades(
+        hero1,
+        hero_upgrades or {},
+        level_bonuses=level_cfg.get('hero_stat_bonuses'),
+    )
 
     # Bind hero globals cleanly (clear any leftover PvP heroes)
     main.hero1 = hero1
@@ -963,10 +1253,13 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
     main.hero1_group = pygame.sprite.Group(hero1)
     main.hero2_group = pygame.sprite.Group()
 
-    # Reset match/pause globals and hero cooldowns, then apply campaign spawn pos
+    # Reset match/pause globals and hero cooldowns, then apply campaign spawn pos & arena bounds
     main.reset_all()
-    hero1.x_pos = int(width * 0.25)
-    hero1.y_pos = DEFAULT_Y_POS
+    hero_spawn = level_cfg.get('hero_spawn') or {}
+    hero1.limit_movement_left = 0
+    hero1.limit_movement_right = arena_w
+    hero1.x_pos = max(30.0, min(float(arena_w - 30), float(hero_spawn.get('x', int(width * 0.25)))))
+    hero1.y_pos = float(hero_spawn.get('y', DEFAULT_Y_POS))
     hero1.on_platform = None
     hero1.campaign_damage_mult = 1.0
     hero1.rect.midbottom = (int(hero1.x_pos), int(hero1.y_pos))
@@ -974,12 +1267,14 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
 
     _clear_attacks()
     clear_platforms()
-    load_platforms_from_list(build_level_platforms(level, width, DEFAULT_Y_POS))
+    load_platforms_from_list(build_level_platforms(level, arena_w, DEFAULT_Y_POS))
 
-    wm = WaveManager(level=level, hero=hero1, screen_width=width, ground_y=DEFAULT_Y_POS, difficulty=active_diff)
+    wm = WaveManager(level=level, hero=hero1, screen_width=arena_w, ground_y=DEFAULT_Y_POS, difficulty=active_diff)
     hero1.enemy = [e for e in wm.enemy_group if not e.is_dead()]
 
-    ground_rect = pygame.Rect(0, int(DEFAULT_Y_POS), width, height - int(DEFAULT_Y_POS))
+    camera_x = max(0.0, min(float(arena_w - width), hero1.x_pos - width * 0.5)) if is_wide else 0.0
+    world_surf = pygame.Surface((arena_w, height), pygame.SRCALPHA) if is_wide else None
+    ground_rect = pygame.Rect(0, int(DEFAULT_Y_POS), arena_w if is_wide else width, height - int(DEFAULT_Y_POS))
 
     # Fonts
     timer_font = global_vars.get_font(26)
@@ -991,11 +1286,12 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
     # Overlay buttons
     pause_buttons = _build_overlay_buttons([
         ('resume', 'Resume'),
+        ('settings', 'Settings'),
         ('retry', 'Retry'),
         ('back_to_levels', 'Levels'),
     ])
     victory_specs = []
-    if level < MAX_CAMPAIGN_LEVEL:
+    if get_next_campaign_level(level) is not None:
         victory_specs.append(('next_level', 'Next Level'))
     victory_specs.extend([
         ('retry', 'Retry'),
@@ -1075,13 +1371,16 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                     except Exception:
                         pass
 
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                    if outcome is not None:
-                        return 'back_to_levels'
-                    if paused:
-                        _exit_pause(now)
-                    else:
-                        _enter_pause(now)
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        if outcome is not None:
+                            return 'back_to_levels'
+                        if paused:
+                            _exit_pause(now)
+                        else:
+                            _enter_pause(now)
+                    elif not paused and outcome is None:
+                        dev_mode.handle_dev_keydown(event, [hero1], wave_manager=wm)
 
                 if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     if outcome is not None:
@@ -1094,22 +1393,48 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                             if btn.is_clicked(event.pos):
                                 if action == 'resume':
                                     _exit_pause(now)
+                                elif action == 'settings':
+                                    import gameloop as _gl
+                                    _gl.settings(in_game=True)
                                 else:
                                     return action
                     else:
                         if campaign_ingame_button.is_clicked(event.pos):
                             _enter_pause(now)
+                        else:
+                            dev_mode.handle_dev_click(event.pos)
 
             # Active gameplay frame
             if not paused and outcome is None:
-                # 1. Background, top HUD backdrop, ground, and platforms
-                bg.display(screen, speed=60)
-                draw_black_screen(0.35, size=(0, 0, width, int(height * 0.165)))
-                pygame.draw.rect(screen, (22, 22, 22), ground_rect)
-                pygame.draw.line(screen, (55, 65, 60), (0, int(DEFAULT_Y_POS)), (width, int(DEFAULT_Y_POS)), 2)
+                if is_wide:
+                    target_cam = max(0.0, min(float(arena_w - width), hero1.x_pos - width * 0.5))
+                    camera_x += (target_cam - camera_x) * 0.14
+                    if abs(target_cam - camera_x) < 0.5:
+                        camera_x = target_cam
+                    world_surf.fill((0, 0, 0, 0))
+                    global_vars.WORLD_SURFACE = world_surf
+                    global_vars.CAMERA_X = camera_x
+                    hero1._defer_screen_hud = True
+                    render_target = world_surf
+                else:
+                    global_vars.WORLD_SURFACE = None
+                    global_vars.CAMERA_X = 0.0
+                    hero1._defer_screen_hud = False
+                    render_target = screen
+
+                # 1. Background (with parallax scroll on screen), ground, and platforms
+                bg_manager.draw(screen, bg_id, camera_x=camera_x, arena_width=arena_w, parallax_speed=parallax_speed)
+                if not is_wide:
+                    draw_black_screen(0.35, size=(0, 0, width, int(height * 0.165)))
+
+                pygame.draw.rect(render_target, (22, 22, 22), ground_rect)
+                pygame.draw.line(render_target, (55, 65, 60), (0, int(DEFAULT_Y_POS)), (arena_w if is_wide else width, int(DEFAULT_Y_POS)), 2)
+                if is_wide:
+                    for tx in range(160, arena_w, 160):
+                        pygame.draw.line(render_target, (36, 42, 40), (tx, int(DEFAULT_Y_POS) + 2), (tx, int(DEFAULT_Y_POS) + 18), 2)
 
                 update_platforms()
-                draw_platforms(screen)
+                draw_platforms(render_target)
 
                 # 2. Sync hero enemy list in-place before updating enemies & hero
                 if isinstance(getattr(hero1, 'enemy', None), list):
@@ -1119,28 +1444,39 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
 
                 # 3. Enemies: update AI/physics then draw sprites + mini HUD
                 wm.update()
-                wm.draw(screen)
+                wm.draw(render_target)
 
-                # 4. Hero: draw sprite then update (inputs, physics, platform landing, bars)
-                main.hero1_group.draw(screen)
+                # 4. Hero: apply Dev Mode per-frame effects, draw sprite then update
+                dev_mode.apply_dev_frame_effects([hero1])
+                main.hero1_group.draw(render_target)
                 main.hero1_group.update()
 
                 # 4b. Active summons (no-op when empty)
                 if global_vars.summon_display:
                     from summon import SummonManager
                     SummonManager.sync_enemy_lists([hero1] + list(wm.enemy_group))
-                    SummonManager.update(screen)
-                    SummonManager.draw(screen)
+                    SummonManager.update(render_target)
+                    SummonManager.draw(render_target)
 
                 # 5. Active attacks: update collisions/animations then draw on top of entities
                 attack_display.update()
-                attack_display.draw(screen)
+                attack_display.draw(render_target)
 
-                # 6. Hero profile icon, equipped items, HP/Mana icons, skill tooltips
+                # 5b. Composite scrolled world viewport & render deferred screen-space HUD
+                if is_wide:
+                    cam_i = int(round(camera_x))
+                    screen.blit(world_surf, (0, 0), area=pygame.Rect(cam_i, 0, width, height))
+                    draw_black_screen(0.35, size=(0, 0, width, int(height * 0.165)))
+                    hero1._draw_screen_hud()
+                    _draw_offscreen_enemy_indicators(screen, wm.enemy_group, camera_x)
+
+                # 6. Hero profile icon, equipped items (zero-overlap HUD tray), HP/Mana icons, skill tooltips
                 if selector_ref is not None:
                     selector_ref.draw_icon(center_pos=(75, 75), hero_sp=hero1.is_special_active())
-                for i, it in enumerate(hero1.items):
-                    it.draw_icon((150 + (50 * i), 100), small='smallest')
+                item_centers = compute_ingame_item_centers(len(hero1.items))
+                cd_off = 26 if len(hero1.items) > 5 else 28
+                for it, cpos in zip(hero1.items, item_centers):
+                    it.draw_icon(cpos, small='smallest', cooldown_y_offset=cd_off)
                 screen.blit(main.hp_icon, main.hp_icon_p1_rect)
                 screen.blit(main.mana_icon, main.mana_icon_p1_rect)
                 hero1.show_skill_info(screen, mouse_pos)
@@ -1165,12 +1501,19 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 screen.blit(level_surf, (width // 2 - level_surf.get_width() // 2, 54))
 
                 wm.draw_hud(screen)
+                if getattr(global_vars, 'SHOW_GRID', False):
+                    try:
+                        import gameloop as _gl
+                        _gl.draw_grid(screen)
+                    except Exception:
+                        pass
+                dev_mode.draw_dev_hud(screen, mouse_pos, mode='campaign')
 
                 # 8. Check win / loss transitions
                 if wm.is_complete():
                     final_elapsed_sec = elapsed_sec
                     outcome = 'victory'
-                    record_campaign_level_clear(level, difficulty)
+                    record_campaign_level_clear(level, active_diff)
                     frozen_frame = screen.copy()
                 elif hero1.is_dead():
                     if hero_death_time is None:
@@ -1231,6 +1574,11 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
         global_vars.PAUSED = False
         global_vars.PAUSED_START = None
         global_vars.PAUSED_TOTAL_DURATION = 0
+        global_vars.WORLD_SURFACE = None
+        global_vars.CAMERA_X = 0.0
+        hero1._defer_screen_hud = False
+        hero1.limit_movement_left = 0
+        hero1.limit_movement_right = global_vars.TOTAL_WIDTH
         hero1.on_platform = None
         hero1.campaign_damage_mult = 1.0
 
@@ -1249,20 +1597,37 @@ def start_campaign():
             return 'back_to_menu'
 
         level = level_res
+        carry_hero_upgrades = None
+        carry_item_upgrades = None
 
         while True:
-            hero_res = campaign_hero_select(level)
+            hero_res = campaign_hero_select(
+                level,
+                initial_hero_upgrades=carry_hero_upgrades,
+                initial_item_upgrades=carry_item_upgrades,
+            )
             if hero_res == 'back_to_levels':
                 break
 
-            selected_hero_class, equipped_items, selector_ref, selected_difficulty = hero_res
+            selected_hero_class, equipped_items, selector_ref, selected_difficulty, hero_upgrades, item_upgrades = _unpack_hero_select_result(hero_res)
+            carry_hero_upgrades = dict(hero_upgrades)
+            carry_item_upgrades = dict(item_upgrades)
 
             while True:
-                game_res = campaign_game(level, selected_hero_class, equipped_items, selector_ref, difficulty=selected_difficulty)
+                game_res = campaign_game(
+                    level,
+                    selected_hero_class,
+                    equipped_items,
+                    selector_ref,
+                    difficulty=selected_difficulty,
+                    hero_upgrades=hero_upgrades,
+                    item_upgrades=item_upgrades,
+                )
                 if game_res == 'retry':
                     continue
-                if game_res == 'next_level' and level < MAX_CAMPAIGN_LEVEL:
-                    level += 1
+                next_lvl = get_next_campaign_level(level)
+                if game_res == 'next_level' and next_lvl is not None:
+                    level = next_lvl
                     continue
                 if game_res == 'change_hero':
                     try:

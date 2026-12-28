@@ -313,6 +313,7 @@ class Attacks:
                  skill_name='', skill_stats='', skill_desc='', mana_refund=1, hero=None):
         self.mana_cost = mana_cost
         self._base_mana_cost = mana_cost
+        self.is_basic_attack = False
         self.skill_rect = skill_rect
         self.skill_img = skill_img
         self.cooldown = cooldown
@@ -1098,6 +1099,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                 sound=(False, None, None, None), kill_collide=False,
                                 follow=(False, True), follow_self=False, follow_offset=(0, 0),
                             ))
+                            from player import emit_lan_vfx_event
+                            emit_lan_vfx_event('siegebreaker', target_hero=enemy, source_hero=attacker, x=ex, y=ey)
 
         # Basic-attack-only modifiers (Mercy Flintlock, Titan's Fang, Crit, Venom Vial, Mana Leech, Lifesteal)
         is_crit = False
@@ -1137,6 +1140,15 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                         sound=(False, None, None, None), kill_collide=False,
                         follow=(False, True), follow_self=False, follow_offset=(0, 0),
                     ))
+                    from player import emit_lan_vfx_event
+                    emit_lan_vfx_event(
+                        'mercy_flintlock',
+                        target_hero=enemy,
+                        source_hero=attacker,
+                        x=ex,
+                        y=ey,
+                        extra={'negative': bool(flint_mod < 0.0)},
+                    )
 
             # Titan's Fang: +1.5% of target's Max HP (capped vs non-heroes/bosses) + on-hit slash VFX
             tf_pct = getattr(attacker, 'titans_fang_pct', 0.0)
@@ -1166,6 +1178,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                         sound=(False, None, None, None), kill_collide=False,
                         follow=(False, True), follow_self=False, follow_offset=(0, 0),
                     ))
+                    from player import emit_lan_vfx_event
+                    emit_lan_vfx_event('titans_fang', target_hero=enemy, source_hero=attacker, x=ex, y=ey)
 
             if hasattr(attacker, 'crit_chance') and hasattr(attacker, 'crit_damage'):
                 crit_roll = random.random()
@@ -1205,6 +1219,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                                 sound=(False, None, None, None), kill_collide=False,
                                 follow=(False, True), follow_self=False, follow_offset=(0, 0),
                             ))
+                            from player import emit_lan_vfx_event
+                            emit_lan_vfx_event('mana_leech', target_hero=enemy, source_hero=attacker, x=ex, y=ey)
 
                 # Venom Vial Grievous Wounds (+ poison DoT)
                 if getattr(attacker, 'has_venom_vial', False) and hasattr(enemy, 'apply_grievous_wounds'):
@@ -1239,6 +1255,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
 
         if is_crit:
             enemy._pending_crit_popup = True
+            from player import emit_lan_vfx_event
+            emit_lan_vfx_event('crit_popup', target_hero=enemy, source_hero=attacker)
         try:
             enemy.take_damage(
                 damage_amount,
@@ -1350,9 +1368,10 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         return colliding
 
     def update(self):
+        world_surf = getattr(global_vars, 'WORLD_SURFACE', None) or screen
         if global_vars.SHOW_HITBOX:
             
-            self.draw_hitbox(screen)
+            self.draw_hitbox(world_surf)
         self.update_hitbox()
         
         '''
@@ -2559,7 +2578,7 @@ class Item:
 
         return stats
 
-    def draw_icon(self, center_pos, small=False, hero_sp=False):
+    def draw_icon(self, center_pos, small=False, hero_sp=False, cooldown_y_offset=30):
         """
         Draw item icon with cooldown display for equipped items.
         """
@@ -2572,6 +2591,15 @@ class Item:
         screen.blit(profile, rect)
         pygame.draw.rect(screen, self.get_border_color(), rect, 2)
 
+        upgrade_rank = int(getattr(self, 'upgrade_rank', 0) or 0)
+        if upgrade_rank > 0:
+            rf = global_vars.get_font(9)
+            rs = rf.render(f"+{upgrade_rank}", False, (255, 224, 95))
+            rw, rh = rs.get_width() + 4, rs.get_height() + 2
+            br = pygame.Rect(rect.right - rw, rect.bottom - rh, rw, rh)
+            pygame.draw.rect(screen, (18, 16, 22), br)
+            screen.blit(rs, (br.x + 2, br.y + 1))
+
         # Display cooldown if applicable
         if hasattr(self, 'cooldown') and self.cooldown > 0 and not global_vars.PAUSED:
             current_time = pygame.time.get_ticks() / 1000 - global_vars.PAUSED_TOTAL_DURATION / 1000
@@ -2579,11 +2607,11 @@ class Item:
             if remaining > 0:
                 font = global_vars.get_font(15)
                 text = font.render(f"{math.ceil(remaining)}", True, red)
-                screen.blit(text, (center_pos[0] - text.get_width()//2, center_pos[1] - 30))
+                screen.blit(text, (center_pos[0] - text.get_width()//2, center_pos[1] - cooldown_y_offset))
             else:
                 font = global_vars.get_font(15)
                 text = font.render("ready", True, green)
-                screen.blit(text, (center_pos[0] - text.get_width()//2, center_pos[1] - 30))
+                screen.blit(text, (center_pos[0] - text.get_width()//2, center_pos[1] - cooldown_y_offset))
 
     def update(self, position, line_break_every=100, use_literal=False, character_limit=1000, anchor='bottomleft', include_live_cd=False):
         '''Render Dota 2-style item tooltip using cached DisplaySkillInfo.'''
@@ -2849,7 +2877,7 @@ def build_hero_display_cache():
         mana_regen = data["mana_regen"]
         move_speed = data["move_speed"]
 
-        str_mult = data.get("str_mult", 3.5)
+        str_mult = data.get("str_mult", 5.0)
         int_mult = data.get("int_mult", 5)
         agi_mult = data.get("agi_mult", 0.2)
         bonus_hp = data.get("bonus_hp", 0)
@@ -2898,14 +2926,14 @@ def get_hero_display_info(hero_class):
 
 HERO_INFO = { # Agility on display based on total damage around 5-6 seconds, compared with data is above forest ranger class
     "Fire Wizard": f"Strength: 36, Intelligence: 46, Agility: 22, , Trait: 14% Spell Power &@Slow Burn (20% over 1.5s)",
-    "Wanderer Magician": f"Strength: 40, Intelligence: 36, Agility: 35, , Trait: 20%->30% Mana Regen",
-    "Fire Knight": f"Strength: 42, Intelligence: 36, Agility: 33, , Trait: 15% Base Health Regen",
-    "Wind Hashashin": f"Strength: 38, Intelligence: 40, Agility: 24, , Trait: 15% Mana@Reduction",
-    "Water Princess": f"Strength: 38, Intelligence: 48, Agility: 20, , Trait: 20%/25% Delayed Mana@Cost & Reduction",
-    "Forest Ranger": f"Strength: 32, Intelligence: 52, Agility: 30, , Trait: 10% Lifesteal@20% Base Attack Speed@200% Mana as Damage",
-    "Yurei": f"Strength: 36, Intelligence: 40, Agility: 33, , Trait: 15% Cooldown Reduction",
-    "Chthulu": f"Strength: 40, Intelligence: 40, Agility: 25, , Trait: +10% Str/Int & +5% Agi Scaling",
-    "Phantom Assassin": f"Strength: 37, Intelligence: 40, Agility: 30, , Trait: 18% Critical Chance@+85% Critical Damage",
+    "Wanderer Magician": f"Strength: 37, Intelligence: 36, Agility: 35, , Trait: 20%->30% Mana Regen",
+    "Fire Knight": f"Strength: 35, Intelligence: 36, Agility: 33, , Trait: 15% Base Health Regen",
+    "Wind Hashashin": f"Strength: 36, Intelligence: 40, Agility: 32, , Trait: 15% Mana@Reduction",
+    "Water Princess": f"Strength: 37, Intelligence: 48, Agility: 20, , Trait: 20%/25% Delayed Mana@Cost & Reduction",
+    "Forest Ranger": f"Strength: 34, Intelligence: 52, Agility: 30, , Trait: 10% Lifesteal@20% Base Attack Speed@200% Mana as Damage",
+    "Yurei": f"Strength: 37, Intelligence: 40, Agility: 33, , Trait: 15% Cooldown Reduction",
+    "Chthulu": f"Strength: 37, Intelligence: 40, Agility: 25, , Trait: +10% Str/Int & +5% Agi Scaling",
+    "Phantom Assassin": f"Strength: 37, Intelligence: 40, Agility: 34, , Trait: 18% Critical Chance@+85% Critical Damage",
 }
 
 # Initialize hero display cache (called once after HERO_INFO is defined for performance)
@@ -2927,20 +2955,22 @@ class EquippedItem:
     '''
     scudge
     '''
-    def __init__(self, items_list):
+    def __init__(self, items_list, max_items=MAX_ITEM):
         self.item = []
         self.items_list = items_list  # List of Item instances
+        self.max_items = int(max_items or MAX_ITEM)
 
 
     def add(self, item):
         indexed = len(self.item)
-        if indexed < MAX_ITEM:
+        if indexed < self.max_items:
             self.item.append(item)
 
-    def populate_random_items(self, max_items=MAX_ITEM, ):
+    def populate_random_items(self, max_items=None, ):
         """
         Randomly equip items while respecting MAX_ABILITY_ITEMS.
         """
+        limit = int(max_items if max_items is not None else self.max_items)
         if not self.items_list or len(self.items_list) == 0:
             return
 
@@ -2954,7 +2984,7 @@ class EquippedItem:
         ab_count = 0
 
         for item in pool:
-            if len(self.item) >= max_items:
+            if len(self.item) >= limit:
                 break
             raw = getattr(item, 'class_item', item)
             is_ab = hasattr(raw, 'is_ability_item') and raw.is_ability_item()

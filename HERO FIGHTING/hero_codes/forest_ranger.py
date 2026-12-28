@@ -20,14 +20,14 @@ from global_vars import (
 class Forest_Ranger(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
-        "str": 32,
+        "str": 34,
         "int": 52,
         "agi": 30,
-        "base_atk": 0.1,
-        "atk_time": 1800,
+        "base_atk": 0.5,
+        "atk_time": 1700,
         "atk_spd_mod": 1.1,
         "atk_spd": 120,
-        "hp_regen": 0.8,
+        "hp_regen": 0.0,
         "mana_regen": 5.2,
         "move_speed": 2.53,
     }
@@ -46,40 +46,40 @@ class Forest_Ranger(Player):
 
         # ----- Hero Specifications -----
         # Stats
-        self.strength = 32
+        self.strength = 34
         self.intelligence = 52
         self.agility = 30
 
-        self.base_health_regen = 0.8
+        self.base_health_regen = 0.0
         self.base_mana_regen = 5.2
-        self.base_attack_damage = 0.1
+        self.base_attack_damage = 0.5
 
         self.base_attack_speed = 120
-        self.base_attack_time = 1800
+        self.base_attack_time = 1700
 
         self.base_animation_speed = 100
         self.min_animation_speed = 10
         self.attack_speed_modifier = 1.1
 
         # Costs & Cooldowns
-        self.atk1_mana_cost = 125
-        self.atk2_mana_cost = 100
-        self.atk3_mana_cost = 170
-        self.sp_mana_cost = 220
-        self.atk3_mana_cost_for_special = 200
-        self.sp_mana_cost_for_special = 250
+        self.atk1_mana_cost = 90
+        self.atk2_mana_cost = 70
+        self.atk3_mana_cost = 120
+        self.sp_mana_cost = 160
+        self.atk3_mana_cost_for_special = 140
+        self.sp_mana_cost_for_special = 185
 
         self.sp_atk1_mana_cost = self.atk1_mana_cost
         self.sp_atk2_mana_cost = self.atk2_mana_cost
         self.sp_atk3_mana_cost = self.atk3_mana_cost_for_special
         self.sp_atk4_mana_cost = self.sp_mana_cost_for_special
 
-        self.atk1_cooldown = 28000
-        self.atk2_cooldown = 7000
-        self.atk3_cooldown = 12000
-        self.sp_cooldown = 30000
-        self.sp_cooldown_for_special = 70000
-        self.atk3_cooldown_for_special = 25000
+        self.atk1_cooldown = 22000
+        self.atk2_cooldown = 7500
+        self.atk3_cooldown = 13000
+        self.sp_cooldown = 34000
+        self.sp_cooldown_for_special = 52000
+        self.atk3_cooldown_for_special = 20000
 
         self.special_atk1_cooldown = self.atk1_cooldown
         self.special_atk2_cooldown = self.atk2_cooldown
@@ -112,7 +112,7 @@ class Forest_Ranger(Player):
         self.raw_atk1_dmg = 0
         self.raw_atk2_dmg = 10
         self.raw_atk3_dmg = 15
-        self.raw_atk4_dmg = 32
+        self.raw_atk4_dmg = 36
 
         self.atk1_ani_count = 45
         self.atk2_ani_count = 8
@@ -396,7 +396,7 @@ class Forest_Ranger(Player):
                     'Damage': [0, 'red'],
                     'Mana as Damage': [0, 'maize'],
                 },
-                skill_desc='Rapidly draws and releases a piercing@laser beam on a 30s cooldown.'
+                skill_desc='Rapidly draws and releases a piercing@laser beam on a 34s cooldown.'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,

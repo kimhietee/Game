@@ -123,6 +123,12 @@ def handle_client(conn, player_type):
             elif message_type == 'skill_event':
                 _relay_to_others(player_type, msg)
 
+            elif message_type == 'vfx_event':
+                _relay_to_others(player_type, msg)
+
+            elif message_type in ('ping', 'pong'):
+                _relay_to_others(player_type, msg)
+
             # ── Phase 2: lobby messages ──
             elif message_type == 'set_map':
                 with lock:

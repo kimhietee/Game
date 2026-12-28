@@ -21,6 +21,9 @@ class NetClient:
         self.p2_keys = {}
         self._lock = threading.Lock()
         self._send_lock = threading.Lock()
+        self._send_queue = collections.deque()
+        self._send_cond = threading.Condition()
+        self._send_thread = None
         self._pressed_acc = {}  # rising-edge accumulator for skill keys
         self._running = False
         # ── Phase 2: lobby state ──
@@ -50,15 +53,19 @@ class NetClient:
         self.opponent_rematch_sent = False
         self.rematch_confirmed = False
 
-        # ── Phase D: host-authoritative state sync (with interpolation) ──
-        # Keep up to 6 recent snapshots so smooth interpolation can bracket
-        # snapshots cleanly across 30Hz ticks without clamping on new arrivals.
+        # ── Phase D: host-authoritative state sync (with adaptive Wi-Fi interpolation) ──
+        # Keep up to 16 recent snapshots (~533ms at 30Hz) so interpolation stays smooth
+        # across Wi-Fi latency/jitter spikes without clamping on bunched arrivals.
         self._state_lock = threading.Lock()
         self.prev_state = None
         self.latest_state = None
         self.prev_time = 0.0
         self.latest_time = 0.0
-        self._state_history = collections.deque(maxlen=6)
+        self._state_history = collections.deque(maxlen=16)
+        self.rtt_ms = 0.0
+        self.jitter_ms = 0.0
+        self._last_state_arrival = 0.0
+        self._clock_offset_s = None
 
         # ── Skill-fired events (lossless visual trigger for P2) ──
         # The host emits one event the instant a hero actually casts a skill.
@@ -69,22 +76,58 @@ class NetClient:
         self._skill_event_lock = threading.Lock()
         self.skill_events = []   # list of {'hero': 1|2, 'skill': 1..6, ...}
 
+        # ── Lossless host -> P2 item/trait VFX event queue ──
+        self._vfx_event_lock = threading.Lock()
+        self.vfx_events = []
+
     def _safe_send(self, msg: dict) -> bool:
-        """Send JSON packet safely under self._send_lock, transitioning cleanly on error."""
-        sock = self.sock
-        if not sock or not self._running:
+        """Enqueue JSON packet non-blockingly for the dedicated sender thread.
+        Coalesces queued 'state' packets in-place so Wi-Fi stalls never build a stale
+        snapshot backlog while keeping all discrete events lossless."""
+        if not self.sock or not self._running:
             return False
-        with self._send_lock:
+        with self._send_cond:
+            if not self.sock or not self._running:
+                return False
+            if msg.get('type') == 'state':
+                replaced = False
+                for i in range(len(self._send_queue) - 1, -1, -1):
+                    if self._send_queue[i].get('type') == 'state':
+                        self._send_queue[i] = msg
+                        replaced = True
+                        break
+                if not replaced:
+                    self._send_queue.append(msg)
+            else:
+                self._send_queue.append(msg)
+            self._send_cond.notify()
+            return True
+
+    def _send_loop(self):
+        while True:
+            with self._send_cond:
+                while self._running and not self._send_queue:
+                    self._send_cond.wait(timeout=0.5)
+                if not self._running:
+                    self._send_queue.clear()
+                    break
+                msg = self._send_queue.popleft()
             sock = self.sock
-            if not sock or not self._running:
-                return False
-            try:
-                send_msg(sock, msg)
-                return True
-            except Exception:
-                self._running = False
-                self.phase = 'disconnected'
-                return False
+            if sock is None:
+                break
+            with self._send_lock:
+                sock = self.sock
+                if sock is None:
+                    break
+                try:
+                    send_msg(sock, msg)
+                except Exception:
+                    self._running = False
+                    self.phase = 'disconnected'
+                    with self._send_cond:
+                        self._send_queue.clear()
+                        self._send_cond.notify_all()
+                    break
 
     def reset_match_state(self):
         """Clear transient combat/interpolation/input/rematch state between LAN matches."""
@@ -94,8 +137,12 @@ class NetClient:
             self.prev_time = 0.0
             self.latest_time = 0.0
             self._state_history.clear()
+            self._last_state_arrival = 0.0
+            self._clock_offset_s = None
         with self._skill_event_lock:
             self.skill_events.clear()
+        with self._vfx_event_lock:
+            self.vfx_events.clear()
         with self._cube_lock:
             self.cube_updates.clear()
         with self._lock:
@@ -114,7 +161,7 @@ class NetClient:
 
     def connect(self, timeout=5.0):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        # Disable Nagle so the 60Hz stream of tiny input/state packets is sent
+        # Disable Nagle so the stream of tiny input/state packets is sent
         # immediately instead of being batched (a major source of stutter).
         self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.sock.settimeout(timeout)
@@ -131,6 +178,8 @@ class NetClient:
             raise ConnectionError("No welcome message from server.")
         self.my_player_type = welcome['your_player_type']
         self._running = True
+        self._send_thread = threading.Thread(target=self._send_loop, daemon=True)
+        self._send_thread.start()
         thread = threading.Thread(target=self._recv_loop, daemon=True)
         thread.start()
         print(f"[CLIENT] Connected as Player {self.my_player_type}")
@@ -187,9 +236,41 @@ class NetClient:
         self._safe_send({'type': 'report_hp', 'p1_hp': p1_hp, 'p2_hp': p2_hp})
 
     def send_state(self, heroes_state):
-        """Host (P1) only: broadcast the authoritative hero state for this tick.
-        heroes_state is {'h1': {...}, 'h2': {...}, 'summons': [...]}."""
-        self._safe_send({'type': 'state', 'heroes': heroes_state})
+        """Host (P1) or Client (P2): broadcast movement/authoritative state with monotonic timestamp."""
+        self._safe_send({'type': 'state', 'heroes': heroes_state, 't': time.monotonic()})
+
+    def send_ping(self):
+        """Send lightweight RTT probe to the peer."""
+        self._safe_send({'type': 'ping', 't': time.monotonic()})
+
+    def send_vfx_event(self, kind, target_hero=1, source_hero=1, x=None, y=None, extra=None):
+        """Host (P1) only: lossless item/trait VFX event for P2 rendering."""
+        payload = {
+            'type': 'vfx_event',
+            'kind': kind,
+            'target_hero': int(target_hero) if target_hero in (1, 2) else 1,
+            'source_hero': int(source_hero) if source_hero in (1, 2) else 1,
+            'x': x,
+            'y': y,
+        }
+        if extra:
+            payload['extra'] = extra
+        self._safe_send(payload)
+
+    def pop_vfx_events(self):
+        """P2 only: return and clear all pending host item/trait VFX events."""
+        with self._vfx_event_lock:
+            events = list(self.vfx_events)
+            self.vfx_events.clear()
+            return events
+
+    def get_interp_delay_s(self) -> float:
+        """Adaptive interpolation delay (50ms..160ms) expanding smoothly with Wi-Fi jitter."""
+        return min(0.16, max(0.050, 0.045 + (float(self.jitter_ms) * 2.0) / 1000.0))
+
+    def get_cd_protect_ms(self) -> int:
+        """Adaptive P2 local cooldown protection window covering round-trip delay."""
+        return max(350, int(float(self.rtt_ms) * 1.6 + 140))
 
     def send_skill_event(
         self,
@@ -255,12 +336,30 @@ class NetClient:
                 self.phase = 'disconnected'
                 self._running = False
                 self.opponent_left = True  # signal game loop to exit cleanly
+                with self._send_cond:
+                    self._send_queue.clear()
+                    self._send_cond.notify_all()
                 break
             message_type = msg.get('type')
             # print(message_type)
 
             if message_type == 'start':
                 self.phase = 'lobby'
+            elif message_type == 'ping':
+                self._safe_send({'type': 'pong', 't': msg.get('t')})
+            elif message_type == 'pong':
+                t0 = msg.get('t')
+                if t0 is not None:
+                    try:
+                        sample_ms = max(0.0, (time.monotonic() - float(t0)) * 1000.0)
+                        if self.rtt_ms <= 0.0:
+                            self.rtt_ms = sample_ms
+                        else:
+                            diff = abs(sample_ms - self.rtt_ms)
+                            self.jitter_ms = 0.80 * self.jitter_ms + 0.20 * diff
+                            self.rtt_ms = 0.75 * self.rtt_ms + 0.25 * sample_ms
+                    except (TypeError, ValueError):
+                        pass
             elif message_type == 'inputs':
                 with self._lock:
                     new_p1 = msg.get('p1', {})
@@ -268,8 +367,8 @@ class NetClient:
                     # Determine which keys are the opponent's
                     old_opp = self.p2_keys if self.my_player_type == 1 else self.p1_keys
                     new_opp = new_p2 if self.my_player_type == 1 else new_p1
-                    # Latch rising edges for skill keys so quick taps aren't lost
-                    for k in ('skill1', 'skill2', 'skill3', 'skill4', 'special', 'basic'):
+                    # Latch rising edges for instantaneous keys so quick taps aren't lost under Wi-Fi jitter
+                    for k in ('skill1', 'skill2', 'skill3', 'skill4', 'special', 'basic', 'up', 'dash', 'active1', 'active2'):
                         if new_opp.get(k) and not old_opp.get(k):
                             self._pressed_acc[k] = True
                     self.p1_keys = new_p1
@@ -328,13 +427,40 @@ class NetClient:
             elif message_type == 'state':
                 _now = time.monotonic()
                 _heroes = msg.get('heroes')
+                _host_ts = msg.get('t')
                 with self._state_lock:
+                    if self._last_state_arrival > 0.0:
+                        _dt_ms = (_now - self._last_state_arrival) * 1000.0
+                        if 5.0 <= _dt_ms <= 500.0:
+                            _dev_ms = abs(_dt_ms - 33.333)
+                            self.jitter_ms = _dev_ms if self.jitter_ms <= 0.0 else (0.85 * self.jitter_ms + 0.15 * _dev_ms)
+                    self._last_state_arrival = _now
+
+                    if _host_ts is not None:
+                        try:
+                            _hts = float(_host_ts)
+                            _raw_off = _now - _hts
+                            if self._clock_offset_s is None or abs(_raw_off - self._clock_offset_s) > 0.35:
+                                self._clock_offset_s = _raw_off
+                            elif _raw_off < self._clock_offset_s:
+                                self._clock_offset_s = 0.70 * self._clock_offset_s + 0.30 * _raw_off
+                            else:
+                                self._clock_offset_s += 0.02 * (_raw_off - self._clock_offset_s)
+                            _eff_ts = min(_now + 0.02, _hts + self._clock_offset_s)
+                        except (TypeError, ValueError):
+                            _eff_ts = _now
+                    else:
+                        _eff_ts = _now
+
+                    if self._state_history and _eff_ts <= self._state_history[-1][0]:
+                        _eff_ts = self._state_history[-1][0] + 0.001
+
                     self.prev_state = self.latest_state
                     self.prev_time = self.latest_time
                     self.latest_state = _heroes
-                    self.latest_time = _now
+                    self.latest_time = _eff_ts
                     if _heroes is not None:
-                        self._state_history.append((_now, _heroes))
+                        self._state_history.append((_eff_ts, _heroes))
 
             elif message_type == 'skill_event':
                 with self._skill_event_lock:
@@ -348,6 +474,17 @@ class NetClient:
                         'jumping': msg.get('jumping'),
                         'flying': msg.get('flying', False),
                         'invisible': msg.get('invisible', False),
+                    })
+
+            elif message_type == 'vfx_event':
+                with self._vfx_event_lock:
+                    self.vfx_events.append({
+                        'kind': msg.get('kind'),
+                        'target_hero': msg.get('target_hero', 1),
+                        'source_hero': msg.get('source_hero', 1),
+                        'x': msg.get('x'),
+                        'y': msg.get('y'),
+                        'extra': msg.get('extra') or {},
                     })
 
             elif message_type == 'winner_declared':
@@ -365,6 +502,9 @@ class NetClient:
 
     def disconnect(self):
         self._running = False
+        with self._send_cond:
+            self._send_queue.clear()
+            self._send_cond.notify_all()
         sock = self.sock
         self.sock = None
         if sock:

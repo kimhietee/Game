@@ -17,17 +17,17 @@ from global_vars import (
 class Chthulu(Player):
     # Class-level attribute for hero display data (used by player_selector hover tooltip)
     HERO_DISPLAY_DATA = {
-        "str": 40,
+        "str": 37,
         "int": 40,
         "agi": 25,
-        "str_mult": 4.0,
+        "str_mult": 5.5,
         "int_mult": 5.5,
         "agi_mult": 0.25,
         "base_atk": 2.5,
         "atk_time": 1900,
         "atk_spd_mod": 0.5,
         "atk_spd": 100,
-        "hp_regen": 0.9,
+        "hp_regen": 0.05,
         "mana_regen": 5.2,
         "move_speed": round(RUNNING_SPEED * 0.70, 2),
     }
@@ -45,7 +45,7 @@ class Chthulu(Player):
 
         # ----- Hero Specifications -----
         # Stats (Trait: Increased str/int/agi potency)
-        self.strength = 40
+        self.strength = 37
         self.intelligence = 40
         self.agility = 25
 
@@ -53,7 +53,7 @@ class Chthulu(Player):
         self.int_mult += 0.5
         self.agi_mult += 0.05  # 0.15
 
-        self.base_health_regen = 0.9
+        self.base_health_regen = 0.05
         self.base_mana_regen = 5.2
         self.base_attack_damage = 2.5
 
@@ -71,10 +71,10 @@ class Chthulu(Player):
 
         import random
         self._random = random
-        self.atk1_cooldown = 10000 + 10000
-        self.atk2_cooldown = 20000
-        self.atk3_cooldown = 30000
-        self.sp_cooldown = 60000
+        self.atk1_cooldown = 18000
+        self.atk2_cooldown = 17000
+        self.atk3_cooldown = 24000
+        self.sp_cooldown = 50000
 
         # Damage Setup
         self.atk1_damage_2nd = 10             # Legacy wave attribute
@@ -84,13 +84,13 @@ class Chthulu(Player):
         self.sp_atk2_damage = (22.0 / 55, 0)  # Special Skill 2 Tide of Dread pools (22 dmg / 5.5s)
 
         self.sp_damage = (0, 0)               # Skill 4 charge slow only (self HP paid directly)
-        self.sp_atk1_damage = (18.0 / 10, 0)  # Skill 4 explosion gas 18
-        self.sp_damage_2nd = (26.0, 0)        # Skill 4 explosion burst 26
-        self.sp_damage_3rd = (20.0 / 25, 0)   # Skill 4 explosion aftermath 20 (Total Base: 64)
+        self.sp_atk1_damage = (16.0 / 10, 0)  # Skill 4 explosion gas 16
+        self.sp_damage_2nd = (24.0, 0)        # Skill 4 explosion burst 24
+        self.sp_damage_3rd = (18.0 / 25, 0)   # Skill 4 explosion aftermath 18 (Total Base: 58)
 
-        self.sp_atk4_damage = (20.0 / 10, 0)      # Special Skill 4 explosion gas 20
-        self.sp_atk4_damage_2nd = (30.0, 0)       # Special Skill 4 explosion burst 30
-        self.special_sp_damage1 = (24.0 / 25, 0)  # Special Skill 4 aftermath 24 (Total Special: 74)
+        self.sp_atk4_damage = (18.0 / 10, 0)      # Special Skill 4 explosion gas 18
+        self.sp_atk4_damage_2nd = (26.0, 0)       # Special Skill 4 explosion burst 26
+        self.special_sp_damage1 = (22.0 / 25, 0)  # Special Skill 4 aftermath 22 (Total Special: 66)
 
         # Chthulu-specific Animation & State Flags
         self.player_fly_index = 0
@@ -102,7 +102,7 @@ class Chthulu(Player):
         self.flying_duration = 0
         self._fly_pause_aware = True
         self._flying_is_special = False
-        self._flying_max_s = 10.0
+        self._flying_max_s = 8.0
 
         # ----- Assets -----
         # Sound Effects
@@ -262,8 +262,8 @@ class Chthulu(Player):
                 skill_rect=self.skill_1_rect, skill_img=skill_1_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[0], cooldown=self.atk1_cooldown,
                 skill_name='Eldritch Flight',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 100%', 'green'], 'Duration': ['10.0s', 'white']},
-                skill_desc='Spreads eldritch wings to take flight@for 10.0 seconds, gaining +100% move speed.'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 100%', 'green'], 'Duration': ['8.0s', 'white']},
+                skill_desc='Spreads eldritch wings to take flight@for 8.0 seconds, gaining +100% move speed.'
             ),
             Attacks(
                 skill_rect=self.skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
@@ -284,7 +284,7 @@ class Chthulu(Player):
             Attacks(
                 skill_rect=self.skill_4_rect, skill_img=skill_4_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[3], cooldown=self.sp_cooldown,
-                damage=[64, 0],
+                damage=[58, 0],
                 skill_name='Cataclysmic Burst',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red']},
                 skill_desc='Pays 10 HP (scales with Spell Power) with brief@windup I-frames (30% slow), erupting into a@3-stage blast (45% slow for 3.0s).'
@@ -310,8 +310,8 @@ class Chthulu(Player):
                 skill_rect=self.special_skill_1_rect, skill_img=skill_1_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[0], cooldown=self.atk1_cooldown,
                 skill_name='Eldritch Flight',
-                skill_stats={'Lv': [2, 'magenta'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 100%', 'green'], 'Duration': ['15.0s', 'white']},
-                skill_desc='Spreads eldritch wings for an extended@15.0 seconds, gaining +100% move speed.'
+                skill_stats={'Lv': [2, 'magenta'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 100%', 'green'], 'Duration': ['11.0s', 'white']},
+                skill_desc='Spreads eldritch wings for an extended@11.0 seconds, gaining +100% move speed.'
             ),
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
@@ -332,7 +332,7 @@ class Chthulu(Player):
             Attacks(
                 skill_rect=self.special_skill_4_rect, skill_img=special_skill_4_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[3], cooldown=self.sp_cooldown,
-                damage=[74, 0],
+                damage=[66, 0],
                 skill_name='Eldritch Cataclysm',
                 skill_stats={'Lv': [2, 'magenta'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red']},
                 skill_desc='Pays 15 HP (scales with Spell Power) with brief@windup I-frames (30% slow), erupting into an@amplified 3-stage blast (45% slow for 3.0s).'
@@ -480,9 +480,9 @@ class Chthulu(Player):
                     self.consume_mana(self.attacks, 0)
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.flying = True
-                    self.flying_duration = now_adj + 10000
+                    self.flying_duration = now_adj + 8000
                     self._flying_is_special = False
-                    self._flying_max_s = 10.0
+                    self._flying_max_s = 8.0
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 0):
@@ -491,9 +491,9 @@ class Chthulu(Player):
                     self.consume_mana(self.attacks_special, 0)
                     self.reset_skill_cooldown(self.attacks_special, 0, current_time)
                     self.flying = True
-                    self.flying_duration = now_adj + 15000
+                    self.flying_duration = now_adj + 11000
                     self._flying_is_special = True
-                    self._flying_max_s = 15.0
+                    self._flying_max_s = 11.0
 
         elif self.is_pressing(hotkey2) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():

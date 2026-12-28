@@ -1,0 +1,86 @@
+{
+  "hero_stats": [
+    {
+      "id": "max_hp",
+      "label": "Max Health",
+      "short_desc": "+10% & +15 Max HP / pt",
+      "max_rank": 15,
+      "effects": {
+        "hp_per": 0.10,
+        "hp_flat": 15.0
+      }
+    },
+    {
+      "id": "attack_dmg",
+      "label": "Attack Damage",
+      "short_desc": "+8% & +1.2 Basic ATK / pt",
+      "max_rank": 15,
+      "effects": {
+        "atk_per": 0.08,
+        "atk_flat": 1.2
+      }
+    },
+    {
+      "id": "spell_power",
+      "label": "Spell Power",
+      "short_desc": "+8% Spell Power / pt",
+      "max_rank": 15,
+      "effects": {
+        "spell_power_per": 0.08
+      }
+    },
+    {
+      "id": "mana_regen",
+      "label": "Mana & Regen",
+      "short_desc": "+10% Mana, +12% Regen / pt",
+      "max_rank": 15,
+      "effects": {
+        "mana_per": 0.10,
+        "mana_regen_per": 0.12
+      }
+    },
+    {
+      "id": "speed_as",
+      "label": "Move & Atk Spd",
+      "short_desc": "+4% Move Spd, +12 AS / pt",
+      "max_rank": 15,
+      "effects": {
+        "move_speed_per": 0.04,
+        "atk_speed_flat": 12.0
+      }
+    },
+    {
+      "id": "defense",
+      "label": "Defense / DR",
+      "short_desc": "+4% DR (55% cap), +0.5/s HP / pt",
+      "max_rank": 12,
+      "effects": {
+        "dmg_reduce_per": 0.04,
+        "hp_regen_flat": 0.5
+      }
+    },
+    {
+      "id": "special_cdr",
+      "label": "Special & CDR",
+      "short_desc": "+10% SP Gain, +4% CDR / pt",
+      "max_rank": 12,
+      "effects": {
+        "sp_increase_per": 0.10,
+        "cd_reduce_per": 0.04
+      }
+    }
+  ],
+  "item_forge": {
+    "bonus_scale_per_rank": 0.18,
+    "default_max_rank": 5,
+    "drawback_types": [
+      "dmg_increase_per",
+      "health_cost_per"
+    ],
+    "non_scaling_types": [
+      "immortality",
+      "spawn_flame",
+      "disable_guard"
+    ]
+  }
+}

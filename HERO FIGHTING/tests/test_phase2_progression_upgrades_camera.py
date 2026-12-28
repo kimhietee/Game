@@ -1,0 +1,275 @@
+"""
+Phase 2 verification suite:
+  1. Level schema Phase 2 extensions + cumulative Hero/Item upgrade point math
+  2. Persistent progressive unlocking (Unlock All ON vs OFF) + star recording
+  3. Hero Upgrades (all 7 stats, Campaign caps, PvP untouched) + Item Forge (positive-only scaling)
+  4. Mathematical UI Non-Overlap Suite for all dynamic slot counts 1..10 + Campaign HUD bars
+  5. Lazy-loaded CampaignBackgroundManager (all 5 modes + LRU cache + wide parallax)
+  6. Wide-arena (2560px) WaveManager, Platforms, Enemy arena bounds, and Fire Wizard clamp
+"""
+
+import os
+import sys
+import tempfile
+import unittest
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+os.environ.setdefault("HERO_FIGHTING_WINDOWED", "1")
+
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+import pygame
+
+import campaign_level_data as cld
+import global_vars
+import heroes
+import campaign_progress
+import campaign_upgrades
+from campaign_bg import CampaignBackgroundManager
+import wave_manager
+
+
+class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
+    def test_01_cumulative_upgrade_points_and_wide_level_schema(self):
+        levels = {
+            1: cld.normalize_level_data({"id": 1, "hero_upgrade_points_gain": 0, "item_upgrade_points_gain": 0}),
+            2: cld.normalize_level_data({"id": 2, "hero_upgrade_points_gain": 1, "item_upgrade_points_gain": 1}),
+            3: cld.normalize_level_data({
+                "id": 3,
+                "arena_width": 2560,
+                "parallax_speed": 0.45,
+                "max_item_slots": 8,
+                "hero_upgrade_points_gain": 1,
+                "item_upgrade_points_gain": 2,
+                "hero_spawn": {"x": 2100, "y": cld.GROUND_Y},
+                "waves": [{"name": "W1", "reward": "auto", "enemies": [{"type": "CrystalMauler", "x": 2400}]}],
+            }),
+        }
+
+        self.assertEqual(cld.compute_cumulative_upgrade_points(1, levels)["hero_points"], 0)
+        self.assertEqual(cld.compute_cumulative_upgrade_points(2, levels)["hero_points"], 1)
+        p3 = cld.compute_cumulative_upgrade_points(3, levels)
+        self.assertEqual(p3["hero_points"], 2)
+        self.assertEqual(p3["item_points"], 3)
+        self.assertEqual(levels[3]["hero_spawn"]["x"], 2100)
+        self.assertEqual(levels[3]["max_item_slots"], 8)
+
+        issues = cld.validate_level_data(levels[3])
+        self.assertFalse(any("outside arena bounds" in i["message"] for i in issues), issues)
+
+    def test_02_progressive_unlocking_and_toggle(self):
+        orig_unlock_all = global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS
+        orig_logged = global_vars.logged_in
+        orig_user = global_vars.username
+        orig_stars = dict(getattr(global_vars, "campaign_level_stars", {}) or {})
+        try:
+            global_vars.logged_in = False
+            global_vars.username = None
+            global_vars.campaign_level_stars = {}
+
+            with tempfile.TemporaryDirectory() as td:
+                pfile = os.path.join(td, "campaign_progress.json")
+
+                # When Unlock All = OFF, only Level 1 is unlocked initially
+                global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = False
+                self.assertTrue(campaign_progress.is_level_unlocked(1, [1, 2, 3], progress_path=pfile))
+                self.assertFalse(campaign_progress.is_level_unlocked(2, [1, 2, 3], progress_path=pfile))
+                self.assertFalse(campaign_progress.is_level_unlocked(3, [1, 2, 3], progress_path=pfile))
+
+                # Completing Level 1 on Easy unlocks Level 2 and persists 1 star
+                campaign_progress.record_level_clear(1, "EASY", next_level_id=2, progress_path=pfile)
+                self.assertTrue(campaign_progress.is_level_unlocked(2, [1, 2, 3], progress_path=pfile))
+                self.assertFalse(campaign_progress.is_level_unlocked(3, [1, 2, 3], progress_path=pfile))
+                self.assertEqual(campaign_progress.get_earned_stars(1, progress_path=pfile), 1)
+
+                # Completing Level 1 on Hard upgrades stars to 3
+                campaign_progress.record_level_clear(1, "HARD", next_level_id=2, progress_path=pfile)
+                self.assertEqual(campaign_progress.get_earned_stars(1, progress_path=pfile), 3)
+
+                # Toggling Unlock All = ON opens every level while keeping points intact
+                global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = True
+                self.assertTrue(campaign_progress.is_level_unlocked(3, [1, 2, 3], progress_path=pfile))
+        finally:
+            global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = orig_unlock_all
+            global_vars.logged_in = orig_logged
+            global_vars.username = orig_user
+            global_vars.campaign_level_stars = orig_stars
+
+    def test_03_hero_stat_upgrades_and_pvp_isolation(self):
+        base_hero = heroes.Fire_Wizard(global_vars.PLAYER_1, [])
+        base_hero.is_campaign = False
+        base_hero.apply_item_bonuses()
+
+        upg_hero = heroes.Fire_Wizard(global_vars.PLAYER_1, [])
+        upg_hero.is_campaign = True
+        upg_hero.apply_item_bonuses()
+        alloc = {
+            "max_hp": 2,
+            "attack_dmg": 2,
+            "spell_power": 3,
+            "mana_regen": 2,
+            "speed_as": 2,
+            "defense": 15,      # intentionally huge -> must clamp at 55% Campaign cap
+            "special_cdr": 15,  # intentionally huge -> must clamp at 50% CDR cap
+        }
+        campaign_upgrades.apply_campaign_hero_upgrades(upg_hero, alloc)
+
+        self.assertGreater(upg_hero.max_health, base_hero.max_health)
+        self.assertGreater(upg_hero.basic_attack_damage, base_hero.basic_attack_damage)
+        self.assertAlmostEqual(upg_hero.spell_power, 0.24, places=4)
+        self.assertGreater(upg_hero.attacks[0].damage, base_hero.attacks[0].damage)
+        self.assertGreater(upg_hero.max_mana, base_hero.max_mana)
+        self.assertGreater(upg_hero.mana_regen, base_hero.mana_regen)
+        self.assertGreater(upg_hero.speed, base_hero.speed)
+        self.assertGreater(upg_hero.attack_speed, base_hero.attack_speed)
+        self.assertLessEqual(upg_hero.damage_reduce, 0.55 + 1e-6)
+        self.assertLessEqual(upg_hero.cd_reduce_effective, 0.50 + 1e-6)
+        self.assertGreater(upg_hero.special_increase, 0.0)
+
+        # Ensure standard PvP Fire_Wizard remains completely untouched
+        pvp_check = heroes.Fire_Wizard(global_vars.PLAYER_1, [])
+        pvp_check.apply_item_bonuses()
+        self.assertEqual(pvp_check.max_health, base_hero.max_health)
+        self.assertEqual(pvp_check.spell_power, base_hero.spell_power)
+
+    def test_04_item_forge_scales_positive_only_and_never_worsens_drawbacks(self):
+        by_name = {it.name: it for it in heroes.items}
+
+        # Tough Stone has +dmg_reduce_per (0.12), +hp_flat (6.0), -move_speed_per (-0.10)
+        ts_base = by_name["Tough Stone"]
+        orig_info = dict(ts_base.info)
+        ts_up = campaign_upgrades.clone_and_upgrade_item(ts_base, rank=3)
+        self.assertGreater(ts_up.info["dmg_reduce_per"], ts_base.info["dmg_reduce_per"])
+        self.assertGreater(ts_up.info["hp_flat"], ts_base.info["hp_flat"])
+        self.assertEqual(ts_up.info["move_speed_per"], -0.10)  # drawback untouched!
+        self.assertEqual(ts_base.info, orig_info)               # template unmutated!
+        self.assertEqual(ts_up.name, "Tough Stone +3")
+
+        # Mysterious Mushroom has +outgoing_damage_per (0.25) and drawback +dmg_increase_per (0.14)
+        mm_base = by_name["Mysterious Mushroom"]
+        mm_up = campaign_upgrades.clone_and_upgrade_item(mm_base, rank=4)
+        self.assertGreater(mm_up.info["outgoing_damage_per"], mm_base.info["outgoing_damage_per"])
+        self.assertEqual(mm_up.info["dmg_increase_per"], mm_base.info["dmg_increase_per"])
+
+        # Ancient Elixir: immortality flag stays 1, mana/regen bonuses scale
+        ae_base = by_name["Ancient Elixir"]
+        ae_up = campaign_upgrades.clone_and_upgrade_item(ae_base, rank=2)
+        self.assertEqual(ae_up.info["immortality"], 1.0)
+        self.assertGreater(ae_up.info["mana_flat"], ae_base.info["mana_flat"])
+
+    def test_05_ui_non_overlap_for_all_slot_counts_1_to_10(self):
+        # Reference surrounding UI rects in campaign_hero_select (1280x720)
+        hero_portrait_deselect_zone = pygame.Rect(0, 580, 130, 140)
+        start_button_rect = pygame.Rect(556, 629, 170, 40)
+        hero_grid_upper_row = pygame.Rect(720, 478, 560, 242)
+        diff_buttons_zone = pygame.Rect(740, 104, 520, 34)
+        item_picker_zone = pygame.Rect(45, 143, 510, 360)
+        pagination_zone = pygame.Rect(200, 540, 220, 40)
+
+        up_rect = campaign_upgrades.HERO_SELECT_UPGRADE_PANEL_RECT
+        tray_rect = campaign_upgrades.HERO_SELECT_SLOT_TRAY_RECT
+        for obstacle in (diff_buttons_zone, item_picker_zone, hero_grid_upper_row, tray_rect):
+            self.assertFalse(up_rect.colliderect(obstacle), f"Upgrade panel overlaps {obstacle}")
+
+        for obstacle in (hero_portrait_deselect_zone, pagination_zone, start_button_rect, hero_grid_upper_row, up_rect):
+            self.assertFalse(tray_rect.colliderect(obstacle), f"Slot tray overlaps {obstacle}")
+
+        for max_slots in range(1, 11):
+            slot_rects = campaign_upgrades.compute_hero_select_slot_rects(max_slots)
+            self.assertEqual(len(slot_rects), max_slots)
+            for i, r in enumerate(slot_rects):
+                self.assertTrue(tray_rect.contains(r), f"Slot {i}/{max_slots} outside tray: {r}")
+                for j in range(i + 1, len(slot_rects)):
+                    self.assertFalse(r.colliderect(slot_rects[j]), f"Slots {i}&{j} overlap for N={max_slots}")
+
+        # In-game HUD bounds (1280x720)
+        hud_bounds = campaign_upgrades.INGAME_ITEM_HUD_BOUNDS
+        portrait_rect = pygame.Rect(32, 32, 86, 86)
+        special_bar_rect = pygame.Rect(95, 120, 210, 20)
+        boss_hp_panel_rect = pygame.Rect(392, 110, 496, 80)
+        center_banner_rect = pygame.Rect(480, 16, 320, 96)
+        for obstacle in (portrait_rect, special_bar_rect, boss_hp_panel_rect, center_banner_rect):
+            self.assertFalse(hud_bounds.colliderect(obstacle), f"In-game item bounds overlap {obstacle}")
+
+        for count in range(1, 11):
+            centers = campaign_upgrades.compute_ingame_item_centers(count)
+            self.assertEqual(len(centers), count)
+            icon_rects = [pygame.Rect(cx - 13, cy - 13, 26, 26) for cx, cy in centers]
+            for i, ir in enumerate(icon_rects):
+                self.assertTrue(hud_bounds.contains(ir), f"HUD item {i}/{count} outside bounds: {ir}")
+                for j in range(i + 1, len(icon_rects)):
+                    self.assertFalse(ir.colliderect(icon_rects[j]), f"HUD items {i}&{j} overlap for N={count}")
+
+        # Verify Campaign HP/Mana bar width clamp stays left of Boss HP panel (x=392)
+        tank_hero = heroes.Crystal_Mauler if hasattr(heroes, "Crystal_Mauler") else heroes.Fire_Knight(global_vars.PLAYER_1, [])
+        if callable(tank_hero) and not hasattr(tank_hero, "is_campaign"):
+            tank_hero = tank_hero(global_vars.PLAYER_1, [])
+        tank_hero.is_campaign = True
+        tank_hero.max_health = 900.0
+        tank_hero.health = 900.0
+        tank_hero.max_mana = 900.0
+        tank_hero.mana = 900.0
+        tank_hero.white_health_p1 = 900.0
+        tank_hero.white_mana_p1 = 900.0
+        tank_hero.player_status(900.0, 900.0, 100.0)
+        self.assertLess(tank_hero.hp_decor_p1.right, 392)
+        self.assertLess(tank_hero.mana_decor_p1.right, 392)
+
+    def test_06_lazy_background_manager_all_5_modes_and_wide_parallax(self):
+        mgr = CampaignBackgroundManager(max_cache=3)
+        samples = {
+            "animate_bg": next(k for k, v in cld.BACKGROUND_CATALOG.items() if v.get("mode") == "animate_bg"),
+            "frames": next(k for k, v in cld.BACKGROUND_CATALOG.items() if v.get("mode") == "frames"),
+            "gif": next(k for k, v in cld.BACKGROUND_CATALOG.items() if v.get("mode") == "gif"),
+            "static": next(k for k, v in cld.BACKGROUND_CATALOG.items() if v.get("mode") == "static"),
+            "parallax": next(k for k, v in cld.BACKGROUND_CATALOG.items() if v.get("mode") == "parallax"),
+        }
+        surf = pygame.Surface((1280, 720))
+        for mode_name, bg_id in samples.items():
+            surf.fill((0, 0, 0))
+            mgr.draw(surf, bg_id, camera_x=0.0, arena_width=2560, parallax_speed=0.4)
+            mgr.draw(surf, bg_id, camera_x=640.0, arena_width=2560, parallax_speed=0.4)
+            self.assertLessEqual(len(mgr._cache), 3, f"LRU cap exceeded on {mode_name}")
+
+        mgr.clear_cache()
+        self.assertEqual(len(mgr._cache), 0)
+
+    def test_07_wide_arena_wave_manager_and_platforms_no_double_scaling(self):
+        wide_lvl = cld.normalize_level_data({
+            "id": 9901,
+            "arena_width": 2560,
+            "max_item_slots": 7,
+            "hero_upgrade_points_gain": 2,
+            "level_enemy_mults": {"hp": 1.25, "dmg": 1.10, "speed": 1.0},
+            "platforms": [
+                {"x": 2100, "y": cld.GROUND_Y - 100, "width": 220, "height": 18, "platform_type": "pass_through"},
+            ],
+            "waves": [
+                {"name": "Far Edge", "reward": "auto", "enemies": [
+                    {"type": "CrystalMauler", "x": 2400, "delay": 0},
+                ]},
+            ],
+        })
+        lid = wave_manager.register_temp_level(wide_lvl)
+        try:
+            plats = wave_manager.build_level_platforms(lid, screen_w=2560, ground_y=cld.GROUND_Y)
+            self.assertEqual(plats[0]["x"], 2100)
+            self.assertEqual(plats[0]["width"], 220)
+
+            hero = heroes.Fire_Wizard(global_vars.PLAYER_1, [])
+            hero.is_campaign = True
+            hero.limit_movement_right = 2560
+            wm = wave_manager.WaveManager(level=lid, hero=hero, screen_width=2560, ground_y=cld.GROUND_Y, difficulty="NORMAL")
+            self.assertEqual(len(wm._spawn_queue), 1)
+            enemy_obj = wm._spawn_queue[0][1]
+            self.assertAlmostEqual(enemy_obj.x_pos, 2400.0, places=2)
+            self.assertAlmostEqual(enemy_obj.arena_width, 2560.0, places=2)
+        finally:
+            wave_manager.unregister_temp_level(lid)
+
+
+if __name__ == "__main__":
+    unittest.main()

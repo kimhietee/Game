@@ -19,7 +19,7 @@
       "name": "Grievous Wounds",
       "is_buff": false,
       "border_mode": "drain",
-      "desc": "Poisoned: taking 2 dmg/s; healing and HP regen cut by {pct}%."
+      "desc": "Poisoned: taking 2.5 dmg/s; healing and HP regen cut by {pct}%."
     },
     "unbound_shackle": {
       "name": "Unbound Shackle",
@@ -61,7 +61,7 @@
       "name": "Banner Regen",
       "is_buff": true,
       "border_mode": "drain",
-      "desc": "Out of combat: regenerating Banner Temp HP (+2/s, {cur}/{cap})."
+      "desc": "Out of combat: regenerating Banner Temp HP (+1.2/s, {cur}/{cap})."
     },
     "wrench_shield": {
       "name": "Safeguard",

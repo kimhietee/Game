@@ -1,3 +1,4 @@
+import os
 import pygame
 from path_helper import resource_path
 
@@ -17,7 +18,10 @@ clock = pygame.time.Clock()
 
 # REAL IS BELOW VVVVVV
 # screen = pygame.display.set_mode((width, height), pygame.HWSURFACE | pygame.DOUBLEBUF | pygame.SCALED, vsync=1)
-screen = pygame.display.set_mode((width, height), pygame.HWSURFACE | pygame.DOUBLEBUF | pygame.SCALED | pygame.FULLSCREEN, vsync=1) # FULLSCREEN !!!
+_screen_flags = pygame.HWSURFACE | pygame.DOUBLEBUF | pygame.SCALED
+if os.environ.get("HERO_FIGHTING_WINDOWED", "").strip().lower() not in ("1", "true", "yes"):
+    _screen_flags |= pygame.FULLSCREEN
+screen = pygame.display.set_mode((width, height), _screen_flags, vsync=1) # FULLSCREEN !!!
 
 # display_size = pygame.display.get_desktop_sizes()
 # width,height = display_size[0][0]-50, display_size[0][1]-50
@@ -39,7 +43,10 @@ gold = 'Gold' #special
 IMMEDIATE_RUN = False
 active_net_client = None
 LAN_PAUSE_OPEN = False
-DEV_MODE = False  # Master switch for developer mode (debug hotkeys 1-6, dev options, etc.)
+DEV_MODE = False            # Master switch for developer mode (toggleable in Settings)
+DEV_NO_COOLDOWN = False     # Dev Mode: keep skill/dash/item cooldowns refreshed every frame
+DEV_GOD_MODE = False        # Dev Mode: make P1 hero invulnerable to damage
+DEV_FREEZE_ENEMIES = False  # Dev Mode: freeze bot AI / campaign enemies (Training Dummy)
 FRAME_COUNTER = 0
 
 HERO1_BOT = False
@@ -55,6 +62,13 @@ random_item_pick_p1 = False
 random_item_pick_p2 = False 
 random_map_pick = False
 
+# ML Bot AI & Counter-Itemization (Single Player)
+BOT_AI_MODE = 'ml'          # 'ml' (Neural PPO Bot) or 'legacy' (rule-based Bot)
+BOT_ONLINE_LEARNING = True  # Continual online learning after Single Player matches (off in Dev Mode)
+BOT_AI_ITEMS = True         # Single Player: ML counter-itemization based on P1 hero & P1 items
+BOT_AI_ITEM_REASON = ""     # Latest AI counter-build explanation summary
+ACTIVE_CUBES = []           # Live falling bonus cubes exposed to ML Bot awareness
+
 ENABLE_UNIVERSAL_DASH = False
 ENABLE_ACTIVE_ITEMS = False
 
@@ -69,14 +83,15 @@ x_gap = width * 0.078125
 item_equip_hashmap = [(x*x_gap)-21 for x in range(2,MAX_ITEM+2)]
 
 
-hitboxanddistance = False
+DEBUG_HITBOX_AND_DISTANCE = False
+hitboxanddistance = DEBUG_HITBOX_AND_DISTANCE  # Legacy alias
 show_bot_skills = False
 show_bot_stats = True
 
 SINGLE_MODE_ACTIVE = False # constant
 MUTE = False # constant
-SHOW_HITBOX = hitboxanddistance
-DRAW_DISTANCE = hitboxanddistance
+SHOW_HITBOX = DEBUG_HITBOX_AND_DISTANCE
+DRAW_DISTANCE = DEBUG_HITBOX_AND_DISTANCE
 SHOW_GRID = False
 
 HITBOX_EXCLUDE_LIST = ["Phantom_Assassin"] # idk what is this???
@@ -113,7 +128,9 @@ LITERAL_HEALTH_DEAD = 0
 SPECIAL_MULTIPLIER = 1 # +dmg
 # SPECIAL_MULTIPLIER = 2
 MAX_SPECIAL = 200
-SPECIAL_DURATION = 0.166667 # Lasts for 20 seconds (200 / 20 / 60 = 0.166667)
+SPECIAL_DURATION_SECONDS = 20
+SPECIAL_DURATION = MAX_SPECIAL / (SPECIAL_DURATION_SECONDS * FPS) # Lasts for 20 seconds (200 / 20 / 60 = 0.166667)
+SPECIAL_ACTIVE_GAIN_MULT = 0.20 # Gain only 20% special meter while special_active is True
 # 0.111111 = 30s
 # 0.166667 = 20s
 '''

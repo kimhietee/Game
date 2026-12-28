@@ -29,7 +29,7 @@ def create_bot(selected_hero, player_type, enemy):
     class Bot(selected_hero):
         def __init__(self, player:None, enemy):
             super().__init__(player_type, enemy)
-            self.enemy = enemy # Used for player
+            self.enemy = enemy if isinstance(enemy, list) else ([enemy] if enemy is not None else []) # Used for player
             self.player = None # Used for bot logic
             # self.strength += self.strength
             # self.intelligence += self.intelligence
@@ -2126,6 +2126,19 @@ def create_bot(selected_hero, player_type, enemy):
             self.enemy_on_right = 0
             self.enemy_on_left = 0
 
+            # ML Bot AI controller (used when global_vars.BOT_AI_MODE == 'ml')
+            self._force_legacy_ai = False
+            self._ml_init_failed = False
+            self.ml_controller = None
+            if getattr(global_vars, 'BOT_AI_MODE', 'ml') == 'ml':
+                try:
+                    from bot_ml.controller import MLBotController
+                    self.ml_controller = MLBotController(self)
+                except Exception as exc:
+                    print(f"[BotAI] Falling back to legacy AI ({exc})")
+                    self._ml_init_failed = True
+                    self.ml_controller = None
+
             
             
         def panic_mode(self):
@@ -2581,6 +2594,23 @@ def create_bot(selected_hero, player_type, enemy):
         #     pygame.draw.rect(screen, 'Red', line_rect)
 
         def bot_logic(self):
+            # ML Bot AI dispatch (respects runtime Settings toggle between 'ml' and 'legacy')
+            if (
+                not getattr(self, '_force_legacy_ai', False)
+                and not getattr(self, '_ml_init_failed', False)
+                and (getattr(self, 'ml_controller', None) is not None or getattr(global_vars, 'BOT_AI_MODE', 'ml') == 'ml')
+                and (getattr(self, '_force_ml_ai', False) or getattr(global_vars, 'BOT_AI_MODE', 'ml') == 'ml')
+            ):
+                if self.ml_controller is None:
+                    try:
+                        from bot_ml.controller import MLBotController
+                        self.ml_controller = MLBotController(self)
+                    except Exception:
+                        self._ml_init_failed = True
+                if self.ml_controller is not None:
+                    self.ml_controller.step()
+                    return
+
             # print(self.is_facing_away_from_enemy())
             #print(self.enemy_distance)
 

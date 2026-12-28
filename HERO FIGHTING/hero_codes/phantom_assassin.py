@@ -757,8 +757,8 @@ class Phantom_Assassin(Player):
                                 'frame_duration': frame_duration,
                                 'repeat_animation': repeat_animation,
                                 'speed': 0,
-                                'dmg': self.atk2_damage[0],
-                                'final_dmg': self.atk2_damage[1], # also used by blank frame
+                                'dmg': self.atk2_damage[0] / max(1, repeat_animation),
+                                'final_dmg': self.atk2_damage[1] / max(1, repeat_animation), # divide by repeat_animation so 1.5s loop deals exact tooltip damage
                                 'who_attacks': self,
                                 'who_attacked': self.enemy,
                                 'moving': False,
@@ -826,8 +826,8 @@ class Phantom_Assassin(Player):
                                 'frame_duration': frame_duration,
                                 'repeat_animation': repeat_animation,
                                 'speed': self.directional_speed(5),
-                                'dmg': self.sp_atk2_damage[0],
-                                'final_dmg': self.sp_atk2_damage[1], # also used by blank frame
+                                'dmg': self.sp_atk2_damage[0] / max(1, repeat_animation),
+                                'final_dmg': self.sp_atk2_damage[1] / max(1, repeat_animation), # divide by repeat_animation so 1.5s loop deals exact tooltip damage
                                 'who_attacks': self,
                                 'who_attacked': self.enemy,
                                 'moving': True,

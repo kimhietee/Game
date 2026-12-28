@@ -1357,7 +1357,7 @@ class Player(pygame.sprite.Sprite):
 
     def update_hitbox(self):
         # Ground-aligned hitbox centered horizontally on x_pos and resting cleanly on y_pos
-        self.hitbox_rect.midbottom = (int(self.x_pos), int(self.y_pos))
+        self.hitbox_rect.midbottom = (round(self.x_pos), round(self.y_pos))
 
     def draw_hitbox(self, screen):
         pygame.draw.rect(screen, (255, 0, 0), self.hitbox_rect, 2)  # Red outline for debugging

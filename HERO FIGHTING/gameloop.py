@@ -47,6 +47,7 @@ import Animate_BG
 import key
 from player import display_inputs
 import loader as Save
+import dev_mode
 
 # Keybinds will be loaded after user login
 
@@ -433,7 +434,6 @@ def stop_ingame_audio(restore_menu_music=True):
 winner = None
 battle_result_recorded = False  # Flag to prevent recording win multiple times per battle
 paused = False
-xaxa = pygame.time.Clock()
 
 
 
@@ -1617,6 +1617,7 @@ def game(bg=None, net_client=None):
         {'fall': -300, 'x': random.randint(20, int(main.width - 20)), 'color': 'Blue', 'image': pygame.image.load(resource_path('assets/icons/mana bonus.png')).convert_alpha(), 'bonus_type': 'mana', 'bonus_amount': 30, 'sound': cube_sound},
         {'fall': -700, 'x': random.randint(20, int(main.width - 20)), 'color': 'Yellow', 'image': pygame.image.load(resource_path('assets/icons/special bonus.png')).convert_alpha(), 'bonus_type': 'special', 'bonus_amount': 15, 'sound': cube_sound},
     ]
+    global_vars.ACTIVE_CUBES = cubes
     
     # In LAN mode, use the shared seed from the server so both clients generate
     # identical initial cube X positions — no broadcast needed, no race condition.
@@ -1658,13 +1659,13 @@ def game(bg=None, net_client=None):
         p2.x_pos = width-300
 
 
-    disable_debug = not getattr(global_vars, 'DEV_MODE', False)
     while True:
         global_vars.FRAME_COUNTER += 1
         keys = pygame.key.get_pressed()
         mouse_pos = pygame.mouse.get_pos()
         mouse_press = pygame.mouse.get_pressed()
         key_press = pygame.key.get_pressed()
+        _dev_heroes = [h for h in (main.hero1, main.hero2, getattr(main, 'hero3', None)) if h is not None]
 
         current_time = pygame.time.get_ticks()
 
@@ -1734,66 +1735,12 @@ def game(bg=None, net_client=None):
             #         return    
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if ingame_menu_button.is_clicked(event.pos):
-                    paused = True 
-                
-            if not disable_debug:
-                if keys[main.pygame.K_6]:
-                    main.hero1.health += 20
-                    main.hero2.health += 20 
-                    main.hero1.mana += 20
-                    main.hero2.mana += 20
-                    if hasattr(main.bot, 'mana'):
-                        main.bot.mana += 20
-                    if hasattr(main.bot, 'health'):
-                        main.bot.health += 20
+                    paused = True
+                elif not paused and winner is None and event.button == 1:
+                    dev_mode.handle_dev_click(event.pos)
 
-                # if keys[main.pygame.K_SPACE]: # reset
-                #     main.hero1.health += 500
-                #     main.hero2.health += 500
-                #     main.hero1.mana += 500
-                #     main.hero2.mana += 500
-                #     main.hero1.special -= 500
-                #     main.hero2.special -= 500
-
-                if keys[main.pygame.K_1] and not keys[main.pygame.K_LALT]: # reset
-                    main.hero1.special += 500
-                    main.hero2.special += 500
-                    
-
-                # if keys[main.pygame.K_2] and not keys[main.pygame.K_LALT] and not FREEZE_SPECIAL: # freeze
-                #     FREEZE_SPECIAL = True
-                #     # freeze_toggled = False
-                #     if event.type == pygame.USEREVENT:
-                #         print('freeze special toggled')
-                    
-
-                # if keys[main.pygame.K_2] and keys[main.pygame.K_LALT]: # unfreeze (alt)
-                #     FREEZE_SPECIAL = False
-                #     # freeze_toggled = True
-                #     if event.type == pygame.USEREVENT:
-                #         print('unfreeze special toggled') 
-
-                if keys[main.pygame.K_3] and not keys[main.pygame.K_LALT]: # special to 1
-                    main.hero1.special = 0.01   
-                    main.hero2.special = 0.01
-                    
-
-                if keys[main.pygame.K_4] and not keys[main.pygame.K_LALT]: # disable special
-                    global_vars.DISABLE_SPECIAL_REDUCE = False
-                elif keys[main.pygame.K_4] and keys[main.pygame.K_LALT]: # special on (alt)
-                    global_vars.DISABLE_SPECIAL_REDUCE = True
-
-                if keys[main.pygame.K_2] and not keys[main.pygame.K_LALT]:
-                    global_vars.DISABLE_SPECIAL_REDUCE = True
-                    main.hero1.special = 0.01
-                    main.hero2.special = 0.01
-
-                if keys[main.pygame.K_5] and not keys[main.pygame.K_LALT]: # disable hp regen
-                    main.DISABLE_HEAL_REGEN = True
-                if keys[main.pygame.K_5] and keys[main.pygame.K_LALT]: # hp regen (alt)
-                    main.DISABLE_HEAL_REGEN = False
-                    
-                #'''add another flag which also disables random unstuck direction, but in this case, it is the core flag, which is specific for the hero, not just on a skill, eg fire wizard escapes random direction, while also other hero escapes depends on where the player is. (this is for the skill, if the hero has escape, and that skill has specific flag(assuming that skill forcefully move the bot, or an escape skill, then it also behaves the same)'''
+            if event.type == pygame.KEYDOWN and not paused and winner is None:
+                dev_mode.handle_dev_keydown(event, _dev_heroes, reset_callback=reset_all)
 
             # if FREEZE_SPECIAL: 
             #     main.hero1.special_active = True
@@ -2067,6 +2014,9 @@ def game(bg=None, net_client=None):
                         _last_state_send_2 = _now_ms
 
 
+            # Developer Mode per-frame effects (e.g. No-Cooldown mode)
+            dev_mode.apply_dev_frame_effects(_dev_heroes)
+
             # Update and draw heroes
             main.hero2_group.draw(main.screen)
             main.hero2_group.update()
@@ -2127,6 +2077,9 @@ def game(bg=None, net_client=None):
             if main.hero2 is not None:
                 main.hero2.draw_status_effects(main.screen, mouse_pos)
 
+            # Developer Mode HUD badge, active toggle pills, action toast & hover guide
+            dev_mode.draw_dev_hud(main.screen, mouse_pos, mode='pvp')
+
             
             
 
@@ -2142,7 +2095,11 @@ def game(bg=None, net_client=None):
             # Bot logic: only in single-player mode AND not in a LAN session.
             # The active_net_client guard prevents bot AI from overriding hero2
             # on the non-host client where hero2 is a real remote player.
-            if global_vars.SINGLE_MODE_ACTIVE and global_vars.active_net_client is None:
+            if (
+                global_vars.SINGLE_MODE_ACTIVE
+                and global_vars.active_net_client is None
+                and not (dev_mode.is_dev_mode_active() and getattr(global_vars, 'DEV_FREEZE_ENEMIES', False))
+            ):
                 if global_vars.HERO1_BOT:
                     main.hero1.bot_logic()  # Add bot logic for hero1
                 main.hero2.bot_logic()
@@ -2444,6 +2401,15 @@ def battle_end(mouse_pos, mouse_press, font=None, default_size = ((width * DEFAU
         elif winner == 'hero2':
             create_title('PLAYER 2 WINS!!!', font, default_size - 0.55, height * 0.40)
 
+        # Single Player ML Bot continual online learning (runs strictly once per match)
+        if global_vars.SINGLE_MODE_ACTIVE and global_vars.active_net_client is None and not battle_result_recorded:
+            try:
+                from bot_ml.controller import notify_single_player_match_end
+                notify_single_player_match_end(winner, main.hero1, main.hero2, getattr(main, 'hero3', None))
+            except Exception as exc:
+                print(f"[MLBot] Online learning hook skipped ({exc})")
+            battle_result_recorded = True
+
         # Record win/loss once per match (attribute accurately to local account in LAN)
         if not global_vars.SINGLE_MODE_ACTIVE and global_vars.logged_in and global_vars.user_id is not None and not battle_result_recorded:
             if global_vars.active_net_client is not None:
@@ -2538,6 +2504,7 @@ pygame.mixer.music.set_volume(0.8 * global_vars.MAIN_VOLUME)
 
 
 def menu():
+    """Main Hub menu (Campaign, Single Player, Multiplayer, Settings, Controls, Login, Leaderboard)."""
     ensure_menu_music(fade_ms=1200)
 
     # background = main.pygame.transform.scale(
@@ -4002,6 +3969,7 @@ def info():
 
 
 def main_menu():
+    """Title / Splash screen with the PLAY button; returns into menu()."""
     ensure_menu_music(fade_ms=1200)
 
     # background = main.pygame.transform.scale(
@@ -4242,8 +4210,11 @@ def reset_all():
             hero.state = ''
         if hasattr(hero, 'attack_state'):
             hero.attack_state = ''
+        if hasattr(hero, 'ml_controller') and hero.ml_controller is not None:
+            hero.ml_controller.reset_episode()
         
     attack_display.empty()
+    global_vars.ACTIVE_CUBES = []
     from summon import SummonManager
     SummonManager.clear()
 
@@ -4296,11 +4267,13 @@ def settings(in_game=False):
     smooth_bg_button = RectButton(width * 0.28, bottom_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Smooth Background")
     show_distance_button = RectButton(width * 0.46, bottom_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Show Distance")
     show_hitbox_button = RectButton(width * 0.64, bottom_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Show Hitbox")
-    # show_grid_button = RectButton(width * 0.82, bottom_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Show Grid (don't)")
+    dev_mode_button = RectButton(width * 0.82, bottom_y, global_vars.FONT_PATH, int(height * 0.025), (255, 200, 40), "Developer Mode")
 
     opt_y = height - height * 0.10
-    short_dash_button = RectButton(width * 0.30, opt_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Short Dash (Beta)")
-    active_items_button = RectButton(width * 0.60, opt_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Active Item Keys")
+    short_dash_button = RectButton(width * 0.18, opt_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Short Dash (Beta)")
+    active_items_button = RectButton(width * 0.40, opt_y, r'assets\font\slkscr.ttf', int(height * 0.025), (0, 255, 0), "Active Item Keys")
+    ml_bot_ai_button = RectButton(width * 0.62, opt_y, global_vars.FONT_PATH, int(height * 0.025), (0, 215, 255), "ML Bot AI")
+    bot_learn_button = RectButton(width * 0.84, opt_y, global_vars.FONT_PATH, int(height * 0.025), (0, 215, 255), "Bot Live Learn")
 
     while True:
         keys = pygame.key.get_pressed()
@@ -4348,8 +4321,10 @@ def settings(in_game=False):
                 if show_hitbox_button.is_clicked(event.pos):
                     global_vars.SHOW_HITBOX = show_hitbox_button.toggle(global_vars.SHOW_HITBOX)
 
-                # if show_grid_button.is_clicked(event.pos):
-                #     global_vars.SHOW_GRID = show_grid_button.toggle(global_vars.SHOW_GRID)
+                if dev_mode_button.is_clicked(event.pos):
+                    global_vars.DEV_MODE = dev_mode_button.toggle(global_vars.DEV_MODE)
+                    if not global_vars.DEV_MODE:
+                        dev_mode.reset_dev_toggles()
 
                 if show_health_bar.is_clicked(event.pos):
                     global_vars.SHOW_MINI_HEALTH_BAR = show_health_bar.toggle(global_vars.SHOW_MINI_HEALTH_BAR)
@@ -4365,6 +4340,13 @@ def settings(in_game=False):
 
                 if active_items_button.is_clicked(event.pos):
                     global_vars.ENABLE_ACTIVE_ITEMS = active_items_button.toggle(global_vars.ENABLE_ACTIVE_ITEMS)
+
+                if ml_bot_ai_button.is_clicked(event.pos):
+                    use_ml = ml_bot_ai_button.toggle(getattr(global_vars, 'BOT_AI_MODE', 'ml') == 'ml')
+                    global_vars.BOT_AI_MODE = 'ml' if use_ml else 'legacy'
+
+                if bot_learn_button.is_clicked(event.pos):
+                    global_vars.BOT_ONLINE_LEARNING = bot_learn_button.toggle(getattr(global_vars, 'BOT_ONLINE_LEARNING', True))
 
             elif event.type == pygame.MOUSEBUTTONUP:
                 volume_clicked = False
@@ -4425,9 +4407,11 @@ def settings(in_game=False):
         smooth_bg_button.update(mouse_pos, global_vars.SMOOTH_BG)
         show_distance_button.update(mouse_pos, global_vars.DRAW_DISTANCE)
         show_hitbox_button.update(mouse_pos, global_vars.SHOW_HITBOX)
-        # show_grid_button.update(mouse_pos, global_vars.SHOW_GRID)
+        dev_mode_button.update(mouse_pos, global_vars.DEV_MODE)
         short_dash_button.update(mouse_pos, global_vars.ENABLE_UNIVERSAL_DASH)
         active_items_button.update(mouse_pos, global_vars.ENABLE_ACTIVE_ITEMS)
+        ml_bot_ai_button.update(mouse_pos, getattr(global_vars, 'BOT_AI_MODE', 'ml') == 'ml')
+        bot_learn_button.update(mouse_pos, getattr(global_vars, 'BOT_ONLINE_LEARNING', True))
 
         # Draw all buttons
         show_health_bar.draw(screen, global_vars.TEXT_ANTI_ALIASING)
@@ -4438,11 +4422,16 @@ def settings(in_game=False):
         smooth_bg_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         show_distance_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         show_hitbox_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
-        # show_grid_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+        dev_mode_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         short_dash_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         active_items_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+        ml_bot_ai_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+        bot_learn_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
 
         menu_button.draw(screen, mouse_pos)
+
+        if dev_mode_button.is_hovered(mouse_pos):
+            dev_mode.draw_dev_settings_tooltip(screen, dev_mode_button.rect)
 
         pygame.display.update()
         main.clock.tick(main.FPS)
@@ -4603,27 +4592,5 @@ def animate_element_entry(element, start_pos, end_pos, speed):
         element.rect.topleft = (int(new_x), int(new_y))
         yield
 
-def load_font(font_path, size):
-    """
-    Load a font dynamically from the given path and size.
-
-    Args:
-        font_path: The file path to the font.
-        size: The size of the font to load.
-
-    Returns:
-        A pygame.Font object.
-    """
-    try:
-        return pygame.font.Font(font_path, size)
-    except FileNotFoundError:
-        print(f"Font file not found: {font_path}")
-        return None
-
-# Example usage:
-# To use the new font, call the `load_font` function with the desired path and size.
-# Example:
-# new_font = load_font('path/to/your/font.ttf', 30)
-# if new_font:
-#     text_surface = new_font.render('Your Text Here', True, (255, 255, 255))
-#     screen.blit(text_surface, (x, y
+# Re-export load_font from global_vars (single source of truth)
+load_font = global_vars.load_font

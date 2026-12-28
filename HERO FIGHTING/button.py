@@ -53,13 +53,20 @@ def create_timed_title(text, start_time, duration=1000, font=None, scale=1, y_of
     
         
 class ImageButton:
-    def __init__(self, image_path, pos, scale, text, font_path, font_size, text_color, move_y=0, hover_move=2, fku=False, scale_val=(0,0), alpha=(1,1), text_anti_alias=True, y_margin=0, pixel_scale=False):
+    """Clickable image button with optional text label, hover bounce, and exact pixel sizing.
+
+    Prefer `custom_size=(width, height)` for explicit dimensions (`fku` / `scale_val` are
+    kept as backwards-compatible aliases for legacy callers).
+    """
+
+    def __init__(self, image_path, pos, scale, text, font_path, font_size, text_color, move_y=0, hover_move=2, fku=False, scale_val=(0,0), alpha=(1,1), text_anti_alias=True, y_margin=0, pixel_scale=False, custom_size=None):
         # Load and scale the image
         self.hover_pos = pos
         
         self.hover_move = hover_move
         self.fku = fku
         self.scale_val = scale_val
+        self.custom_size = custom_size
         self.alpha = alpha
 
         if isinstance(image_path, pygame.Surface):
@@ -67,8 +74,12 @@ class ImageButton:
         else:
             loaded = pygame.image.load(image_path).convert_alpha()
 
-        if self.fku and self.scale_val and self.scale_val[0] > 0 and self.scale_val[1] > 0:
-            self.original_image = pygame.transform.scale(loaded, (int(self.scale_val[0]), int(self.scale_val[1])))
+        target_size = custom_size
+        if target_size is None and self.fku and self.scale_val and self.scale_val[0] > 0 and self.scale_val[1] > 0:
+            target_size = self.scale_val
+
+        if target_size and target_size[0] > 0 and target_size[1] > 0:
+            self.original_image = pygame.transform.scale(loaded, (int(target_size[0]), int(target_size[1])))
         else:
             self.original_image = loaded
 
@@ -86,7 +97,8 @@ class ImageButton:
 
         self.image.set_alpha(int(self.alpha[0] * 255))
         self.rect = self.image.get_rect(center=pos)
-        self.height_from_B = self.rect[3]
+        self.button_height = self.rect.height
+        self.height_from_B = self.button_height  # Backwards-compatible alias for ModalObject
         self.text_anti_alias = text_anti_alias
     
         

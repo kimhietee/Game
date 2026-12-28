@@ -24,6 +24,7 @@ This document explains the real Machine Learning Bot AI and Counter-Itemization 
 ## 2. How Single Player Integration Works
 
 - **Hero Selection (P2 / Bot Screen)**:
+  - **`AI Hero`** toggle (cyan, OFF by default in Single Player): automatically counterpicks P2's hero against P1's selected hero and items (`select_counter_hero` in `bot_ml/itemizer.py`) when Fight is clicked, combining hero matchup priors, item-threat heuristics, and empirical matchup win rates from `ai_models/itemizer/itemizer_stats.json`. Clicking `Random Hero` or picking a hero manually clears `AI Hero`.
   - **`AI Items`** toggle (cyan, ON by default in Single Player): automatically runs `MLItemizer.select_items(...)` once Player 1's hero and items are finalized (even when P1 uses Random Hero or Random Item) to draft a 4-item counter-build.
   - Selecting P2 items manually, or toggling `Random Item` / `All Items`, automatically yields control to your manual choice.
 - **In-Game Settings (`Settings` menu)**:
@@ -71,3 +72,13 @@ Pass `--workers 0` (the default) to auto-select `min(4, CPU cores)` for multi-he
    - vs Mana-Hungry Casters -> **Mana Leech**
    - vs Glass-Cannon Burst (`Mysterious Mushroom`, `Corrupted Booster`, Assassins) -> **Ancient Elixir** / **Last Breath**
 3. **Real Match Outcome Learning**: Every offline item-training match and every live Single Player match updates `ItemScorerNet` via Adam backpropagation and updates empirical matchup win statistics.
+
+---
+
+## 5. Multi-Machine Sync (`ai_models/` between Laptop & PC)
+
+- Because `ai_models/` files (`combat/*.npz`, `itemizer/itemizer_model.npz`, `itemizer/itemizer_stats.json`, `player_profile.json`) are saved locally when playing with `Bot Live Learn` enabled, playtesting on your PC will **not** automatically reflect on your laptop until synced via Git.
+- Binary `.npz` neural weights cannot be line-merged by Git:
+  1. Do offline training (`train_bot_ml.py`) and code updates on one machine (e.g. laptop), commit and `git push`.
+  2. Run `git pull` on your PC before playtesting.
+  3. If you want to keep live weights learned on PC before retraining on laptop, commit & push `ai_models/` from PC first (or pass `--fresh` on laptop to reset weights cleanly).

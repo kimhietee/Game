@@ -279,8 +279,8 @@ def _worker_run_item_match(cfg: Dict) -> Dict:
         p2_items=bot_items,
         p1_deterministic=False,
         p2_deterministic=False,
-        p1_temperature=0.80,
-        p2_temperature=0.80,
+        p1_temperature=0.45,
+        p2_temperature=0.45,
         max_frames=cfg["max_frames"],
         seed=cfg["seed"],
     )

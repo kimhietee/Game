@@ -614,6 +614,139 @@ class MLItemizer:
         return "Counters: " + ", ".join(tags[:3])
 
 
+HERO_COUNTER_PRIORS: Dict[str, Dict[str, Tuple[float, str]]] = {
+    "Fire_Wizard": {
+        "Wind_Hashashin": (0.38, "mobility & burst bypass flames"),
+        "Chthulu": (0.34, "5s silence shuts down spell combo"),
+        "Forest_Ranger": (0.32, "long-range kiting outside flame range"),
+        "Yurei": (0.28, "stealth + long freeze punishes immobile caster"),
+        "Phantom_Assassin": (0.24, "burst dive vs fragile caster"),
+    },
+    "Wanderer_Magician": {
+        "Wind_Hashashin": (0.38, "gap-close dash & clone pressure"),
+        "Phantom_Assassin": (0.34, "burst dive & freeze vs ranged mage"),
+        "Chthulu": (0.30, "silence blocks Healing Wind & spells"),
+        "Fire_Knight": (0.22, "stun lock punishes cast animations"),
+    },
+    "Fire_Knight": {
+        "Forest_Ranger": (0.40, "long-range kite & root vs slow bruiser"),
+        "Water_Princess": (0.34, "freeze & sustain outlast melee burst"),
+        "Yurei": (0.30, "stealth & ranged freeze control slow melee"),
+        "Wanderer_Magician": (0.26, "ranged poke & sustain"),
+    },
+    "Wind_Hashashin": {
+        "Chthulu": (0.38, "5s silence & high HP stop dash combos"),
+        "Fire_Knight": (0.34, "chain stun & high HP beat diver"),
+        "Water_Princess": (0.30, "AoE freeze & heal punish close dives"),
+        "Yurei": (0.26, "root/freeze & stealth counter melee dive"),
+    },
+    "Water_Princess": {
+        "Chthulu": (0.40, "5s silence denies heals & vortex"),
+        "Phantom_Assassin": (0.32, "crit burst overwhelms healing"),
+        "Fire_Wizard": (0.30, "raw spell burst punches through sustain"),
+        "Forest_Ranger": (0.26, "sustained ranged DPS & kiting"),
+    },
+    "Forest_Ranger": {
+        "Wind_Hashashin": (0.40, "Wind Dash & Omnislash close gap fast"),
+        "Phantom_Assassin": (0.36, "dash burst deletes low-HP archer"),
+        "Yurei": (0.32, "invulnerable stealth closes distance safely"),
+        "Chthulu": (0.24, "Eldritch Flight & silence pressure"),
+    },
+    "Yurei": {
+        "Chthulu": (0.38, "5s silence, tankiness & AoE burst"),
+        "Fire_Knight": (0.34, "high HP & AoE stuns punish stealth exit"),
+        "Water_Princess": (0.30, "AoE freeze & sustain survive combo"),
+        "Fire_Wizard": (0.24, "wide ground flames pressure melee stealth"),
+    },
+    "Chthulu": {
+        "Forest_Ranger": (0.42, "hard kites slow Chthulu & punishes self-damage"),
+        "Wanderer_Magician": (0.34, "ranged poke & sustain"),
+        "Water_Princess": (0.30, "freeze & heal outlast burst"),
+        "Fire_Wizard": (0.26, "high burst punishes self-damage ult"),
+    },
+    "Phantom_Assassin": {
+        "Fire_Knight": (0.40, "high HP & chain stuns stop assassin combo"),
+        "Chthulu": (0.36, "tankiness & 5s silence shut down burst"),
+        "Water_Princess": (0.30, "AoE freeze & healing survive dive"),
+        "Yurei": (0.24, "stealth invulnerability & freeze counter burst"),
+    },
+}
+
+
+def select_counter_hero(
+    player_hero,
+    player_item_names: Optional[List[str]] = None,
+    allow_mirror: bool = False,
+    deterministic: bool = False,
+    rng: Optional[np.random.Generator] = None,
+    itemizer: Optional[MLItemizer] = None,
+) -> Tuple[str, str]:
+    """
+    Pick a strong Single-Player AI hero counter against `player_hero` (+ `player_item_names`)
+    combining kit matchup priors, item-threat adjustments, and empirical win rates.
+    """
+    oh = get_hero_name(player_hero)
+    itm = itemizer if itemizer is not None else get_itemizer()
+    p_items = [n for n in (player_item_names or []) if n in itm.item_features]
+    opp_vec = aggregate_items_vector(p_items)
+    threats = compute_opponent_threats(oh, opp_vec)
+    priors = HERO_COUNTER_PRIORS.get(oh, {})
+
+    candidates = [h for h in HERO_NAMES if (allow_mirror or h != oh)]
+    if not candidates:
+        candidates = list(HERO_NAMES)
+
+    scored: List[Tuple[float, str, str]] = []
+    for bh in candidates:
+        prior_w, note = priors.get(bh, (0.05, "adaptable matchup"))
+        ba = hero_archetype_vec(bh)
+
+        # Item-threat adaptation bounded cleanly to [-0.12, +0.18]
+        item_bonus = 0.0
+        if threats["healing"] > 0.35:
+            item_bonus += (threats["healing"] - 0.35) * (0.07 * float(ba[10]) + (0.07 if bh == "Chthulu" else 0.0))
+        if threats["phys"] > 0.50 or threats["burst"] > 0.55:
+            p_intensity = max(threats["phys"] - 0.50, threats["burst"] - 0.55, 0.0)
+            item_bonus += p_intensity * (0.06 * float(ba[15]) + 0.05 * float(ba[8]))
+        if threats["spell"] > 0.50:
+            item_bonus += (threats["spell"] - 0.50) * ((0.08 if bh == "Chthulu" else 0.0) + 0.05 * float(ba[9]))
+        if threats["tank_hp"] > 0.55 or threats["shield_dr"] > 0.40:
+            t_intensity = max(threats["tank_hp"] - 0.55, threats["shield_dr"] - 0.40, 0.0)
+            item_bonus += t_intensity * (0.06 * float(ba[14]) * float(ba[6]) + 0.05 * float(ba[5]) * float(ba[10]))
+        item_bonus = float(np.clip(item_bonus, -0.12, 0.18))
+
+        # Empirical hero-vs-hero win-rate shrinkage across recorded builds
+        prefix = f"{bh}|{oh}|"
+        sum_y = 0.0
+        cnt = 0.0
+        for k, val in itm.matchup_stats.items():
+            if k.startswith(prefix) and isinstance(val, (list, tuple)) and len(val) >= 2:
+                sum_y += float(val[0])
+                cnt += float(val[1])
+        emp_wr = (sum_y + 0.5 * 6.0) / (cnt + 6.0)
+        emp_bonus = float(np.clip((emp_wr - 0.5) * 0.50, -0.22, 0.22))
+
+        total_score = float(prior_w) + item_bonus + emp_bonus
+        scored.append((total_score, bh, note))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    if deterministic or len(scored) == 1:
+        _, chosen_name, note = scored[0]
+    else:
+        top_k = min(3, len(scored))
+        top_entries = scored[:top_k]
+        raw_scores = np.array([e[0] for e in top_entries], dtype=np.float64)
+        logits = (raw_scores - np.max(raw_scores)) * 12.0
+        probs = np.exp(logits)
+        probs = probs / np.sum(probs)
+        gen = rng if rng is not None else np.random.default_rng()
+        pick_idx = int(gen.choice(top_k, p=probs))
+        _, chosen_name, note = top_entries[pick_idx]
+
+    reason_str = f"AI Counterpick: {chosen_name.replace('_', ' ')} ({note} vs {oh.replace('_', ' ')})"
+    return chosen_name, reason_str
+
+
 _GLOBAL_ITEMIZER: Optional[MLItemizer] = None
 
 

@@ -177,7 +177,7 @@ class MLBotController:
         bot,
         net: Optional[ActorCriticNet] = None,
         deterministic: bool = False,
-        temperature: float = 0.80,
+        temperature: float = 0.40,
         record_trajectory: bool = True,
         action_repeat: int = ACTION_REPEAT,
         policy_mode: str = "ml",

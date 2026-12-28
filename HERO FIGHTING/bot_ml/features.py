@@ -252,6 +252,9 @@ def build_action_mask(bot, target, hero_name: Optional[str] = None, best_cube: O
     is_silenced = bool(getattr(bot, "silenced", False))
     is_jumping = bool(getattr(bot, "jumping", False))
     is_busy = bool(bot.is_busy_attacking()) if hasattr(bot, "is_busy_attacking") else False
+    abs_dx: Optional[float] = (
+        abs(float(target.x_pos) - float(bot.x_pos)) if target is not None else None
+    )
 
     # Always allow HOLD/IDLE
     mask[ACTION_IDLE] = 1.0
@@ -275,8 +278,9 @@ def build_action_mask(bot, target, hero_name: Optional[str] = None, best_cube: O
     if is_stunned or is_frozen or is_busy:
         return mask
 
-    # Basic attack (allowed even while silenced, requires grounded)
-    if not is_jumping:
+    # Basic attack (allowed even while silenced, requires grounded and in range)
+    basic_rng = get_basic_range(bot, hname)
+    if not is_jumping and (abs_dx is None or abs_dx <= basic_rng + 45.0):
         can_basic = bool(bot.can_basic_attack()) if hasattr(bot, "can_basic_attack") else True
         if can_basic:
             mask[ACTION_BASIC_ATTACK] = 1.0
@@ -287,6 +291,7 @@ def build_action_mask(bot, target, hero_name: Optional[str] = None, best_cube: O
 
     is_sp = bool(getattr(bot, "special_active", False))
     skill_list = bot.attacks_special if is_sp else bot.attacks
+    s_ranges = get_skill_ranges(bot, hname)
 
     def _skill_usable(slot_idx: int, allow_air: bool = False) -> bool:
         if is_jumping and not allow_air:
@@ -297,7 +302,17 @@ def build_action_mask(bot, target, hero_name: Optional[str] = None, best_cube: O
         if not atk.is_ready():
             return False
         eff_cost = _effective_mana_cost(bot, atk, is_sp)
-        return float(bot.mana) >= eff_cost - 1e-4
+        if float(bot.mana) < eff_cost - 1e-4:
+            return False
+        if abs_dx is not None and slot_idx < len(s_ranges):
+            min_r, max_r, role = s_ranges[slot_idx]
+            if role in ("damage", "cc", "backstep"):
+                if abs_dx > max_r + 60.0:
+                    return False
+                # Enforce deadzone lower bound only for skills with a real inner deadzone (e.g. PA S4 Thousand Cuts)
+                if min_r >= 120.0 and abs_dx < (min_r - 45.0):
+                    return False
+        return True
 
     allow_s1_air = bool(meta.get("allow_s1_air", False))
     if _skill_usable(0, allow_air=allow_s1_air):

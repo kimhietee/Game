@@ -399,6 +399,7 @@ class PPOTrainer:
         batch_size: int = 128,
         lr: Optional[float] = None,
         label_smoothing: float = 0.03,
+        class_balance: bool = True,
         rng: Optional[np.random.Generator] = None,
     ) -> Dict[str, float]:
         """Behavioral Cloning (supervised cross-entropy + optional value regression) warm-start."""
@@ -406,6 +407,19 @@ class PPOTrainer:
         if n == 0:
             return {"bc_loss": 0.0, "bc_acc": 0.0}
         gen = rng if rng is not None else np.random.default_rng()
+        action_weights = np.ones((self.net.action_dim,), dtype=np.float32)
+        if class_balance and n > 0:
+            act_all = actions.astype(np.int64)
+            counts = np.bincount(act_all, minlength=self.net.action_dim).astype(np.float32)
+            present = counts > 0.0
+            n_present = int(np.sum(present))
+            if n_present > 1:
+                mean_cnt = float(n) / float(n_present)
+                raw_w = np.ones((self.net.action_dim,), dtype=np.float32)
+                raw_w[present] = np.sqrt(mean_cnt / counts[present])
+                raw_w = np.clip(raw_w, 0.50, 3.50)
+                mean_sample_w = float(np.mean(raw_w[act_all]))
+                action_weights = (raw_w / max(mean_sample_w, 1e-6)).astype(np.float32)
         total_loss = 0.0
         total_acc = 0.0
         batches = 0
@@ -429,9 +443,12 @@ class PPOTrainer:
                 targets = (label_smoothing / valid_cnt) * valid
                 targets[np.arange(bs), ba] += 1.0 - label_smoothing
 
-                # Cross-entropy loss and exact gradient wrt logits: (probs - targets) / bs
-                ce_loss = -float(np.mean(np.sum(targets * np.where(valid > 0.5, log_probs, 0.0), axis=1)))
-                d_logits = ((probs - targets) * valid / bs).astype(np.float32)
+                # Class-weighted cross-entropy loss and exact gradient wrt logits
+                bw = action_weights[ba]
+                w_sum = float(np.sum(bw)) + 1e-8
+                per_sample_ce = -np.sum(targets * np.where(valid > 0.5, log_probs, 0.0), axis=1)
+                ce_loss = float(np.sum(bw * per_sample_ce) / w_sum)
+                d_logits = (((probs - targets) * valid) * (bw[:, None] / w_sum)).astype(np.float32)
 
                 d_values = None
                 if returns is not None:

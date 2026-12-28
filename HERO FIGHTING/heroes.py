@@ -4290,6 +4290,17 @@ def player_selection(net_client=None):
             q_surf = global_vars.get_font(28).render("?", global_vars.TEXT_ANTI_ALIASING, gold)
             screen.blit(q_surf, (thumb_rect.centerx - q_surf.get_width() // 2, thumb_rect.centery - q_surf.get_height() // 2))
             h_name = "Random Hero"
+        elif (
+            not is_left
+            and global_vars.SINGLE_MODE_ACTIVE
+            and global_vars.active_net_client is None
+            and getattr(global_vars, 'BOT_AI_HERO', False)
+        ):
+            pygame.draw.rect(screen, (20, 45, 55), thumb_rect)
+            pygame.draw.rect(screen, cyan2, thumb_rect, 2)
+            ai_surf = global_vars.get_font(22).render("AI", global_vars.TEXT_ANTI_ALIASING, cyan2)
+            screen.blit(ai_surf, (thumb_rect.centerx - ai_surf.get_width() // 2, thumb_rect.centery - ai_surf.get_height() // 2))
+            h_name = "AI Counterpick"
         else:
             thumb = _get_hero_thumb(hero_cls, (56, 56))
             if thumb is not None:
@@ -4300,7 +4311,8 @@ def player_selection(net_client=None):
         tf = global_vars.get_font(15)
         nf = global_vars.get_font(18)
         screen.blit(tf.render(tag, global_vars.TEXT_ANTI_ALIASING, gold), (bx + 76, by + 8))
-        screen.blit(nf.render(h_name, global_vars.TEXT_ANTI_ALIASING, white), (bx + 76, by + 26))
+        _h_col = cyan2 if h_name == "AI Counterpick" else white
+        screen.blit(nf.render(h_name, global_vars.TEXT_ANTI_ALIASING, _h_col), (bx + 76, by + 26))
 
         if hide_items:
             screen.blit(tf.render("Items Hidden", global_vars.TEXT_ANTI_ALIASING, (170, 170, 185)), (bx + 76, by + 54))
@@ -4333,6 +4345,7 @@ def player_selection(net_client=None):
     immediate_run = IMMEDIATE_RUN # for dev option only
 
     from button import RectButton
+    ai_hero_p2_btn = RectButton((width/2), height*0.3, global_vars.FONT_PATH, int(height * 0.025), (0, 215, 255), "AI Hero")
     ai_items_p2_btn = RectButton((width/2), height*0.4, global_vars.FONT_PATH, int(height * 0.025), (0, 215, 255), "AI Items")
     all_items_button = RectButton((width/2), height*0.8, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "All Items")
     x2_bot = RectButton((width/2), height*0.5, global_vars.FONT_PATH, int(height * 0.025), (0, 255, 0), "2x Bot")
@@ -4436,8 +4449,14 @@ def player_selection(net_client=None):
                     else:
                         return 'back_to_menu'
 
-                # Single-player fun options (AI Items, All Items, 2x Bot)
+                # Single-player fun options (AI Hero, AI Items, All Items, 2x Bot)
                 if global_vars.SINGLE_MODE_ACTIVE:
+                    if _nc is None and ai_hero_p2_btn.is_clicked(event.pos) and player_2_choose:
+                        global_vars.BOT_AI_HERO = ai_hero_p2_btn.toggle(getattr(global_vars, 'BOT_AI_HERO', False))
+                        if global_vars.BOT_AI_HERO:
+                            global_vars.random_pick_p2 = False
+                            _clear_selectors(p2_select)
+                            PLAYER_2_SELECTED_HERO = None
                     if _nc is None and ai_items_p2_btn.is_clicked(event.pos) and player_2_choose:
                         global_vars.BOT_AI_ITEMS = ai_items_p2_btn.toggle(getattr(global_vars, 'BOT_AI_ITEMS', True))
                         if global_vars.BOT_AI_ITEMS:
@@ -4466,6 +4485,8 @@ def player_selection(net_client=None):
                     if random_p2.is_clicked(event.pos) and player_2_choose:
                         global_vars.random_pick_p2 = random_p2.toggle(global_vars.random_pick_p2)
                         if global_vars.random_pick_p2:
+                            if global_vars.SINGLE_MODE_ACTIVE and _nc is None:
+                                global_vars.BOT_AI_HERO = False
                             _clear_selectors(p2_select)
                             PLAYER_2_SELECTED_HERO = None
                     if random_p1_item.is_clicked(event.pos) and player_1_choose:
@@ -4601,7 +4622,15 @@ def player_selection(net_client=None):
 
 
         elif player_2_choose and (_nc is None or _nc.my_player_type == 2):
-            if global_vars.random_pick_p2:
+            _ai_hero_active = (
+                global_vars.SINGLE_MODE_ACTIVE
+                and _nc is None
+                and getattr(global_vars, 'BOT_AI_HERO', False)
+                and not global_vars.random_pick_p2
+            )
+            if _ai_hero_active:
+                create_title('AI COUNTERPICK', font, default_size, height * 0.1, modify_xpos=width*0.5)
+            elif global_vars.random_pick_p2:
                 create_title('RANDOM HERO', font, default_size, height * 0.1, modify_xpos=width*0.5)
             elif not go or PLAYER_2_SELECTED_HERO is None:
                 create_title('PLAYER 2', font, default_size, height * 0.1, modify_xpos=width*0.5)
@@ -4619,9 +4648,11 @@ def player_selection(net_client=None):
                     label="Player 1", show_ready=False
                 )
             
-            # Hard Bot Option (has all_items) & ML Counter-Itemizer toggle
+            # Hard Bot Option (has all_items) & ML Counterpick/Counter-Itemizer toggles
             if global_vars.SINGLE_MODE_ACTIVE:
                 if _nc is None:
+                    ai_hero_p2_btn.update(mouse_pos, getattr(global_vars, 'BOT_AI_HERO', False))
+                    ai_hero_p2_btn.draw(screen, global_vars.TEXT_ANTI_ALIASING)
                     ai_items_p2_btn.update(mouse_pos, getattr(global_vars, 'BOT_AI_ITEMS', True))
                     ai_items_p2_btn.draw(screen, global_vars.TEXT_ANTI_ALIASING)
                 all_items_button.update(mouse_pos, global_vars.all_items)
@@ -4639,6 +4670,8 @@ def player_selection(net_client=None):
                 selector.update(mouse_pos, eff_press_p2, p2_select, max_selected=1)
                 if not prev_sel_p2[id(selector)] and selector.selected:
                     global_vars.random_pick_p2 = False
+                    if global_vars.SINGLE_MODE_ACTIVE and _nc is None:
+                        global_vars.BOT_AI_HERO = False
 
             selected_p2_sel = None
             for selector in p2_select:
@@ -4649,7 +4682,7 @@ def player_selection(net_client=None):
                     PLAYER_2_SELECTED_HERO = selector.get_associated()
                     selector.set_position((75, height - (height * 0.07)))
 
-            go = (selected_p2_sel is not None) or global_vars.random_pick_p2
+            go = (selected_p2_sel is not None) or global_vars.random_pick_p2 or _ai_hero_active
 
             if go:
                 create_title(f"{item_page}", font, 0.5, height * 0.78, modify_xpos=width*0.24)
@@ -4853,7 +4886,30 @@ def player_selection(net_client=None):
 
                     else: # Local mode 
                         chosen_1 = random.choice(heroes) if (global_vars.random_pick_p1 or PLAYER_1_SELECTED_HERO is None) else PLAYER_1_SELECTED_HERO
-                        chosen_2 = random.choice(heroes) if (global_vars.random_pick_p2 or PLAYER_2_SELECTED_HERO is None) else PLAYER_2_SELECTED_HERO
+                        if global_vars.random_item_pick_p1:
+                            equipped_items.populate_random_items(MAX_ITEM)
+
+                        if (
+                            global_vars.SINGLE_MODE_ACTIVE
+                            and _nc is None
+                            and getattr(global_vars, 'BOT_AI_HERO', False)
+                            and not global_vars.random_pick_p2
+                        ):
+                            try:
+                                from bot_ml.itemizer import select_counter_hero
+                                _p1_item_names_for_hero = [it.get_associated().name for it in p1_items if it.is_selected()]
+                                _ai_hname, _ai_hreason = select_counter_hero(
+                                    player_hero=chosen_1,
+                                    player_item_names=_p1_item_names_for_hero,
+                                )
+                                chosen_2 = _hero_map.get(_ai_hname, random.choice(heroes))
+                                global_vars.BOT_AI_HERO_REASON = _ai_hreason
+                                print(f"[AI Hero] {_ai_hreason}")
+                            except Exception as _exc:
+                                print(f"[AI Hero] fallback to random ({_exc})")
+                                chosen_2 = random.choice(heroes)
+                        else:
+                            chosen_2 = random.choice(heroes) if (global_vars.random_pick_p2 or PLAYER_2_SELECTED_HERO is None) else PLAYER_2_SELECTED_HERO
                         PLAYER_1_SELECTED_HERO = chosen_1
                         PLAYER_2_SELECTED_HERO = chosen_2
                         for _sel in p1_select:
@@ -4887,9 +4943,6 @@ def player_selection(net_client=None):
                                 hero1.player = hero2 # modify hero1 live reference for hero2 to real referenced object
 
                         # === AUTO-EQUIP RANDOM OR ML COUNTER ITEMS BEFORE COLLECTING OR BUILDING GROUPS ===
-                        if global_vars.random_item_pick_p1:
-                            equipped_items.populate_random_items(MAX_ITEM)
-                        
                         if global_vars.random_item_pick_p2:
                             equipped_items_p2.populate_random_items(MAX_ITEM)
                         elif (

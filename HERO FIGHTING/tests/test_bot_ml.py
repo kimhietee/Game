@@ -361,7 +361,7 @@ class MLBotTests(unittest.TestCase):
             def _drive_human_steps(start_frame: int, n_decisions: int = 36):
                 opp.mana = opp.max_mana
                 opp.health = opp.max_health
-                opp.x_pos = 340.0
+                opp.x_pos = 760.0
                 for d in range(n_decisions):
                     for atk in opp.attacks:
                         atk.last_used_time = -999999
@@ -433,6 +433,94 @@ class MLBotTests(unittest.TestCase):
             self.assertIn("human_bc_loss", out)
             self.assertGreaterEqual(int(opp_net.metadata.get("human_imitation_matches", 0)), im_before + 1)
             self.assertFalse(np.allclose(w_guard, opp_net.params["W1"]))
+
+    def test_07_range_mask_class_bc_and_ai_counter_hero(self):
+        from bot_ml.features import (
+            ACTION_ADVANCE,
+            ACTION_BASIC_ATTACK,
+            ACTION_SKILL1,
+            ACTION_SKILL2,
+            ACTION_SKILL3,
+            ACTION_SKILL4,
+            build_action_mask,
+        )
+        from bot_ml.itemizer import select_counter_hero
+
+        # 1. Range-aware action mask: Fire_Wizard out-of-range vs in-range
+        fw = heroes.Fire_Wizard(2, [])
+        opp = heroes.Phantom_Assassin(1, [fw])
+        fw.enemy = [opp]
+        fw.target = opp
+        fw.mana = fw.max_mana
+        fw.x_pos = 800.0
+        opp.x_pos = 200.0  # dx = 600 -> beyond Fire_Wizard basic (108+45) and max skill (280+60)
+        mask_far = build_action_mask(fw, opp, hero_name="Fire_Wizard")
+        self.assertEqual(mask_far[ACTION_BASIC_ATTACK], 0.0)
+        self.assertEqual(mask_far[ACTION_SKILL1], 0.0)
+        self.assertEqual(mask_far[ACTION_SKILL2], 0.0)
+        self.assertEqual(mask_far[ACTION_SKILL3], 0.0)
+        self.assertEqual(mask_far[ACTION_SKILL4], 0.0)
+
+        opp.x_pos = 720.0  # dx = 80 -> inside basic & all 4 skills
+        mask_near = build_action_mask(fw, opp, hero_name="Fire_Wizard")
+        self.assertEqual(mask_near[ACTION_BASIC_ATTACK], 1.0)
+        self.assertEqual(mask_near[ACTION_SKILL1], 1.0)
+        self.assertEqual(mask_near[ACTION_SKILL2], 1.0)
+        self.assertEqual(mask_near[ACTION_SKILL3], 1.0)
+        self.assertEqual(mask_near[ACTION_SKILL4], 1.0)
+
+        # Buff/heal/stealth/dash never range-blocked at dx = 900
+        for cls, slot in (
+            (heroes.Forest_Ranger, ACTION_SKILL1),
+            (heroes.Chthulu, ACTION_SKILL1),
+            (heroes.Water_Princess, ACTION_SKILL3),
+            (heroes.Yurei, ACTION_SKILL4),
+            (heroes.Wind_Hashashin, ACTION_SKILL1),
+        ):
+            h = cls(2, [])
+            h.mana = h.max_mana
+            h.x_pos = 1050.0
+            opp.x_pos = 150.0
+            m = build_action_mask(h, opp)
+            self.assertEqual(m[slot], 1.0, f"{cls.__name__} non-offensive skill blocked at far range")
+
+        # PA S4 (min_r=150) deadzone at dx=40 vs valid at dx=220
+        pa = heroes.Phantom_Assassin(2, [])
+        pa.mana = pa.max_mana
+        pa.x_pos = 500.0
+        opp.x_pos = 460.0  # dx = 40 < 150 - 45
+        self.assertEqual(build_action_mask(pa, opp, hero_name="Phantom_Assassin")[ACTION_SKILL4], 0.0)
+        opp.x_pos = 280.0  # dx = 220 in [105, 405]
+        self.assertEqual(build_action_mask(pa, opp, hero_name="Phantom_Assassin")[ACTION_SKILL4], 1.0)
+
+        # 2. Class-balanced BC learns minority BASIC_ATTACK even when ADVANCE dominates 90% of samples
+        rng = np.random.default_rng(7)
+        net = ActorCriticNet(OBS_DIM, ACTION_DIM, hidden1=64, hidden2=64, seed=7)
+        trainer = PPOTrainer(net, lr=5e-3)
+        n_adv, n_bas = 90, 10
+        obs_bc = np.zeros((n_adv + n_bas, OBS_DIM), dtype=np.float32)
+        obs_bc[:n_adv, 0] = -1.0
+        obs_bc[n_adv:, 0] = 1.0
+        act_bc = np.array([ACTION_ADVANCE] * n_adv + [ACTION_BASIC_ATTACK] * n_bas, dtype=np.int64)
+        mask_bc = np.zeros((n_adv + n_bas, ACTION_DIM), dtype=np.float32)
+        mask_bc[:, ACTION_ADVANCE] = 1.0
+        mask_bc[:, ACTION_BASIC_ATTACK] = 1.0
+        trainer.bc_update(obs_bc, act_bc, mask_bc, epochs=12, batch_size=32, class_balance=True, rng=rng)
+        logits_bas, _, _ = net.forward(obs_bc[n_adv:])
+        probs_bas, _ = masked_log_softmax(logits_bas, mask_bc[n_adv:])
+        self.assertGreater(float(np.mean(probs_bas[:, ACTION_BASIC_ATTACK])), 0.70)
+
+        # 3. AI Hero counterpicker across all 9 heroes
+        for hname in HERO_NAMES:
+            pick, reason = select_counter_hero(hname, player_item_names=["Elixir"], rng=rng)
+            self.assertIn(pick, HERO_NAMES)
+            self.assertNotEqual(pick, hname)
+            self.assertIn("AI Counterpick:", reason)
+
+        pa_cnt, _ = select_counter_hero("Phantom_Assassin", deterministic=False, rng=rng)
+        self.assertIn(pa_cnt, ("Fire_Knight", "Chthulu", "Water_Princess"))
+        fk_cnt, _ = select_counter_hero("Fire_Knight", deterministic=False, rng=rng)
+        self.assertIn(fk_cnt, ("Forest_Ranger", "Water_Princess", "Yurei", "Wanderer_Magician"))
 
 
 if __name__ == "__main__":

@@ -67,6 +67,8 @@ BOT_AI_MODE = 'ml'          # 'ml' (Neural PPO Bot) or 'legacy' (rule-based Bot)
 BOT_ONLINE_LEARNING = True  # Continual online learning after Single Player matches (off in Dev Mode)
 BOT_AI_ITEMS = True         # Single Player: ML counter-itemization based on P1 hero & P1 items
 BOT_AI_ITEM_REASON = ""     # Latest AI counter-build explanation summary
+BOT_AI_HERO = False         # Single Player: AI counterpicks P2 hero based on P1 hero & P1 items
+BOT_AI_HERO_REASON = ""     # Latest AI counterpick explanation summary
 ACTIVE_CUBES = []           # Live falling bonus cubes exposed to ML Bot awareness
 
 ENABLE_UNIVERSAL_DASH = False

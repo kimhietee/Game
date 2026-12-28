@@ -12,7 +12,7 @@ Components:
 """
 
 from bot_ml.hero_profiles import HERO_NAMES, HERO_TO_IDX
-from bot_ml.itemizer import MLItemizer, get_itemizer
+from bot_ml.itemizer import MLItemizer, get_itemizer, select_counter_hero
 from bot_ml.controller import MLBotController, get_combat_model, notify_single_player_match_end
 from bot_ml.player_profiler import HumanGameplayRecorder, OpponentBehaviorTracker
 
@@ -21,6 +21,7 @@ __all__ = [
     "HERO_TO_IDX",
     "MLItemizer",
     "get_itemizer",
+    "select_counter_hero",
     "MLBotController",
     "get_combat_model",
     "notify_single_player_match_end",

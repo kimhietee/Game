@@ -373,11 +373,11 @@ class EnemyAbilityRunner:
             if not targets:
                 return False
             on_hit = {
-                "burn_dmg": float(cfg.get("burn_dmg", 0.0)),
+                "burn_dmg": round(float(cfg.get("burn_dmg", 0.0)) * dmg_scale, 2),
                 "slow_rate": float(cfg.get("slow_rate", 0.65)),
                 "slow_duration_ms": int(cfg.get("slow_duration_ms", 0)),
                 "gw_duration_ms": int(cfg.get("gw_duration_ms", 0)),
-                "gw_dps": float(cfg.get("gw_dps", 2.0)),
+                "gw_dps": round(float(cfg.get("gw_dps", 2.0)) * dmg_scale, 2),
             }
             global_vars.attack_display.add(proj_cls(
                 x=spawn_x,
@@ -412,7 +412,10 @@ class EnemyAbilityRunner:
             return True
 
         if kind == "shield_guard":
-            amt = float(cfg.get("shield_amount", 20.0))
+            base_amt = float(cfg.get("shield_amount", 22.0))
+            is_boss = bool(getattr(self.owner, "is_boss", False))
+            pct = float(cfg.get("boss_shield_hp_pct", 0.09) if is_boss else cfg.get("shield_hp_pct", 0.18))
+            amt = max(base_amt, round(float(self.owner.max_health) * pct, 1))
             dur = int(cfg.get("duration_ms", 3000))
             dr = float(cfg.get("damage_reduce", 0.35))
             self.owner.take_temp_hp(amt)
@@ -422,7 +425,9 @@ class EnemyAbilityRunner:
 
         if kind == "ally_heal":
             rad = float(cfg.get("radius", 320.0))
-            amt = float(cfg.get("heal_amount", 18.0))
+            base_amt = float(cfg.get("heal_amount", 18.0))
+            reg_pct = float(cfg.get("heal_hp_pct", 0.14))
+            boss_pct = float(cfg.get("boss_heal_hp_pct", 0.05))
             pool = list(allies or [])
             if self.owner not in pool:
                 pool.append(self.owner)
@@ -435,6 +440,8 @@ class EnemyAbilityRunner:
             if not wounded:
                 return False
             for ally in wounded:
+                pct = boss_pct if getattr(ally, "is_boss", False) else reg_pct
+                amt = max(base_amt, round(float(ally.max_health) * pct, 1))
                 ally.take_heal(amt)
             return True
 
@@ -449,10 +456,11 @@ class EnemyAbilityRunner:
                 return False
             count = min(avail, max(1, int(cfg.get("summon_count", 2))))
             stype = str(cfg.get("summon_type", "GreenSlime"))
+            max_x = float(getattr(self.owner, "arena_width", global_vars.width)) - 40.0
             for i in range(count):
-                offset = -65 if i % 2 == 0 else 65
-                sx = max(40.0, min(float(global_vars.width) - 40.0, self.owner.x_pos + offset * (1 + i // 2)))
-                minion = cb(stype, sx, self.owner.y_pos, hp_mult=0.8, dmg_mult=0.85)
+                offset = -75 if i % 2 == 0 else 75
+                sx = max(40.0, min(max_x, self.owner.x_pos + offset * (1 + i // 2)))
+                minion = cb(stype, sx, self.owner.y_pos, hp_mult=0.75, dmg_mult=0.80)
                 if minion is not None:
                     self._summoned_refs.append(minion)
             return count > 0

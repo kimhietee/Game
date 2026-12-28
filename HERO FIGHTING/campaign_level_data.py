@@ -210,58 +210,85 @@ _FALLBACK_UPGRADES_CONFIG = {
         {
             "id": "max_hp",
             "label": "Max Health",
-            "short_desc": "+10% & +15 Max HP / pt",
-            "max_rank": 15,
-            "effects": {"hp_per": 0.10, "hp_flat": 15.0},
+            "short_desc": "+6% & +6 Max HP / pt",
+            "icon": "assets/icons/hp bonus.png",
+            "max_rank": 10,
+            "effects": {"hp_per": 0.06, "hp_flat": 6.0},
         },
         {
             "id": "attack_dmg",
             "label": "Attack Damage",
-            "short_desc": "+8% & +1.2 Basic ATK / pt",
-            "max_rank": 15,
-            "effects": {"atk_per": 0.08, "atk_flat": 1.2},
+            "short_desc": "+4.5% & +0.4 ATK / pt",
+            "icon": "assets/icons/atk dmg icon.png",
+            "max_rank": 10,
+            "effects": {"atk_per": 0.045, "atk_flat": 0.4},
         },
         {
             "id": "spell_power",
             "label": "Spell Power",
-            "short_desc": "+8% Spell Power / pt",
-            "max_rank": 15,
-            "effects": {"spell_power_per": 0.08},
+            "short_desc": "+14% Spell Power / pt",
+            "icon": "assets/item icons/new items/2 Icons with back/Icons_24.png",
+            "max_rank": 10,
+            "effects": {"spell_power_per": 0.14},
         },
         {
             "id": "mana_regen",
             "label": "Mana & Regen",
-            "short_desc": "+10% Mana, +12% Regen / pt",
-            "max_rank": 15,
-            "effects": {"mana_per": 0.10, "mana_regen_per": 0.12},
+            "short_desc": "+8% Mana, +10% Regen / pt",
+            "icon": "assets/icons/mana bonus.png",
+            "max_rank": 10,
+            "effects": {"mana_per": 0.08, "mana_regen_per": 0.10},
         },
         {
             "id": "speed_as",
             "label": "Move & Atk Spd",
-            "short_desc": "+4% Move Spd, +12 AS / pt",
-            "max_rank": 15,
-            "effects": {"move_speed_per": 0.04, "atk_speed_flat": 12.0},
+            "short_desc": "+2.5% MS, +7 AS / pt",
+            "icon": "assets/item icons/in use/Icons_11.png",
+            "max_rank": 10,
+            "effects": {"move_speed_per": 0.025, "atk_speed_flat": 7.0},
         },
         {
             "id": "defense",
             "label": "Defense / DR",
-            "short_desc": "+4% DR (55% cap), +0.5/s HP / pt",
-            "max_rank": 12,
-            "effects": {"dmg_reduce_per": 0.04, "hp_regen_flat": 0.5},
+            "short_desc": "+2.5% DR (40% cap), +0.35/s HP",
+            "icon": "assets/item icons/2 Icons with back/Icons_21.png",
+            "max_rank": 10,
+            "effects": {"dmg_reduce_per": 0.025, "hp_regen_flat": 0.35},
         },
         {
             "id": "special_cdr",
             "label": "Special & CDR",
-            "short_desc": "+10% SP Gain, +4% CDR / pt",
-            "max_rank": 12,
-            "effects": {"sp_increase_per": 0.10, "cd_reduce_per": 0.04},
+            "short_desc": "+8% SP, +2.5% CDR (45% cap)",
+            "icon": "assets/icons/special bonus.png",
+            "max_rank": 10,
+            "effects": {"sp_increase_per": 0.08, "cd_reduce_per": 0.025},
         },
     ],
     "item_forge": {
-        "bonus_scale_per_rank": 0.18,
-        "default_max_rank": 5,
+        "bonus_scale_per_rank": 0.15,
+        "spell_scale_per_rank": 0.24,
+        "volatile_scale_per_rank": 0.08,
+        "cooldown_reduce_per_rank": 0.03,
+        "default_max_rank": 6,
+        "volatile_types": [
+            "crit_chance_per", "crit_dmg_per", "lifesteal_per", "spell_lifesteal_per",
+            "execute_basic_atk", "outgoing_damage_per", "cd_reduce_per", "mana_reduce_per",
+            "dmg_reduce_per", "max_hp_on_hit", "dr_pierce_per", "shatter_cleaver",
+            "shatter_cleaver_base", "heal_received_per", "mana_restore_per",
+        ],
+        "spell_types": ["spell_power_per", "spell_dmg_per"],
         "drawback_types": ["dmg_increase_per", "health_cost_per"],
-        "non_scaling_types": ["immortality", "spawn_flame", "disable_guard"],
+        "non_scaling_types": ["immortality", "spawn_flame", "disable_guard", "unbound_shackle"],
+        "campaign_caps": {
+            "dmg_reduce_per": 0.40,
+            "cd_reduce_per": 0.45,
+            "mana_reduce_per": 0.45,
+            "crit_chance_per": 0.65,
+            "crit_dmg_per": 2.00,
+            "lifesteal_per": 0.32,
+            "spell_lifesteal_per": 0.28,
+            "attack_speed": 480.0,
+        },
     },
 }
 
@@ -792,10 +819,19 @@ def normalize_level_data(raw: dict, normalize_anchor: bool = False) -> dict:
     except (TypeError, ValueError):
         item_pts_gain = 0
 
+    raw_shared_pts = d.get("upgrade_points_gain", None)
+    if raw_shared_pts is not None:
+        try:
+            shared_pts_gain = int(_clamp(int(round(float(raw_shared_pts))), 0, 50))
+        except (TypeError, ValueError):
+            shared_pts_gain = max(hero_pts_gain, item_pts_gain)
+    else:
+        shared_pts_gain = max(hero_pts_gain, item_pts_gain)
+
     try:
-        max_forge_rank = int(_clamp(int(round(float(d.get("max_item_upgrade_rank", 5)))), 1, 15))
+        max_forge_rank = int(_clamp(int(round(float(d.get("max_item_upgrade_rank", 6)))), 1, 15))
     except (TypeError, ValueError):
-        max_forge_rank = 5
+        max_forge_rank = 6
 
     raw_hsb = d.get("hero_stat_bonuses")
     hero_stat_bonuses = {}
@@ -887,6 +923,7 @@ def normalize_level_data(raw: dict, normalize_anchor: bool = False) -> dict:
         "parallax_speed": p_speed,
         "max_item_slots": max_slots,
         "max_ability_items": max_abilities,
+        "upgrade_points_gain": shared_pts_gain,
         "hero_upgrade_points_gain": hero_pts_gain,
         "item_upgrade_points_gain": item_pts_gain,
         "max_item_upgrade_rank": max_forge_rank,
@@ -904,13 +941,16 @@ def normalize_level_data(raw: dict, normalize_anchor: bool = False) -> dict:
 
 def compute_cumulative_upgrade_points(level_id: int, levels_map: dict) -> dict:
     """
-    Sum Hero & Item upgrade point gains across all levels with ID <= level_id.
-    Allows e.g. Level 1 = 0 pts, Level 2 = +1 (1 total), Level 3 = +1 (2 total),
-    working identically whether unlocked progressively or via Unlock All Levels.
+    Sum centralized Upgrade Points (and legacy per-bucket Hero/Item point gains)
+    across all levels with ID <= level_id.
+    Allows e.g. Level 1 = 0 pts, Level 2 = +1 (1 total), working identically
+    whether unlocked progressively or via Unlock All Levels.
     """
     target_id = int(level_id)
+    total_shared = 0
     total_hero = 0
     total_item = 0
+    gain_here_shared = 0
     gain_here_h = 0
     gain_here_i = 0
 
@@ -923,13 +963,19 @@ def compute_cumulative_upgrade_points(level_id: int, levels_map: dict) -> dict:
             continue
         h_gain = max(0, int(cfg.get("hero_upgrade_points_gain", 0) or 0))
         i_gain = max(0, int(cfg.get("item_upgrade_points_gain", 0) or 0))
+        raw_s = cfg.get("upgrade_points_gain", None)
+        s_gain = max(0, int(raw_s or 0)) if raw_s is not None else max(h_gain, i_gain)
+        total_shared += s_gain
         total_hero += h_gain
         total_item += i_gain
         if lid == target_id:
+            gain_here_shared = s_gain
             gain_here_h = h_gain
             gain_here_i = i_gain
 
     return {
+        "total_points": total_shared,
+        "points_gain": gain_here_shared,
         "hero_points": total_hero,
         "item_points": total_item,
         "hero_gain": gain_here_h,

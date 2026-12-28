@@ -21,13 +21,14 @@ import campaign_level_data as cld
 
 
 # Piecewise linear anchors for level_enemy_mults: (level_id, hp_mult, dmg_mult, spd_mult)
+# Tuned for Approach 1 (8 max item slots, 3 ability items, +6 max forge, 44 shared pts).
 _MULT_ANCHORS = (
     (1, 1.00, 1.00, 1.00),
-    (2, 1.00, 1.00, 1.00),
-    (10, 1.35, 1.18, 1.05),
-    (20, 1.85, 1.42, 1.12),
-    (30, 2.70, 1.78, 1.20),
-    (40, 4.20, 2.35, 1.30),
+    (2, 1.05, 1.02, 1.00),
+    (10, 1.75, 1.32, 1.05),
+    (20, 2.90, 1.72, 1.10),
+    (30, 4.20, 2.15, 1.16),
+    (40, 5.50, 2.60, 1.22),
 )
 
 _REWARD_CYCLE = ("hp", "mana", "shield", "damage", "special")
@@ -51,39 +52,37 @@ def compute_level_enemy_mults(lid: int) -> dict:
 
 
 def compute_point_gain(lid: int) -> int:
-    """Symmetric Hero & Item upgrade point gain per level (totals 68 at Level 40)."""
+    """Centralized Upgrade Point gain per level (totals 44 shared points at Level 40)."""
     if lid <= 1:
         return 0
-    if lid == 10:
-        return 2
-    if lid == 15:
-        return 2
-    if lid in (20, 25, 30, 35):
-        return 3
-    if lid == 40:
-        return 4
-    if lid >= 21:
+    if lid in (10, 20, 30, 35, 40):
         return 2
     return 1
 
 
 def compute_slot_and_forge_caps(lid: int) -> tuple[int, int, int]:
     """Return (max_item_slots, max_ability_items, max_item_upgrade_rank) for level `lid`."""
-    if lid <= 5:
-        return 4, 2, 3
+    if lid <= 4:
+        return 4, 2, 1
+    if lid <= 6:
+        return 4, 2, 2
     if lid <= 10:
-        return 5, 2, 4
-    if lid <= 15:
-        return 6, 3, 5
+        return 5, 2, 2
+    if lid <= 14:
+        return 5, 2, 3
+    if lid <= 18:
+        return 6, 2, 3
     if lid <= 20:
-        return 7, 3, 6
-    if lid <= 25:
-        return 8, 4, 7
+        return 6, 2, 4
+    if lid <= 22:
+        return 6, 3, 4
+    if lid <= 26:
+        return 7, 3, 4
     if lid <= 30:
-        return 9, 4, 8
-    if lid <= 35:
-        return 9, 5, 9
-    return 10, 5, 10
+        return 7, 3, 5
+    if lid <= 34:
+        return 8, 3, 5
+    return 8, 3, 6
 
 
 def compute_parallax_speed(arena_w: int, bg_attr: str) -> float:
@@ -262,33 +261,36 @@ def _populate_wave(
     extra_enemies: list[dict] | None = None,
 ) -> dict:
     enemies = []
-    flanks = (0.86, 0.72, 0.14, 0.90, 0.62, 0.22, 0.80, 0.34, 0.92, 0.10)
+    # Well-spread alternating flanks across the full arena so packs never clump at spawn
+    flanks = (0.86, 0.14, 0.72, 0.26, 0.92, 0.08, 0.62, 0.36, 0.80, 0.20)
     for i in range(count):
         etype = roster[i % len(roster)]
         is_el = bool(elite_every and (i % elite_every == elite_every - 1))
         frac = flanks[i % len(flanks)]
-        delay = (i * stagger_ms) % 9600
+        delay = i * stagger_ms
         enemies.append(_enemy(
             etype, frac, aw, delay,
             hp=hp_boost * (1.2 if is_el else 1.0),
-            dmg=dmg_boost * (1.15 if is_el else 1.0),
+            dmg=dmg_boost * (1.12 if is_el else 1.0),
             speed=spd_boost,
             elite=is_el,
         ))
     if extra_enemies:
         enemies.extend(extra_enemies)
+    enemies.sort(key=lambda e: int(e.get("delay", 0)))
     reward = _REWARD_CYCLE[wave_idx % len(_REWARD_CYCLE)]
     return {"name": wave_name, "reward": reward, "enemies": enemies}
 
 
 # Stage specifications for Levels 3..40 (Levels 1 & 2 load directly from built-in templates)
+# Boss & Mini-Boss stages use dedicated climax waves with curated timed escorts.
 _STAGE_SPECS = [
     # ── Page 1: Act I (L3..10) ──
     {
         "id": 3, "title": "LEVEL 3: WINDY MEADOW", "short_name": "WINDY MEADOW",
         "environment": "Windy Meadow", "bg_attr": "nature_frames",
         "difficulty": "EASY", "stars": 1, "arena_w": 1280, "theme": "tiered",
-        "waves": 3, "base_per_wave": 9, "stagger": 880,
+        "waves": 3, "base_per_wave": 6, "stagger": 1050,
         "roster": ["GreenSlime", "GroundMonk", "ForestRangerEnemy", "GreenSlime"],
         "tag": "Slime Swarm & Forest Archers",
     },
@@ -296,7 +298,7 @@ _STAGE_SPECS = [
         "id": 4, "title": "LEVEL 4: CASCADE VALLEY", "short_name": "CASCADE VALLEY",
         "environment": "Cascade Valley", "bg_attr": "waterfall_day_bg",
         "difficulty": "EASY", "stars": 1, "arena_w": 1280, "theme": "tiered",
-        "waves": 3, "base_per_wave": 10, "stagger": 850,
+        "waves": 3, "base_per_wave": 7, "stagger": 1020,
         "roster": ["CrystalMauler", "BlueWitch", "TideAcolyte", "ForestRangerEnemy"],
         "tag": "Frost Slows & Acolyte Healing",
     },
@@ -304,16 +306,21 @@ _STAGE_SPECS = [
         "id": 5, "title": "LEVEL 5: ANCIENT WOODS", "short_name": "ANCIENT WOODS",
         "environment": "Ancient Woods", "bg_attr": "trees_bg",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1760, "theme": "tiered",
-        "waves": 3, "base_per_wave": 10, "stagger": 820, "elite_every": 5,
+        "waves": 3, "base_per_wave": 7, "stagger": 980, "elite_every": 5,
         "roster": ["ForestRangerEnemy", "GroundMonk", "MetalBladekeeper", "GreenSlime"],
-        "miniboss": ("MetalBladekeeper", "Vanguard Kael", 1.28, 2.2, 1.25, ["dash_strike"]),
+        "miniboss": ("MetalBladekeeper", "Vanguard Kael", 1.28, 2.0, 1.20, ["dash_strike"]),
+        "boss_escorts": [
+            ("ForestRangerEnemy", 0.14, 3000, False),
+            ("ForestRangerEnemy", 0.90, 7500, False),
+            ("GroundMonk",        0.22, 12000, False),
+        ],
         "tag": "Mini-Boss: Vanguard Kael (1760px)",
     },
     {
         "id": 6, "title": "LEVEL 6: MOONLIT FALLS", "short_name": "MOONLIT FALLS",
         "environment": "Moonlit Falls", "bg_attr": "smooth_waterfall_night_bg",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1280, "theme": "moving_bridge",
-        "waves": 3, "base_per_wave": 10, "stagger": 800, "elite_every": 5,
+        "waves": 3, "base_per_wave": 7, "stagger": 960, "elite_every": 5,
         "roster": ["WraithEnemy", "BlueWitch", "GreenSlime", "GroundMonk"],
         "tag": "Moving Bridge & Snare Runes",
     },
@@ -321,7 +328,7 @@ _STAGE_SPECS = [
         "id": 7, "title": "LEVEL 7: MOSSY CAVERN", "short_name": "MOSSY CAVERN",
         "environment": "Mossy Cavern", "bg_attr": "mossy_parallax",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1920, "theme": "cavern_cover",
-        "waves": 3, "base_per_wave": 11, "stagger": 780, "elite_every": 4,
+        "waves": 3, "base_per_wave": 8, "stagger": 940, "elite_every": 4,
         "roster": ["CrystalMauler", "CinderJuggernaut", "TideAcolyte", "MagmaSlime"],
         "tag": "Multi-Layer Parallax & Breakable Cover",
     },
@@ -329,7 +336,7 @@ _STAGE_SPECS = [
         "id": 8, "title": "LEVEL 8: MISTY MONSOON", "short_name": "MISTY MONSOON",
         "environment": "Misty Monsoon", "bg_attr": "smooth_waterfall_rainy_bg",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1280, "theme": "bouncy_aerial",
-        "waves": 4, "base_per_wave": 9, "stagger": 760, "elite_every": 4,
+        "waves": 4, "base_per_wave": 7, "stagger": 920, "elite_every": 4,
         "roster": ["GaleStalker", "ArcaneWizard", "GroundMonk", "ForestRangerEnemy"],
         "tag": "Bouncy Pads & Gale Flankers",
     },
@@ -337,7 +344,7 @@ _STAGE_SPECS = [
         "id": 9, "title": "LEVEL 9: HIGHLAND RIDGE", "short_name": "HIGHLAND RIDGE",
         "environment": "Highland Ridge", "bg_attr": "mountains_bg",
         "difficulty": "HARD", "stars": 3, "arena_w": 1920, "theme": "slippery_ridge",
-        "waves": 4, "base_per_wave": 10, "stagger": 740, "elite_every": 4,
+        "waves": 4, "base_per_wave": 7, "stagger": 900, "elite_every": 4,
         "roster": ["CinderJuggernaut", "ArcaneWizard", "MetalBladekeeper", "TideAcolyte"],
         "tag": "Slippery Ledges & Armored Vanguard",
     },
@@ -345,9 +352,15 @@ _STAGE_SPECS = [
         "id": 10, "title": "LEVEL 10: SHRINE OF THE SLIME TYRANT", "short_name": "SLIME SHRINE",
         "environment": "Ancient Shrine Glade", "bg_attr": "gif_zelda",
         "difficulty": "HARD", "stars": 3, "arena_w": 1920, "theme": "citadel", "is_boss": True,
-        "waves": 4, "base_per_wave": 9, "stagger": 740, "elite_every": 4,
+        "waves": 4, "base_per_wave": 7, "stagger": 920, "elite_every": 4,
         "roster": ["GreenSlime", "MagmaSlime", "BlueWitch", "TideAcolyte"],
-        "boss": ("DemonSlimeBoss", "Swamp Sovereign", 1.0, 1.35, 1.1, ["ground_slam", "summon_minions", "ground_slow"]),
+        "boss": ("DemonSlimeBoss", "Swamp Sovereign", 1.0, 1.45, 1.12, ["ground_slam", "summon_minions", "ground_slow"]),
+        "boss_escorts": [
+            ("TideAcolyte", 0.92, 4000, False),
+            ("BlueWitch",   0.12, 9500, False),
+            ("MagmaSlime",  0.20, 15500, False),
+            ("GreenSlime",  0.88, 21000, False),
+        ],
         "tag": "Act I Boss: Swamp Sovereign",
     },
 
@@ -356,7 +369,7 @@ _STAGE_SPECS = [
         "id": 11, "title": "LEVEL 11: SUNSET HORIZON", "short_name": "SUNSET HORIZON",
         "environment": "Sunset Horizon", "bg_attr": "sunset_bg",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1600, "theme": "tiered",
-        "waves": 4, "base_per_wave": 10, "stagger": 740, "elite_every": 4,
+        "waves": 4, "base_per_wave": 7, "stagger": 900, "elite_every": 4,
         "roster": ["MagmaSlime", "ArcaneWizard", "ForestRangerEnemy", "GroundMonk"],
         "tag": "Pyro Barrage & Blazing Slimes",
     },
@@ -364,7 +377,7 @@ _STAGE_SPECS = [
         "id": 12, "title": "LEVEL 12: EMERALD RUINS", "short_name": "EMERALD RUINS",
         "environment": "Emerald Aura Ruins", "bg_attr": "green_bg",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1280, "theme": "cavern_cover",
-        "waves": 4, "base_per_wave": 10, "stagger": 720, "elite_every": 4,
+        "waves": 4, "base_per_wave": 7, "stagger": 880, "elite_every": 4,
         "roster": ["GaleStalker", "WraithEnemy", "TideAcolyte", "GreenSlime"],
         "tag": "Venom Darts & Root Ambush",
     },
@@ -372,7 +385,7 @@ _STAGE_SPECS = [
         "id": 13, "title": "LEVEL 13: STORMY CASCADE", "short_name": "STORMY CASCADE",
         "environment": "Stormy Cascade", "bg_attr": "waterfall_rainy_bg",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1920, "theme": "slippery_ridge",
-        "waves": 4, "base_per_wave": 10, "stagger": 720, "elite_every": 4,
+        "waves": 4, "base_per_wave": 7, "stagger": 880, "elite_every": 4,
         "roster": ["BlueWitch", "NeonPhantom", "CrystalMauler", "ForestRangerEnemy"],
         "tag": "Rain-Slick Stone & Cyber Strikes",
     },
@@ -380,7 +393,7 @@ _STAGE_SPECS = [
         "id": 14, "title": "LEVEL 14: AZURE SANCTUM", "short_name": "AZURE SANCTUM",
         "environment": "Azure Blade Sanctum", "bg_attr": "blue_bg",
         "difficulty": "HARD", "stars": 3, "arena_w": 1600, "theme": "moving_bridge",
-        "waves": 4, "base_per_wave": 11, "stagger": 690, "elite_every": 3,
+        "waves": 4, "base_per_wave": 8, "stagger": 860, "elite_every": 4,
         "roster": ["MetalBladekeeper", "NeonPhantom", "BlueWitch", "GroundMonk"],
         "tag": "High-Speed Dash Duelists",
     },
@@ -388,16 +401,21 @@ _STAGE_SPECS = [
         "id": 15, "title": "LEVEL 15: MAGMA CHAMBER", "short_name": "MAGMA CHAMBER",
         "environment": "Magma Chamber", "bg_attr": "lava_bg",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "cavern_cover",
-        "waves": 4, "base_per_wave": 11, "stagger": 690, "elite_every": 3,
+        "waves": 4, "base_per_wave": 8, "stagger": 860, "elite_every": 4,
         "roster": ["MagmaSlime", "ArcaneWizard", "CinderJuggernaut", "CrystalMauler"],
-        "miniboss": ("CinderJuggernaut", "Pyre Warden", 1.35, 2.4, 1.3, ["shield_guard", "ground_slam", "fireball"]),
+        "miniboss": ("CinderJuggernaut", "Pyre Warden", 1.35, 2.2, 1.25, ["shield_guard", "ground_slam", "fireball"]),
+        "boss_escorts": [
+            ("ArcaneWizard", 0.92, 3500, False),
+            ("MagmaSlime",   0.14, 8500, False),
+            ("ArcaneWizard", 0.12, 14000, False),
+        ],
         "tag": "Mini-Boss: Pyre Warden (2240px)",
     },
     {
         "id": 16, "title": "LEVEL 16: VAST PIXEL CANYON", "short_name": "PIXEL CANYON",
         "environment": "Vast Pixel Canyon", "bg_attr": "bonus_bg_5",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 2400, "theme": "gauntlet",
-        "waves": 4, "base_per_wave": 12, "stagger": 670, "elite_every": 3,
+        "waves": 4, "base_per_wave": 8, "stagger": 860, "elite_every": 4,
         "roster": ["ForestRangerEnemy", "GaleStalker", "CinderJuggernaut", "MagmaSlime"],
         "tag": "2400px Scrolling Canyon Gauntlet",
     },
@@ -405,7 +423,7 @@ _STAGE_SPECS = [
         "id": 17, "title": "LEVEL 17: PIXEL HORIZON I", "short_name": "PIXEL HORIZON I",
         "environment": "Pixel Horizon I", "bg_attr": "pixel_bg_1",
         "difficulty": "HARD", "stars": 3, "arena_w": 1600, "theme": "citadel",
-        "waves": 4, "base_per_wave": 11, "stagger": 660, "elite_every": 3,
+        "waves": 4, "base_per_wave": 8, "stagger": 840, "elite_every": 3,
         "roster": ["ArcaneWizard", "BlueWitch", "WraithEnemy", "TideAcolyte"],
         "tag": "Arcane & Hex Caster Conclave",
     },
@@ -413,7 +431,7 @@ _STAGE_SPECS = [
         "id": 18, "title": "LEVEL 18: TWILIGHT FALLS", "short_name": "TWILIGHT FALLS",
         "environment": "Twilight Falls", "bg_attr": "waterfall_night_bg",
         "difficulty": "HARD", "stars": 3, "arena_w": 1920, "theme": "bouncy_aerial",
-        "waves": 4, "base_per_wave": 12, "stagger": 650, "elite_every": 3,
+        "waves": 4, "base_per_wave": 8, "stagger": 840, "elite_every": 3,
         "roster": ["NeonPhantom", "GaleStalker", "MetalBladekeeper", "WraithEnemy"],
         "tag": "Nocturnal Flankers & Venom",
     },
@@ -421,7 +439,7 @@ _STAGE_SPECS = [
         "id": 19, "title": "LEVEL 19: CRIMSON SKY OVERLOOK", "short_name": "CRIMSON OVERLOOK",
         "environment": "Crimson Sky Panorama", "bg_attr": "gif_anime_aesthetic",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "tiered",
-        "waves": 5, "base_per_wave": 11, "stagger": 640, "elite_every": 3,
+        "waves": 5, "base_per_wave": 8, "stagger": 820, "elite_every": 3,
         "roster": ["CinderJuggernaut", "ArcaneWizard", "NeonPhantom", "TideAcolyte", "MetalBladekeeper"],
         "tag": "5-Wave Crimson Citadel Approach",
     },
@@ -429,9 +447,15 @@ _STAGE_SPECS = [
         "id": 20, "title": "LEVEL 20: DRAGON SANCTUARY", "short_name": "DRAGON SANCTUARY",
         "environment": "Dragon Sanctuary", "bg_attr": "dragon_bg",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "citadel", "is_boss": True,
-        "waves": 5, "base_per_wave": 11, "stagger": 640, "elite_every": 3,
+        "waves": 5, "base_per_wave": 8, "stagger": 840, "elite_every": 3,
         "roster": ["MagmaSlime", "ArcaneWizard", "CinderJuggernaut", "MetalBladekeeper"],
-        "boss": ("DemonSlimeBoss", "Infernal Overlord", 1.15, 1.85, 1.3, ["ground_slam", "fireball", "summon_minions"]),
+        "boss": ("DemonSlimeBoss", "Infernal Overlord", 1.15, 1.75, 1.22, ["ground_slam", "fireball", "summon_minions"]),
+        "boss_escorts": [
+            ("CinderJuggernaut", 0.72, 4000, False),
+            ("ArcaneWizard",     0.12, 9500, False),
+            ("MetalBladekeeper", 0.90, 15500, True),
+            ("ArcaneWizard",     0.88, 21500, False),
+        ],
         "tag": "Page 1 Boss: Infernal Overlord",
     },
 
@@ -440,7 +464,7 @@ _STAGE_SPECS = [
         "id": 21, "title": "LEVEL 21: NEON CITY", "short_name": "NEON CITY",
         "environment": "Neon City", "bg_attr": "city_bg",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1920, "theme": "tiered",
-        "waves": 5, "base_per_wave": 11, "stagger": 620, "elite_every": 3,
+        "waves": 5, "base_per_wave": 8, "stagger": 820, "elite_every": 3,
         "roster": ["NeonPhantom", "MetalBladekeeper", "ArcaneWizard", "ForestRangerEnemy"],
         "tag": "Page 2 Opener: Cyber Vanguard",
     },
@@ -448,7 +472,7 @@ _STAGE_SPECS = [
         "id": 22, "title": "LEVEL 22: NEON ARCADE SKYLINE", "short_name": "ARCADE SKYLINE",
         "environment": "Neon Arcade Skyline", "bg_attr": "gif_future_gaming",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1920, "theme": "bouncy_aerial",
-        "waves": 5, "base_per_wave": 12, "stagger": 610, "elite_every": 3,
+        "waves": 5, "base_per_wave": 8, "stagger": 820, "elite_every": 3,
         "roster": ["NeonPhantom", "GaleStalker", "BlueWitch", "GroundMonk"],
         "tag": "Aerial Launchers & Dash Ambush",
     },
@@ -456,7 +480,7 @@ _STAGE_SPECS = [
         "id": 23, "title": "LEVEL 23: TWILIGHT PIXEL CITY", "short_name": "TWILIGHT CITY",
         "environment": "Twilight Pixel City", "bg_attr": "gif_pixel_city_chill",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "moving_bridge",
-        "waves": 5, "base_per_wave": 12, "stagger": 600, "elite_every": 3,
+        "waves": 5, "base_per_wave": 8, "stagger": 800, "elite_every": 3,
         "roster": ["WraithEnemy", "BlueWitch", "CinderJuggernaut", "TideAcolyte"],
         "tag": "Root Runes, Frost Traps & Barriers",
     },
@@ -464,7 +488,7 @@ _STAGE_SPECS = [
         "id": 24, "title": "LEVEL 24: PIXEL HORIZON II", "short_name": "PIXEL HORIZON II",
         "environment": "Pixel Horizon II", "bg_attr": "pixel_bg_2",
         "difficulty": "HARD", "stars": 3, "arena_w": 1920, "theme": "cavern_cover",
-        "waves": 5, "base_per_wave": 13, "stagger": 590, "elite_every": 3,
+        "waves": 5, "base_per_wave": 8, "stagger": 800, "elite_every": 3,
         "roster": ["MagmaSlime", "GaleStalker", "GreenSlime", "ArcaneWizard"],
         "tag": "Magma & Venom Swarm Escalation",
     },
@@ -472,16 +496,21 @@ _STAGE_SPECS = [
         "id": 25, "title": "LEVEL 25: VAST PIXEL VISTA", "short_name": "PIXEL VISTA",
         "environment": "Vast Pixel Vista", "bg_attr": "bonus_bg_6",
         "difficulty": "HARD", "stars": 3, "arena_w": 2560, "theme": "gauntlet",
-        "waves": 5, "base_per_wave": 12, "stagger": 580, "elite_every": 3,
+        "waves": 5, "base_per_wave": 8, "stagger": 800, "elite_every": 3,
         "roster": ["NeonPhantom", "MetalBladekeeper", "WraithEnemy", "ForestRangerEnemy"],
-        "miniboss": ("NeonPhantom", "Zero-Frame Spectre", 1.3, 2.5, 1.35, ["dash_strike", "shadow_orb", "ground_root"]),
+        "miniboss": ("NeonPhantom", "Zero-Frame Spectre", 1.3, 2.3, 1.25, ["dash_strike", "shadow_orb", "ground_root"]),
+        "boss_escorts": [
+            ("WraithEnemy",       0.12, 3500, False),
+            ("MetalBladekeeper",  0.90, 9000, False),
+            ("ForestRangerEnemy", 0.10, 15000, False),
+        ],
         "tag": "Mini-Boss: Zero-Frame Spectre (2560px)",
     },
     {
         "id": 26, "title": "LEVEL 26: RETRO HORIZON", "short_name": "RETRO HORIZON",
         "environment": "Retro Pixel Horizon", "bg_attr": "gif_pixel_art_bg",
         "difficulty": "NORMAL", "stars": 2, "arena_w": 1920, "theme": "tiered",
-        "waves": 5, "base_per_wave": 13, "stagger": 580, "elite_every": 3,
+        "waves": 5, "base_per_wave": 8, "stagger": 800, "elite_every": 3,
         "roster": ["CrystalMauler", "CinderJuggernaut", "TideAcolyte", "GroundMonk"],
         "tag": "Sustained Tank & Healer Brawl",
     },
@@ -489,7 +518,7 @@ _STAGE_SPECS = [
         "id": 27, "title": "LEVEL 27: PIXEL DUSK OVERLOOK", "short_name": "DUSK OVERLOOK",
         "environment": "Pixel Dusk Overlook", "bg_attr": "gif_pixelated",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "slippery_ridge",
-        "waves": 5, "base_per_wave": 13, "stagger": 560, "elite_every": 2,
+        "waves": 5, "base_per_wave": 8, "stagger": 780, "elite_every": 3,
         "roster": ["ArcaneWizard", "BlueWitch", "GaleStalker", "TideAcolyte"],
         "tag": "Elemental Storm on Ice Ridges",
     },
@@ -497,7 +526,7 @@ _STAGE_SPECS = [
         "id": 28, "title": "LEVEL 28: PIXEL HORIZON III", "short_name": "PIXEL HORIZON III",
         "environment": "Pixel Horizon III", "bg_attr": "pixel_bg_3",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "moving_bridge",
-        "waves": 5, "base_per_wave": 13, "stagger": 560, "elite_every": 2,
+        "waves": 5, "base_per_wave": 9, "stagger": 780, "elite_every": 3,
         "roster": ["MetalBladekeeper", "NeonPhantom", "GaleStalker", "WraithEnemy"],
         "tag": "Elite Blade & Shadow Syndicate",
     },
@@ -505,7 +534,7 @@ _STAGE_SPECS = [
         "id": 29, "title": "LEVEL 29: ARCADE CRUCIBLE I", "short_name": "ARCADE CRUCIBLE",
         "environment": "Arcade Stage I", "bg_attr": "arcade_stage_13",
         "difficulty": "HARD", "stars": 3, "arena_w": 2560, "theme": "gauntlet",
-        "waves": 5, "base_per_wave": 14, "stagger": 540, "elite_every": 2,
+        "waves": 5, "base_per_wave": 9, "stagger": 780, "elite_every": 3,
         "roster": ["CinderJuggernaut", "CrystalMauler", "TideAcolyte", "ArcaneWizard"],
         "tag": "Iron Phalanx & Shield Wall",
     },
@@ -513,9 +542,15 @@ _STAGE_SPECS = [
         "id": 30, "title": "LEVEL 30: VAST PIXEL CITADEL", "short_name": "PIXEL CITADEL",
         "environment": "Vast Pixel Citadel", "bg_attr": "bonus_bg_7",
         "difficulty": "HARD", "stars": 3, "arena_w": 2560, "theme": "citadel", "is_boss": True,
-        "waves": 5, "base_per_wave": 13, "stagger": 550, "elite_every": 2,
+        "waves": 5, "base_per_wave": 8, "stagger": 780, "elite_every": 3,
         "roster": ["WraithEnemy", "NeonPhantom", "BlueWitch", "CinderJuggernaut"],
-        "boss": ("VoidReaver", "Citadel Harbinger", 1.1, 2.0, 1.35, ["shadow_orb", "ground_slow", "summon_minions", "dash_strike"]),
+        "boss": ("VoidReaver", "Citadel Harbinger", 1.1, 1.95, 1.28, ["shadow_orb", "ground_slow", "summon_minions", "dash_strike"]),
+        "boss_escorts": [
+            ("WraithEnemy",      0.14, 4500, False),
+            ("CinderJuggernaut", 0.72, 10000, False),
+            ("BlueWitch",        0.92, 16000, False),
+            ("NeonPhantom",      0.10, 22000, True),
+        ],
         "tag": "Act III Boss: Citadel Harbinger",
     },
 
@@ -524,15 +559,15 @@ _STAGE_SPECS = [
         "id": 31, "title": "LEVEL 31: PIXEL HORIZON IV", "short_name": "PIXEL HORIZON IV",
         "environment": "Pixel Horizon IV", "bg_attr": "pixel_bg_4",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "tiered",
-        "waves": 5, "base_per_wave": 14, "stagger": 540, "elite_every": 2,
+        "waves": 5, "base_per_wave": 9, "stagger": 760, "elite_every": 3,
         "roster": ["WraithEnemy", "NeonPhantom", "ArcaneWizard", "MetalBladekeeper"],
-        "tag": "Act IV: Void Vanguard",
+        "tag": "Act IV: 8 Item Slots Unlocked",
     },
     {
         "id": 32, "title": "LEVEL 32: SHATTERED SPIRE", "short_name": "SHATTERED SPIRE",
         "environment": "Shattered Spire", "bg_attr": "gif_hd_5927911",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "bouncy_aerial",
-        "waves": 5, "base_per_wave": 14, "stagger": 530, "elite_every": 2,
+        "waves": 5, "base_per_wave": 9, "stagger": 760, "elite_every": 3,
         "roster": ["GaleStalker", "MetalBladekeeper", "NeonPhantom", "TideAcolyte"],
         "tag": "High-Altitude Aerial Duelists",
     },
@@ -540,7 +575,7 @@ _STAGE_SPECS = [
         "id": 33, "title": "LEVEL 33: ASTRAL OBSERVATORY", "short_name": "ASTRAL OBSERVATORY",
         "environment": "Astral Observatory", "bg_attr": "gif_hd_6604090",
         "difficulty": "HARD", "stars": 3, "arena_w": 2400, "theme": "citadel",
-        "waves": 5, "base_per_wave": 14, "stagger": 520, "elite_every": 2,
+        "waves": 5, "base_per_wave": 9, "stagger": 760, "elite_every": 3,
         "roster": ["ArcaneWizard", "BlueWitch", "WraithEnemy", "TideAcolyte", "CinderJuggernaut"],
         "tag": "Astral Mage & Healer Conclave",
     },
@@ -548,7 +583,7 @@ _STAGE_SPECS = [
         "id": 34, "title": "LEVEL 34: ABYSSAL CAUSEWAY", "short_name": "ABYSSAL CAUSEWAY",
         "environment": "Abyssal Causeway", "bg_attr": "gif_hd_6640411",
         "difficulty": "HARD", "stars": 3, "arena_w": 2560, "theme": "gauntlet",
-        "waves": 5, "base_per_wave": 16, "stagger": 490, "elite_every": 2,
+        "waves": 5, "base_per_wave": 10, "stagger": 740, "elite_every": 3,
         "roster": ["GreenSlime", "MagmaSlime", "GaleStalker", "GroundMonk", "NeonPhantom"],
         "tag": "2560px Abyssal Swarm Gauntlet",
     },
@@ -556,24 +591,30 @@ _STAGE_SPECS = [
         "id": 35, "title": "LEVEL 35: OBSIDIAN BASTION", "short_name": "OBSIDIAN BASTION",
         "environment": "Obsidian Bastion", "bg_attr": "gif_hd_7270382",
         "difficulty": "HARD", "stars": 3, "arena_w": 2560, "theme": "cavern_cover",
-        "waves": 5, "base_per_wave": 14, "stagger": 520, "elite_every": 2,
+        "waves": 5, "base_per_wave": 9, "stagger": 760, "elite_every": 3,
         "roster": ["CinderJuggernaut", "TideAcolyte", "MagmaSlime", "ArcaneWizard"],
-        "miniboss": ("DemonSlimeBoss", "Abyssal Behemoth", 1.2, 2.2, 1.35, ["ground_slam", "fireball", "summon_minions"]),
-        "tag": "Mini-Boss: Abyssal Behemoth + Healers",
+        "miniboss": ("DemonSlimeBoss", "Abyssal Behemoth", 1.2, 1.95, 1.28, ["ground_slam", "fireball", "summon_minions"]),
+        "boss_escorts": [
+            ("TideAcolyte",      0.92, 4000, False),
+            ("ArcaneWizard",     0.12, 10000, False),
+            ("CinderJuggernaut", 0.18, 16000, False),
+            ("MagmaSlime",       0.88, 22500, False),
+        ],
+        "tag": "Mini-Boss: Abyssal Behemoth (+6 Forge)",
     },
     {
         "id": 36, "title": "LEVEL 36: PHANTOM ARENA", "short_name": "PHANTOM ARENA",
         "environment": "Phantom Arena", "bg_attr": "arcade_stage_17",
         "difficulty": "HARD", "stars": 3, "arena_w": 2240, "theme": "moving_bridge",
-        "waves": 5, "base_per_wave": 15, "stagger": 500, "elite_every": 2,
+        "waves": 5, "base_per_wave": 9, "stagger": 740, "elite_every": 3,
         "roster": ["NeonPhantom", "GaleStalker", "MetalBladekeeper", "WraithEnemy"],
-        "tag": "10 Item Slots Unlocked — Assassin Trial",
+        "tag": "Assassin Trial — High Mobility",
     },
     {
         "id": 37, "title": "LEVEL 37: CRIMSON RIFT", "short_name": "CRIMSON RIFT",
         "environment": "Crimson Rift", "bg_attr": "gif_hd_7824075",
         "difficulty": "HARD", "stars": 3, "arena_w": 2560, "theme": "slippery_ridge",
-        "waves": 5, "base_per_wave": 15, "stagger": 500, "elite_every": 2,
+        "waves": 5, "base_per_wave": 9, "stagger": 740, "elite_every": 3,
         "roster": ["ArcaneWizard", "BlueWitch", "CinderJuggernaut", "TideAcolyte", "MagmaSlime"],
         "tag": "Rift Cataclysm & Mixed Casters",
     },
@@ -581,7 +622,7 @@ _STAGE_SPECS = [
         "id": 38, "title": "LEVEL 38: ETERNAL PANORAMA", "short_name": "ETERNAL PANORAMA",
         "environment": "Wide Panorama Arena", "bg_attr": "gif_hd_8351295",
         "difficulty": "HARD", "stars": 3, "arena_w": 2880, "theme": "gauntlet",
-        "waves": 6, "base_per_wave": 14, "stagger": 490, "elite_every": 2,
+        "waves": 6, "base_per_wave": 9, "stagger": 740, "elite_every": 3,
         "roster": ["CinderJuggernaut", "ArcaneWizard", "NeonPhantom", "TideAcolyte", "GaleStalker", "WraithEnemy"],
         "tag": "6 Waves Across 2880px Ultra-Wide",
     },
@@ -589,20 +630,32 @@ _STAGE_SPECS = [
         "id": 39, "title": "LEVEL 39: GATE OF OBLIVION", "short_name": "GATE OF OBLIVION",
         "environment": "Gate of Oblivion", "bg_attr": "arcade_stage_22",
         "difficulty": "HARD", "stars": 3, "arena_w": 2560, "theme": "citadel",
-        "waves": 6, "base_per_wave": 14, "stagger": 480, "elite_every": 2,
+        "waves": 6, "base_per_wave": 9, "stagger": 740, "elite_every": 3,
         "roster": ["WraithEnemy", "MetalBladekeeper", "NeonPhantom", "CinderJuggernaut", "TideAcolyte"],
-        "miniboss": ("VoidReaver", "Void Echo", 1.1, 1.9, 1.35, ["shadow_orb", "ground_root", "dash_strike"]),
+        "miniboss": ("VoidReaver", "Void Echo", 1.1, 1.95, 1.28, ["shadow_orb", "ground_root", "dash_strike"]),
+        "boss_escorts": [
+            ("NeonPhantom",      0.14, 4000, True),
+            ("TideAcolyte",      0.92, 9500, False),
+            ("WraithEnemy",      0.12, 15500, False),
+            ("MetalBladekeeper", 0.88, 21500, False),
+        ],
         "tag": "Pre-Finale Gauntlet & Void Echo",
     },
     {
         "id": 40, "title": "LEVEL 40: THRONE OF THE ECLIPSE", "short_name": "ECLIPSE THRONE",
         "environment": "Throne of the Eclipse", "bg_attr": "gif_hd_8351324",
         "difficulty": "HARD", "stars": 3, "arena_w": 2880, "theme": "citadel", "is_boss": True,
-        "waves": 6, "base_per_wave": 14, "stagger": 480, "elite_every": 2,
+        "waves": 6, "base_per_wave": 9, "stagger": 740, "elite_every": 3,
         "roster": ["CinderJuggernaut", "NeonPhantom", "ArcaneWizard", "WraithEnemy", "TideAcolyte", "GaleStalker"],
         "twin_boss": [
-            ("DemonSlimeBoss", "Eclipse Colossus", 1.25, 2.6, 1.45, ["ground_slam", "fireball", "summon_minions", "shield_guard"]),
-            ("VoidReaver", "Eternal Sovereign", 1.2, 2.5, 1.45, ["shadow_orb", "ground_root", "dash_strike", "summon_minions", "ground_slow"]),
+            ("DemonSlimeBoss", "Eclipse Colossus", 1.25, 2.3, 1.35, ["ground_slam", "fireball", "summon_minions", "shield_guard"]),
+            ("VoidReaver", "Eternal Sovereign", 1.2, 2.2, 1.35, ["shadow_orb", "ground_root", "dash_strike", "summon_minions", "ground_slow"]),
+        ],
+        "boss_escorts": [
+            ("TideAcolyte",  0.92, 12000, False),
+            ("GaleStalker",  0.12, 19500, True),
+            ("WraithEnemy",  0.90, 27500, False),
+            ("ArcaneWizard", 0.10, 35000, False),
         ],
         "tag": "Grand Finale: Twin Apex Bosses",
     },
@@ -617,6 +670,7 @@ def _make_builtin_updated(lid: int) -> dict:
     d["parallax_speed"] = 0.40
     d["max_item_slots"] = slots
     d["max_ability_items"] = abs_cnt
+    d["upgrade_points_gain"] = gain
     d["hero_upgrade_points_gain"] = gain
     d["item_upgrade_points_gain"] = gain
     d["max_item_upgrade_rank"] = forge
@@ -638,48 +692,62 @@ def _build_stage(spec: dict) -> dict:
     waves = []
     for wi in range(n_waves):
         is_last = (wi == n_waves - 1)
-        count = base_per_w + (wi if not (is_last and (spec.get("boss") or spec.get("miniboss") or spec.get("twin_boss"))) else max(2, wi - 1))
-        extra = []
-        wname = f"Wave {wi + 1}"
-
-        if is_last and spec.get("twin_boss"):
-            wname = "Final Wave — Twin Apex Bosses"
-            for bi, (bt, bname, bscale, bhp, bdmg, babs) in enumerate(spec["twin_boss"]):
-                frac = 0.72 if bi == 0 else 0.88
-                extra.append(_enemy(
-                    bt, frac, aw, 1200 + bi * 1400,
-                    hp=bhp, dmg=bdmg, speed=1.05, elite=True,
-                    scale=bscale, custom_name=bname, is_boss=True, abilities=babs,
-                ))
-        elif is_last and spec.get("boss"):
-            bt, bname, bscale, bhp, bdmg, babs = spec["boss"]
-            wname = f"Boss Wave — {bname}"
-            extra.append(_enemy(
-                bt, 0.84, aw, 1400,
-                hp=bhp, dmg=bdmg, speed=1.02, elite=True,
-                scale=bscale, custom_name=bname, is_boss=True, abilities=babs,
-            ))
-        elif is_last and spec.get("miniboss"):
-            bt, bname, bscale, bhp, bdmg, babs = spec["miniboss"]
-            wname = f"Climax — {bname}"
-            extra.append(_enemy(
-                bt, 0.85, aw, 1200,
-                hp=bhp, dmg=bdmg, speed=1.05, elite=True,
-                scale=bscale, custom_name=bname, is_boss=True, abilities=babs,
-            ))
-        elif wi == 0:
-            wname = "Opening Assault"
-        elif is_last:
-            wname = "Final Surge"
-
+        is_boss_wave = is_last and bool(spec.get("boss") or spec.get("miniboss") or spec.get("twin_boss"))
         # Slightly escalate wave-internal HP/DMG toward final wave
         w_hp = 1.0 + wi * 0.04
         w_dmg = 1.0 + wi * 0.03
+
+        if is_boss_wave:
+            # Dedicated Boss Encounter Wave: Boss(es) + curated staggered escorts only (no mob clutter!)
+            boss_entries = []
+            if spec.get("twin_boss"):
+                wname = "Final Wave — Twin Apex Bosses"
+                for bi, (bt, bname, bscale, bhp, bdmg, babs) in enumerate(spec["twin_boss"]):
+                    frac = 0.72 if bi == 0 else 0.88
+                    boss_entries.append(_enemy(
+                        bt, frac, aw, bi * 6000,
+                        hp=bhp, dmg=bdmg, speed=1.05, elite=True,
+                        scale=bscale, custom_name=bname, is_boss=True, abilities=babs,
+                    ))
+            elif spec.get("boss"):
+                bt, bname, bscale, bhp, bdmg, babs = spec["boss"]
+                wname = f"Boss Wave — {bname}"
+                boss_entries.append(_enemy(
+                    bt, 0.84, aw, 0,
+                    hp=bhp, dmg=bdmg, speed=1.02, elite=True,
+                    scale=bscale, custom_name=bname, is_boss=True, abilities=babs,
+                ))
+            else:
+                bt, bname, bscale, bhp, bdmg, babs = spec["miniboss"]
+                wname = f"Climax — {bname}"
+                boss_entries.append(_enemy(
+                    bt, 0.84, aw, 0,
+                    hp=bhp, dmg=bdmg, speed=1.04, elite=True,
+                    scale=bscale, custom_name=bname, is_boss=True, abilities=babs,
+                ))
+
+            for etype, efrac, edelay, e_elite in (spec.get("boss_escorts") or ()):
+                boss_entries.append(_enemy(
+                    etype, efrac, aw, edelay,
+                    hp=w_hp * (1.18 if e_elite else 1.0),
+                    dmg=w_dmg * (1.10 if e_elite else 1.0),
+                    speed=1.0,
+                    elite=bool(e_elite),
+                ))
+            boss_entries.sort(key=lambda e: int(e.get("delay", 0)))
+            waves.append({
+                "name": wname,
+                "reward": _REWARD_CYCLE[wi % len(_REWARD_CYCLE)],
+                "enemies": boss_entries,
+            })
+            continue
+
+        count = base_per_w + min(3, wi)
+        wname = "Opening Assault" if wi == 0 else ("Final Surge" if is_last else f"Wave {wi + 1}")
         waves.append(_populate_wave(
             wi, wname, spec["roster"], count, aw, stagger,
             elite_every=elite_every,
             hp_boost=w_hp, dmg_boost=w_dmg,
-            extra_enemies=extra or None,
         ))
 
     plats = build_platforms_for_theme(spec["theme"], aw, cld.GROUND_Y)
@@ -687,7 +755,7 @@ def _build_stage(spec: dict) -> dict:
     arena_note = f"{aw}px Parallax Arena" if aw > cld.ARENA_WIDTH else f"{aw}px Standard Arena"
     highlights = [
         f"{n_waves} Waves | {total_enemies} Base Enemies",
-        f"{arena_note} | {slots} Slots (+{gain} Pts)",
+        f"{arena_note} | {slots} Slots (+{gain} Pt{'s' if gain != 1 else ''})",
         spec["tag"],
     ]
 
@@ -705,6 +773,7 @@ def _build_stage(spec: dict) -> dict:
         "parallax_speed": compute_parallax_speed(aw, spec["bg_attr"]),
         "max_item_slots": slots,
         "max_ability_items": abs_cnt,
+        "upgrade_points_gain": gain,
         "hero_upgrade_points_gain": gain,
         "item_upgrade_points_gain": gain,
         "max_item_upgrade_rank": forge,
@@ -756,8 +825,8 @@ def main():
         print(
             f"  L{lid:02d} {lvl['short_name']:18s} | bg={lvl['bg_attr']:26s} | "
             f"w={lvl['arena_width']}px | waves={len(lvl['waves'])} enemies={base_n:3d} | "
-            f"slots={lvl['max_item_slots']:2d} cum_pts=({cum['hero_points']}/{cum['item_points']}) | "
-            f"mults={lvl['level_enemy_mults']}"
+            f"slots={lvl['max_item_slots']}/{lvl['max_ability_items']}ab forge=+{lvl['max_item_upgrade_rank']} "
+            f"pts={cum['total_points']:2d} | mults={lvl['level_enemy_mults']}"
         )
 
 

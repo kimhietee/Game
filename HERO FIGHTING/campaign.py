@@ -26,6 +26,8 @@ from campaign_upgrades import (
     clone_and_upgrade_item,
     compute_hero_select_slot_rects,
     compute_ingame_item_centers,
+    get_blank_pixel_box,
+    get_nine_slice_panel,
 )
 import dev_mode
 import global_vars
@@ -862,8 +864,7 @@ def campaign_hero_select(level: int, difficulty: str = None,
     init_h = saved_h if initial_hero_upgrades is None else initial_hero_upgrades
     init_i = saved_i if initial_item_upgrades is None else initial_item_upgrades
     upgrades_panel = CampaignUpgradesPanel(
-        hero_points=cum_pts['hero_points'],
-        item_points=cum_pts['item_points'],
+        total_points=cum_pts['total_points'],
         max_item_rank=max_forge_rank,
         max_slots=max_slots,
         initial_hero_alloc=init_h,
@@ -949,6 +950,7 @@ def campaign_hero_select(level: int, difficulty: str = None,
 
     main.paginating(False, True)
     level_name = level_cfg['short_name']
+    diff_star_ic = pygame.transform.scale(_load_ui_surface('assets/UI/more/Star.png'), (12, 11))
 
     while True:
         now_ms = pygame.time.get_ticks()
@@ -1033,17 +1035,30 @@ def campaign_hero_select(level: int, difficulty: str = None,
             hero_name = get_hero_display_name(selected_hero_class.__name__)
             create_title(f"HERO: {hero_name} | CHOOSE ITEMS & UPGRADES", font, default_size * 0.45, int(height * 0.13), color=(100, 255, 180))
 
-        # Draw Easy / Normal / Hard clickable difficulty selector
-        for d_key, d_label, d_mod, d_color, d_rect in diff_btn_rects:
+        # Draw Easy / Normal / Hard clickable difficulty selector using native pixel-art PNGs + stars
+        for d_idx, (d_key, d_label, d_mod, d_color, d_rect) in enumerate(diff_btn_rects):
             is_sel = (selected_difficulty == d_key)
             is_hov = d_rect.collidepoint(mouse_pos)
-            bg_c = (38, 42, 54) if is_sel else ((28, 30, 40) if is_hov else (16, 18, 24))
-            bd_c = d_color if is_sel else ((220, 210, 175) if is_hov else (85, 82, 74))
-            pygame.draw.rect(screen, bg_c, d_rect, border_radius=4)
-            pygame.draw.rect(screen, bd_c, d_rect, 2 if is_sel else 1, border_radius=4)
+            screen.blit(get_nine_slice_panel('assets/UI/more/Button BG shadow.png', d_rect.size, border=6), d_rect.topleft)
+            if is_sel:
+                ov = pygame.Surface((max(1, d_rect.width - 4), max(1, d_rect.height - 4)), pygame.SRCALPHA)
+                ov.fill((*d_color[:3], 42))
+                screen.blit(ov, (d_rect.x + 2, d_rect.y + 2))
+            elif is_hov:
+                ov = pygame.Surface((max(1, d_rect.width - 4), max(1, d_rect.height - 4)), pygame.SRCALPHA)
+                ov.fill((220, 200, 150, 26))
+                screen.blit(ov, (d_rect.x + 2, d_rect.y + 2))
+
             cnt = tier_info.get(d_key, {}).get('enemies', base_enemies)
-            txt_s = _fit_pixel_text(f"{d_label.upper()} ({cnt})", d_rect.width - 12, d_color if is_sel else (225, 225, 230), sizes=(14, 12, 10))
-            screen.blit(txt_s, txt_s.get_rect(center=d_rect.center))
+            n_stars = d_idx + 1
+            stars_w = n_stars * 13
+            txt_s = _fit_pixel_text(f"{d_label.upper()} ({cnt})", d_rect.width - stars_w - 18, d_color if is_sel else (220, 214, 198), sizes=(12, 11, 10))
+            total_w = stars_w + 4 + txt_s.get_width()
+            sx = d_rect.centerx - total_w // 2
+            sy = d_rect.centery - diff_star_ic.get_height() // 2
+            for si in range(n_stars):
+                screen.blit(diff_star_ic, (sx + si * 13, sy))
+            screen.blit(txt_s, (sx + stars_w + 4, d_rect.centery - txt_s.get_height() // 2))
 
         campaign_back_button.draw(screen, mouse_pos)
 
@@ -1068,68 +1083,75 @@ def campaign_hero_select(level: int, difficulty: str = None,
 
             selected_selector_ref.set_position((75, int(height - (height * 0.07))))
 
-            # Item Picker grid (7x4 left panel, no overlapping Deselect shifts)
+            # Item Picker grid (7x4 left panel, styled with native pixel-art blank frames)
             for item_sel in p1_items:
                 _step_item_selector_slide(item_sel)
                 is_eq = item_sel in equipped_entries
                 item_sel.hovered = (item_sel.decor_rect.left >= 0 and item_sel.decor_rect.collidepoint(mouse_pos))
-                frame_col = (95, 240, 140) if is_eq else (white if item_sel.hovered else (20, 22, 28))
-                pygame.draw.rect(screen, frame_col, item_sel.decor_rect)
+                screen.blit(get_blank_pixel_box(item_sel.decor_rect.size), item_sel.decor_rect.topleft)
                 screen.blit(item_sel.profile, item_sel.profile_rect)
-                if hasattr(item_sel.class_item, 'get_border_color'):
-                    pygame.draw.rect(screen, item_sel.class_item.get_border_color(), item_sel.profile_rect, 2)
+                if item_sel.hovered:
+                    ov = pygame.Surface(item_sel.profile_rect.size, pygame.SRCALPHA)
+                    ov.fill((255, 225, 130, 50))
+                    screen.blit(ov, item_sel.profile_rect.topleft)
                 if is_eq:
-                    eq_badge = tiny_ui_font.render("EQ", False, (10, 25, 14))
+                    ov = pygame.Surface(item_sel.profile_rect.size, pygame.SRCALPHA)
+                    ov.fill((120, 220, 140, 42))
+                    screen.blit(ov, item_sel.profile_rect.topleft)
+                    eq_badge = tiny_ui_font.render("EQ", False, (255, 228, 120))
                     er = pygame.Rect(item_sel.profile_rect.x, item_sel.profile_rect.y, eq_badge.get_width() + 4, eq_badge.get_height() + 2)
-                    pygame.draw.rect(screen, (95, 240, 140), er)
+                    pygame.draw.rect(screen, (20, 18, 14), er)
                     screen.blit(eq_badge, (er.x + 2, er.y + 1))
 
-            # Dynamic Equipped Items Tray strictly inside HERO_SELECT_SLOT_TRAY_RECT (136, 584, 408, 128)
-            tray_surf = pygame.Surface(HERO_SELECT_SLOT_TRAY_RECT.size, pygame.SRCALPHA)
-            tray_surf.fill((14, 17, 25, 222))
-            screen.blit(tray_surf, HERO_SELECT_SLOT_TRAY_RECT.topleft)
-            pygame.draw.rect(screen, (175, 142, 62), HERO_SELECT_SLOT_TRAY_RECT, 2, border_radius=6)
+            # Dynamic Equipped Items Tray strictly inside HERO_SELECT_SLOT_TRAY_RECT (native pixel-art PNG)
+            screen.blit(
+                get_nine_slice_panel('assets/UI/buttons/Button BG.png', HERO_SELECT_SLOT_TRAY_RECT.size, border=10),
+                HERO_SELECT_SLOT_TRAY_RECT.topleft,
+            )
 
             if notice_msg and now_ms < notice_until_ms:
                 hdr_txt, hdr_col = notice_msg, (255, 165, 105)
             else:
-                hdr_txt = f"EQUIPPED ({len(equipped_entries)}/{max_slots})  [Click slot to remove]"
-                hdr_col = (225, 220, 195)
+                ab_used = sum(
+                    1 for e in equipped_entries
+                    if hasattr(e.class_item, 'is_ability_item') and e.class_item.is_ability_item()
+                )
+                hdr_txt = f"EQUIPPED {len(equipped_entries)}/{max_slots}  |  ABILITY {ab_used}/{max_ability}  [Click to remove]"
+                hdr_col = (232, 220, 185)
             hdr_s = small_ui_font.render(hdr_txt, TEXT_ANTI_ALIASING, hdr_col)
-            screen.blit(hdr_s, (HERO_SELECT_SLOT_TRAY_RECT.x + 10, HERO_SELECT_SLOT_TRAY_RECT.y + 6))
+            screen.blit(hdr_s, (HERO_SELECT_SLOT_TRAY_RECT.x + 12, HERO_SELECT_SLOT_TRAY_RECT.y + 8))
 
             for s_idx, s_rect in enumerate(tray_slot_rects):
                 has_item = s_idx < len(equipped_entries)
                 is_s_hov = has_item and s_rect.collidepoint(mouse_pos)
                 if is_s_hov:
                     hovered_tray_slot = (s_idx, s_rect, equipped_entries[s_idx])
-                s_bg = (32, 38, 52) if has_item else (20, 23, 33)
-                s_bd = (245, 205, 95) if is_s_hov else ((105, 118, 140) if has_item else (60, 64, 78))
-                pygame.draw.rect(screen, s_bg, s_rect, border_radius=4)
-                pygame.draw.rect(screen, s_bd, s_rect, 2 if is_s_hov else 1, border_radius=4)
+                screen.blit(get_blank_pixel_box(s_rect.size), s_rect.topleft)
+                if is_s_hov:
+                    ov = pygame.Surface((max(1, s_rect.width - 4), max(1, s_rect.height - 4)), pygame.SRCALPHA)
+                    ov.fill((245, 205, 95, 45))
+                    screen.blit(ov, (s_rect.x + 2, s_rect.y + 2))
 
                 if has_item:
                     it_obj = equipped_entries[s_idx].class_item
-                    ic_key = (getattr(it_obj, 'base_name', it_obj.name), s_rect.width - 6)
+                    ic_key = (getattr(it_obj, 'base_name', it_obj.name), s_rect.width - 8)
                     ic_img = tray_icon_cache.get(ic_key)
                     if ic_img is None:
-                        ic_img = pygame.transform.smoothscale(it_obj.image, (s_rect.width - 6, s_rect.height - 6))
+                        ic_img = pygame.transform.smoothscale(it_obj.image, (s_rect.width - 8, s_rect.height - 8))
                         tray_icon_cache[ic_key] = ic_img
-                    screen.blit(ic_img, (s_rect.x + 3, s_rect.y + 3))
-                    if hasattr(it_obj, 'get_border_color'):
-                        pygame.draw.rect(screen, it_obj.get_border_color(), s_rect.inflate(-4, -4), 1)
+                    screen.blit(ic_img, (s_rect.x + 4, s_rect.y + 4))
 
                     rank = upgrades_panel.get_item_rank(getattr(it_obj, 'base_name', it_obj.name))
                     if rank > 0:
                         rs = tiny_ui_font.render(f"+{rank}", False, (255, 224, 95))
                         rw, rh = rs.get_width() + 4, rs.get_height() + 2
-                        rb = pygame.Rect(s_rect.right - rw - 2, s_rect.bottom - rh - 2, rw, rh)
-                        pygame.draw.rect(screen, (16, 16, 22), rb)
+                        rb = pygame.Rect(s_rect.right - rw - 3, s_rect.bottom - rh - 3, rw, rh)
+                        pygame.draw.rect(screen, (16, 15, 18), rb)
                         screen.blit(rs, (rb.x + 2, rb.y + 1))
 
                     if is_s_hov:
                         xs = tiny_ui_font.render("X", False, (255, 120, 120))
-                        xb = pygame.Rect(s_rect.right - 13, s_rect.y + 2, 11, 11)
+                        xb = pygame.Rect(s_rect.right - 14, s_rect.y + 3, 11, 11)
                         pygame.draw.rect(screen, (36, 14, 18), xb)
                         screen.blit(xs, xs.get_rect(center=xb.center))
 
@@ -1200,10 +1222,7 @@ def _draw_offscreen_enemy_indicators(surface: pygame.Surface, enemies, camera_x:
         ph = ts.get_height() + 10
         px = 14 if is_left else (width - 14 - pw)
         rect = pygame.Rect(px, cy - ph // 2, pw, ph)
-        bg_s = pygame.Surface((pw, ph), pygame.SRCALPHA)
-        bg_s.fill((22, 16, 20, 210))
-        surface.blit(bg_s, rect.topleft)
-        pygame.draw.rect(surface, col, rect, 2, border_radius=5)
+        surface.blit(get_nine_slice_panel('assets/UI/more/Button BG shadow.png', rect.size, border=5), rect.topleft)
         surface.blit(ts, ts.get_rect(center=rect.center))
 
 
@@ -1470,22 +1489,22 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                     hero1._draw_screen_hud()
                     _draw_offscreen_enemy_indicators(screen, wm.enemy_group, camera_x)
 
-                # 6. Hero profile icon, equipped items (zero-overlap HUD tray), HP/Mana icons, skill tooltips
+                # 6. Hero profile icon, equipped items (single-row zero-overlap HUD), HP/Mana icons, status effects & tooltips
                 if selector_ref is not None:
                     selector_ref.draw_icon(center_pos=(75, 75), hero_sp=hero1.is_special_active())
                 item_centers = compute_ingame_item_centers(len(hero1.items))
-                cd_off = 26 if len(hero1.items) > 5 else 28
                 for it, cpos in zip(hero1.items, item_centers):
-                    it.draw_icon(cpos, small='smallest', cooldown_y_offset=cd_off)
+                    it.draw_icon(cpos, small='smallest', cooldown_y_offset=23)
                 screen.blit(main.hp_icon, main.hp_icon_p1_rect)
                 screen.blit(main.mana_icon, main.mana_icon_p1_rect)
+                # Draw status effect badges BEFORE hover tooltips so tooltips never get occluded!
+                hero1.draw_status_effects(screen, mouse_pos)
                 hero1.show_skill_info(screen, mouse_pos)
                 for it in hero1.items:
                     if getattr(it, 'ingame_rect', None) and it.ingame_rect.collidepoint(mouse_pos):
                         it.update(mouse_pos, anchor='topleft', include_live_cd=True)
                 if selector_ref is not None and getattr(selector_ref, 'ingame_rect', None) and selector_ref.ingame_rect.collidepoint(mouse_pos):
                     hero1.show_ingame_hero_tooltip(screen, mouse_pos, anchor='topleft', icon_surface=selector_ref.profile)
-                hero1.draw_status_effects(screen, mouse_pos)
 
                 # 7. Pause button, Timer, Level Banner, and Wave HUD
                 campaign_ingame_button.draw(screen, mouse_pos)

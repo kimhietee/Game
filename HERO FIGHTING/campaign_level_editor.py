@@ -2960,8 +2960,7 @@ class CampaignLevelEditor:
         levels_map[lid] = d
         cum = cld.compute_cumulative_upgrade_points(lid, levels_map)
         self.cum_pts_lbl_var.set(
-            f"Cumulative L1..{lid}: Hero {cum['hero_points']} (+{cum['hero_gain']}) | "
-            f"Item {cum['item_points']} (+{cum['item_gain']})"
+            f"Cumulative L1..{lid}: {cum['total_points']} Shared Upgrade Pts (+{cum['points_gain']})"
         )
 
         self.hero_x_var.set(int(d["hero_spawn"]["x"]))

@@ -1773,7 +1773,9 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
             if self.moving: # moving logic
                 # Move the attack
                 self.rect.x += self.speed #(Theres a bug where you use water princess special skill 4 on left border so it moves enemy outside border, that has freeze effect, after it goes back to screen, still frozen. Fix the player movement statuses if bug persists.)
-                if self.rect.x > width + 2000 or self.rect.x < -2000: # (the 2nd part might be the culprit...)
+                _arena_r = max(width, getattr(self.who_attacks, 'limit_movement_right', width)) if self.who_attacks is not None else width
+                _arena_l = min(0, getattr(self.who_attacks, 'limit_movement_left', 0)) if self.who_attacks is not None else 0
+                if self.rect.x > _arena_r + 2000 or self.rect.x < _arena_l - 2000: # (the 2nd part might be the culprit...)
                     self.kill_self()  # Remove the sprite if it goes off-screen
                     # (There, fixed, but somethings wrong with removing effect on kill self)
 
@@ -2576,6 +2578,27 @@ class Item:
             else:
                 stats['Cooldown'] = (f"{self.cooldown:g}s", 'white')
 
+        # Surface tailored Item Forge passive upgrades directly in item tooltips
+        if int(getattr(self, 'upgrade_rank', 0) or 0) > 0:
+            fm = float(getattr(self, 'forge_flame_dmg_mult', 1.0) or 1.0)
+            if fm > 1.001:
+                stats['Flame Base Damage'] = (f"{round(18.0 * fm, 1):g}", 'orange')
+            rev = getattr(self, 'forge_revive_hp_ratio', None)
+            if rev is not None:
+                stats['Revive Health'] = (f"{int(round(float(rev) * 100))}%", 'green')
+            scm = float(getattr(self, 'forge_shield_cap_mult', 1.0) or 1.0)
+            if scm > 1.001:
+                stats['Shield Cap'] = (f"{round(18.0 * scm, 1):g}", 'gold')
+            bcm = float(getattr(self, 'forge_barrier_cap_mult', 1.0) or 1.0)
+            if bcm > 1.001:
+                stats['Barrier Cap'] = (f"{round(20.0 * bcm, 1):g}", 'cyan')
+            brm = float(getattr(self, 'forge_banner_regen_mult', 1.0) or 1.0)
+            if brm > 1.001:
+                stats['Banner Regen'] = (f"{round(1.2 * brm, 2):g}/s", 'gold')
+            tfc = getattr(self, 'forge_titans_boss_cap', None)
+            if tfc is not None:
+                stats['Non-Hero Dmg Cap'] = (f"{float(tfc):g}", 'red')
+
         return stats
 
     def draw_icon(self, center_pos, small=False, hero_sp=False, cooldown_y_offset=30):
@@ -2604,14 +2627,15 @@ class Item:
         if hasattr(self, 'cooldown') and self.cooldown > 0 and not global_vars.PAUSED:
             current_time = pygame.time.get_ticks() / 1000 - global_vars.PAUSED_TOTAL_DURATION / 1000
             remaining = self.cooldown - (current_time - self.last_used)
+            compact = (small == 'smallest')
+            font = global_vars.get_font(10 if compact else 15)
             if remaining > 0:
-                font = global_vars.get_font(15)
-                text = font.render(f"{math.ceil(remaining)}", True, red)
-                screen.blit(text, (center_pos[0] - text.get_width()//2, center_pos[1] - cooldown_y_offset))
+                lbl = f"{math.ceil(remaining)}s" if compact else f"{math.ceil(remaining)}"
+                text = font.render(lbl, global_vars.TEXT_ANTI_ALIASING, red)
             else:
-                font = global_vars.get_font(15)
-                text = font.render("ready", True, green)
-                screen.blit(text, (center_pos[0] - text.get_width()//2, center_pos[1] - cooldown_y_offset))
+                lbl = "RDY" if compact else "ready"
+                text = font.render(lbl, global_vars.TEXT_ANTI_ALIASING, green)
+            screen.blit(text, (center_pos[0] - text.get_width()//2, center_pos[1] - cooldown_y_offset))
 
     def update(self, position, line_break_every=100, use_literal=False, character_limit=1000, anchor='bottomleft', include_live_cd=False):
         '''Render Dota 2-style item tooltip using cached DisplaySkillInfo.'''

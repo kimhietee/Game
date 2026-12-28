@@ -34,9 +34,10 @@
   "parallax_speed": 0.4,
   "max_item_slots": 4,
   "max_ability_items": 2,
+  "upgrade_points_gain": 0,
   "hero_upgrade_points_gain": 0,
   "item_upgrade_points_gain": 0,
-  "max_item_upgrade_rank": 3,
+  "max_item_upgrade_rank": 1,
   "hero_stat_bonuses": {},
   "level_enemy_mults": {
     "hp": 1.0,

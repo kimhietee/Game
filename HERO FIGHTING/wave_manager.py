@@ -395,9 +395,10 @@ def _level_data_to_campaign_meta(lvl: dict) -> dict:
         "parallax_speed": float(lvl.get("parallax_speed", 0.40)),
         "max_item_slots": int(lvl.get("max_item_slots", 4) or 4),
         "max_ability_items": int(lvl.get("max_ability_items", 2)),
+        "upgrade_points_gain": int(lvl.get("upgrade_points_gain", max(int(lvl.get("hero_upgrade_points_gain", 0) or 0), int(lvl.get("item_upgrade_points_gain", 0) or 0))) or 0),
         "hero_upgrade_points_gain": int(lvl.get("hero_upgrade_points_gain", 0) or 0),
         "item_upgrade_points_gain": int(lvl.get("item_upgrade_points_gain", 0) or 0),
-        "max_item_upgrade_rank": int(lvl.get("max_item_upgrade_rank", 5) or 5),
+        "max_item_upgrade_rank": int(lvl.get("max_item_upgrade_rank", 6) or 6),
         "hero_stat_bonuses": dict(lvl.get("hero_stat_bonuses") or {}),
         "level_enemy_mults": dict(lvl.get("level_enemy_mults") or {"hp": 1.0, "dmg": 1.0, "speed": 1.0}),
         "highlights": list(lvl.get("highlights") or []),
@@ -520,12 +521,18 @@ def get_level_difficulty_enemy_counts(base_count: int) -> list:
 CAMPAIGN_DIFFICULTY_STAT_SCALING = {
     'EASY':   {'count_mult': 0.70, 'hp_mult': 0.85, 'dmg_mult': 0.85, 'speed_mult': 0.95},
     'NORMAL': {'count_mult': 1.00, 'hp_mult': 1.00, 'dmg_mult': 1.00, 'speed_mult': 1.00},
-    'HARD':   {'count_mult': 1.50, 'hp_mult': 1.20, 'dmg_mult': 1.15, 'speed_mult': 1.05},
+    'HARD':   {'count_mult': 1.50, 'hp_mult': 1.25, 'dmg_mult': 1.18, 'speed_mult': 1.05},
 }
 
 
 def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL', arena_width: float = None) -> list:
-    """Scale Normal-baseline waves for EASY (-30% enemies), NORMAL (Base), or HARD (+50% enemies)."""
+    """Scale Normal-baseline waves for EASY (-30% enemies), NORMAL (Base), or HARD (+50% enemies).
+
+    Boss-aware & uncluttered:
+      - Bosses (is_boss=True) are always preserved and never duplicated on Hard.
+      - Extra Hard spawns interleave across the wave's natural spawn window alternating
+        spread flank positions instead of appending a slow 45-second conga-line tail.
+    """
     diff_key = str(difficulty or 'NORMAL').upper()
     cfg = CAMPAIGN_DIFFICULTY_STAT_SCALING.get(diff_key, CAMPAIGN_DIFFICULTY_STAT_SCALING['NORMAL'])
     count_mult = cfg['count_mult']
@@ -533,6 +540,7 @@ def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL', arena_wi
     dmg_m = cfg['dmg_mult']
     spd_m = cfg['speed_mult']
     aw = float(arena_width if arena_width is not None else width)
+    flank_fracs = (0.12, 0.88, 0.24, 0.76, 0.08, 0.92, 0.34, 0.66)
 
     scaled_waves = []
     for w in waves:
@@ -540,14 +548,17 @@ def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL', arena_wi
             scaled_waves.append([])
             continue
         target = max(1, int(len(w) * count_mult + 0.5))
-        elites = [dict(e) for e in w if e.get('elite')]
-        regulars = [dict(e) for e in w if not e.get('elite')]
+        bosses = [dict(e) for e in w if e.get('is_boss')]
+        elites = [dict(e) for e in w if e.get('elite') and not e.get('is_boss')]
+        regulars = [dict(e) for e in w if not e.get('elite') and not e.get('is_boss')]
 
         if target == len(w):
             chosen = [dict(e) for e in w]
         elif target < len(w):
-            kept_elites = elites[:target]
-            need_reg = max(0, target - len(kept_elites))
+            kept_bosses = bosses[:]
+            rem_slots = max(0, target - len(kept_bosses))
+            kept_elites = elites[:rem_slots]
+            need_reg = max(0, rem_slots - len(kept_elites))
             if need_reg >= len(regulars):
                 kept_reg = regulars[:]
             elif need_reg == 0:
@@ -555,25 +566,34 @@ def scale_waves_for_difficulty(waves: list, difficulty: str = 'NORMAL', arena_wi
             else:
                 step = len(regulars) / float(need_reg)
                 kept_reg = [dict(regulars[min(len(regulars) - 1, int(i * step))]) for i in range(need_reg)]
-            chosen = kept_reg + kept_elites
+            chosen = kept_bosses + kept_reg + kept_elites
         else:
-            chosen = [dict(e) for e in regulars]
-            extra_need = target - len(regulars) - len(elites)
-            base_delay = max((e.get('delay', 0) for e in regulars), default=0)
-            pool = regulars if regulars else elites
-            for idx in range(max(0, extra_need)):
-                clone = dict(pool[idx % len(pool)])
-                clone['elite'] = False
-                clone['y'] = None
-                clone['delay'] = base_delay + (idx + 1) * 1500
-                clone['x'] = (aw * 0.08) if (idx % 2 == 0) else (aw * 0.90)
-                chosen.append(clone)
-            elite_delay = max((e.get('delay', 0) for e in chosen), default=0) + 1800
-            for idx, el in enumerate(elites):
-                el_copy = dict(el)
-                el_copy['delay'] = max(el_copy.get('delay', 0), elite_delay + idx * 1800)
-                chosen.append(el_copy)
+            chosen = [dict(e) for e in w]
+            extra_need = max(0, target - len(chosen))
+            # Never clone bosses; pick from regulars first, then non-boss elites
+            pool = regulars if regulars else (elites if elites else bosses)
+            if pool and extra_need > 0:
+                max_delay = max((int(e.get('delay', 0)) for e in chosen), default=0)
+                if bosses:
+                    # Boss wave escorts arrive at paced intervals across the boss fight
+                    window_start = 4500
+                    window_span = max(8000, max_delay + 4000 - window_start)
+                else:
+                    # Interleave extra spawns cleanly within the wave's active cadence
+                    window_start = 900
+                    window_span = max(4500, max_delay + 1800 - window_start)
+                step_ms = window_span / float(max(1, extra_need))
+                for idx in range(extra_need):
+                    clone = dict(pool[idx % len(pool)])
+                    clone['elite'] = False
+                    clone['is_boss'] = False
+                    clone['custom_name'] = None
+                    clone['y'] = None
+                    clone['delay'] = int(round(window_start + idx * step_ms))
+                    clone['x'] = aw * flank_fracs[idx % len(flank_fracs)]
+                    chosen.append(clone)
 
+        chosen.sort(key=lambda entry: int(entry.get('delay', 0)))
         for entry in chosen:
             entry['hp'] = round(entry.get('hp', 1.0) * hp_m, 3)
             entry['dmg'] = round(entry.get('dmg', 1.0) * dmg_m, 3)
@@ -626,6 +646,10 @@ class WaveManager:
         l_hp = float(lem.get('hp', 1.0) or 1.0)
         l_dmg = float(lem.get('dmg', 1.0) or 1.0)
         l_spd = float(lem.get('speed', 1.0) or 1.0)
+        self._level_hp_mult = l_hp
+        self._level_dmg_mult = l_dmg
+        self._level_spd_mult = l_spd
+        self._diff_cfg = CAMPAIGN_DIFFICULTY_STAT_SCALING.get(self.difficulty, CAMPAIGN_DIFFICULTY_STAT_SCALING['NORMAL'])
         if abs(l_hp - 1.0) > 1e-4 or abs(l_dmg - 1.0) > 1e-4 or abs(l_spd - 1.0) > 1e-4:
             for w in self.waves:
                 for entry in w:
@@ -724,7 +748,7 @@ class WaveManager:
         self._state = 'spawning'
 
     def spawn_minion(self, enemy_type_id: str, x: float, y: float, hp_mult: float = 0.75, dmg_mult: float = 0.8):
-        """Spawn a minion mid-wave (e.g. from summon_minions boss ability)."""
+        """Spawn a minion mid-wave (e.g. from summon_minions boss ability), inheriting level & difficulty scaling."""
         cls_map = get_enemy_class_map()
         cls = cls_map.get(enemy_type_id, CrystalMauler)
         minion = cls(
@@ -735,7 +759,11 @@ class WaveManager:
             allies_ref=self.enemy_group,
             arena_width=self.screen_w,
         )
-        minion.apply_difficulty(hp_mult=hp_mult, dmg_mult=dmg_mult)
+        dcfg = getattr(self, '_diff_cfg', CAMPAIGN_DIFFICULTY_STAT_SCALING['NORMAL'])
+        eff_hp = float(hp_mult) * float(getattr(self, '_level_hp_mult', 1.0)) * float(dcfg['hp_mult'])
+        eff_dmg = float(dmg_mult) * float(getattr(self, '_level_dmg_mult', 1.0)) * float(dcfg['dmg_mult'])
+        eff_spd = float(getattr(self, '_level_spd_mult', 1.0)) * float(dcfg['speed_mult'])
+        minion.apply_difficulty(hp_mult=eff_hp, dmg_mult=eff_dmg, speed_mult=eff_spd)
         self.enemy_group.add(minion)
         if self.hero is not None:
             if not isinstance(getattr(self.hero, 'enemy', None), list):
@@ -902,8 +930,23 @@ class WaveManager:
     #  DRAW
     # ──────────────────────────────────────────────────────────────────────────
     def draw(self, surface):
-        """Render enemy ground zones and all active enemies, health bars, and damage numbers."""
+        """Render enemy ground zones and all active enemies, with anti-overlap nameplate staggering."""
         enemy_abilities.draw_enemy_zones(surface)
+        living = [e for e in self.enemy_group if not e.is_dead()]
+        living.sort(key=lambda e: e.hitbox_rect.centerx)
+        placed = []  # list of (cx, top_y)
+        for e in living:
+            cx = e.hitbox_rect.centerx
+            base_y = e.hitbox_rect.top - 32
+            y_off = 0
+            for _ in range(4):
+                ny = base_y - y_off
+                if any(abs(cx - px) < 92 and abs(ny - py) < 15 for px, py in placed):
+                    y_off += 15
+                else:
+                    break
+            e._nameplate_y_offset = y_off
+            placed.append((cx, base_y - y_off))
         for e in self.enemy_group:
             e.draw(surface)
 
@@ -939,13 +982,13 @@ class WaveManager:
         progress = max(0.0, min(1.0, remaining / _REWARD_DISPLAY_MS))
         alpha = max(0, min(255, int(progress * 255 * 1.8)))
 
-        panel_w, panel_h = 440, 106
-        panel = pygame.Surface((panel_w, panel_h), pygame.SRCALPHA)
-        panel.fill((18, 22, 30, int(205 * progress)))
+        from campaign_upgrades import get_nine_slice_panel
+        panel_w, panel_h = 440, 108
+        panel = get_nine_slice_panel("assets/UI/buttons/Button BG.png", (panel_w, panel_h), border=8).copy()
+        panel.set_alpha(max(0, min(255, int(235 * progress))))
         px = width // 2 - panel_w // 2
         py = height // 2 - panel_h // 2 - 40
         surface.blit(panel, (px, py))
-        pygame.draw.rect(surface, (255, 215, 90), (px, py, panel_w, panel_h), 2, border_radius=8)
 
         cleared_surf = self._wave_font.render("WAVE CLEARED!", TEXT_ANTI_ALIASING, (100, 255, 120))
         cleared_surf.set_alpha(alpha)

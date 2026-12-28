@@ -124,6 +124,8 @@
       "trigger": "cooldown",
       "color": [255, 210, 90],
       "shield_amount": 22.0,
+      "shield_hp_pct": 0.18,
+      "boss_shield_hp_pct": 0.09,
       "damage_reduce": 0.35,
       "duration_ms": 3000
     },
@@ -138,6 +140,8 @@
       "trigger": "cooldown",
       "color": [110, 245, 165],
       "heal_amount": 18.0,
+      "heal_hp_pct": 0.14,
+      "boss_heal_hp_pct": 0.05,
       "radius": 320
     },
     "summon_minions": {

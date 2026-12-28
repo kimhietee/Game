@@ -3,76 +3,107 @@
     {
       "id": "max_hp",
       "label": "Max Health",
-      "short_desc": "+10% & +15 Max HP / pt",
-      "max_rank": 15,
+      "short_desc": "+6% & +6 Max HP / pt",
+      "icon": "assets/icons/hp bonus.png",
+      "max_rank": 10,
       "effects": {
-        "hp_per": 0.10,
-        "hp_flat": 15.0
+        "hp_per": 0.06,
+        "hp_flat": 6.0
       }
     },
     {
       "id": "attack_dmg",
       "label": "Attack Damage",
-      "short_desc": "+8% & +1.2 Basic ATK / pt",
-      "max_rank": 15,
+      "short_desc": "+4.5% & +0.4 ATK / pt",
+      "icon": "assets/icons/atk dmg icon.png",
+      "max_rank": 10,
       "effects": {
-        "atk_per": 0.08,
-        "atk_flat": 1.2
+        "atk_per": 0.045,
+        "atk_flat": 0.4
       }
     },
     {
       "id": "spell_power",
       "label": "Spell Power",
-      "short_desc": "+8% Spell Power / pt",
-      "max_rank": 15,
+      "short_desc": "+14% Spell Power / pt",
+      "icon": "assets/item icons/new items/2 Icons with back/Icons_24.png",
+      "max_rank": 10,
       "effects": {
-        "spell_power_per": 0.08
+        "spell_power_per": 0.14
       }
     },
     {
       "id": "mana_regen",
       "label": "Mana & Regen",
-      "short_desc": "+10% Mana, +12% Regen / pt",
-      "max_rank": 15,
+      "short_desc": "+8% Mana, +10% Regen / pt",
+      "icon": "assets/icons/mana bonus.png",
+      "max_rank": 10,
       "effects": {
-        "mana_per": 0.10,
-        "mana_regen_per": 0.12
+        "mana_per": 0.08,
+        "mana_regen_per": 0.10
       }
     },
     {
       "id": "speed_as",
       "label": "Move & Atk Spd",
-      "short_desc": "+4% Move Spd, +12 AS / pt",
-      "max_rank": 15,
+      "short_desc": "+2.5% MS, +7 AS / pt",
+      "icon": "assets/item icons/in use/Icons_11.png",
+      "max_rank": 10,
       "effects": {
-        "move_speed_per": 0.04,
-        "atk_speed_flat": 12.0
+        "move_speed_per": 0.025,
+        "atk_speed_flat": 7.0
       }
     },
     {
       "id": "defense",
       "label": "Defense / DR",
-      "short_desc": "+4% DR (55% cap), +0.5/s HP / pt",
-      "max_rank": 12,
+      "short_desc": "+2.5% DR (40% cap), +0.35/s HP",
+      "icon": "assets/item icons/2 Icons with back/Icons_21.png",
+      "max_rank": 10,
       "effects": {
-        "dmg_reduce_per": 0.04,
-        "hp_regen_flat": 0.5
+        "dmg_reduce_per": 0.025,
+        "hp_regen_flat": 0.35
       }
     },
     {
       "id": "special_cdr",
       "label": "Special & CDR",
-      "short_desc": "+10% SP Gain, +4% CDR / pt",
-      "max_rank": 12,
+      "short_desc": "+8% SP, +2.5% CDR (45% cap)",
+      "icon": "assets/icons/special bonus.png",
+      "max_rank": 10,
       "effects": {
-        "sp_increase_per": 0.10,
-        "cd_reduce_per": 0.04
+        "sp_increase_per": 0.08,
+        "cd_reduce_per": 0.025
       }
     }
   ],
   "item_forge": {
-    "bonus_scale_per_rank": 0.18,
-    "default_max_rank": 5,
+    "bonus_scale_per_rank": 0.15,
+    "spell_scale_per_rank": 0.24,
+    "volatile_scale_per_rank": 0.08,
+    "cooldown_reduce_per_rank": 0.03,
+    "default_max_rank": 6,
+    "volatile_types": [
+      "crit_chance_per",
+      "crit_dmg_per",
+      "lifesteal_per",
+      "spell_lifesteal_per",
+      "execute_basic_atk",
+      "outgoing_damage_per",
+      "cd_reduce_per",
+      "mana_reduce_per",
+      "dmg_reduce_per",
+      "max_hp_on_hit",
+      "dr_pierce_per",
+      "shatter_cleaver",
+      "shatter_cleaver_base",
+      "heal_received_per",
+      "mana_restore_per"
+    ],
+    "spell_types": [
+      "spell_power_per",
+      "spell_dmg_per"
+    ],
     "drawback_types": [
       "dmg_increase_per",
       "health_cost_per"
@@ -80,7 +111,18 @@
     "non_scaling_types": [
       "immortality",
       "spawn_flame",
-      "disable_guard"
-    ]
+      "disable_guard",
+      "unbound_shackle"
+    ],
+    "campaign_caps": {
+      "dmg_reduce_per": 0.40,
+      "cd_reduce_per": 0.45,
+      "mana_reduce_per": 0.45,
+      "crit_chance_per": 0.65,
+      "crit_dmg_per": 2.00,
+      "lifesteal_per": 0.32,
+      "spell_lifesteal_per": 0.28,
+      "attack_speed": 480.0
+    }
   }
 }

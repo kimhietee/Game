@@ -212,6 +212,9 @@ class Summon(Player):
         self.last_temp_hp = self.temp_hp
 
         # Position / physics
+        if owner is not None:
+            self.limit_movement_left = getattr(owner, 'limit_movement_left', self.limit_movement_left)
+            self.limit_movement_right = getattr(owner, 'limit_movement_right', self.limit_movement_right)
         self.x_pos = float(DEFAULT_X_POS // 2 if player_type == 1 else DEFAULT_X_POS - 100)
         self.y_pos = float(DEFAULT_Y_POS)
         self._prev_y_pos = self.y_pos

@@ -119,14 +119,15 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
 
         self.assertGreater(upg_hero.max_health, base_hero.max_health)
         self.assertGreater(upg_hero.basic_attack_damage, base_hero.basic_attack_damage)
-        self.assertAlmostEqual(upg_hero.spell_power, 0.24, places=4)
+        self.assertAlmostEqual(upg_hero.spell_power, 0.42, places=4)
         self.assertGreater(upg_hero.attacks[0].damage, base_hero.attacks[0].damage)
         self.assertGreater(upg_hero.max_mana, base_hero.max_mana)
         self.assertGreater(upg_hero.mana_regen, base_hero.mana_regen)
         self.assertGreater(upg_hero.speed, base_hero.speed)
         self.assertGreater(upg_hero.attack_speed, base_hero.attack_speed)
-        self.assertLessEqual(upg_hero.damage_reduce, 0.55 + 1e-6)
-        self.assertLessEqual(upg_hero.cd_reduce_effective, 0.50 + 1e-6)
+        self.assertLessEqual(upg_hero.damage_reduce, 0.40 + 1e-6)
+        self.assertLessEqual(upg_hero.cd_reduce_effective, 0.45 + 1e-6)
+        self.assertLessEqual(upg_hero.attack_speed, 480.0 + 1e-6)
         self.assertGreater(upg_hero.special_increase, 0.0)
 
         # Ensure standard PvP Fire_Wizard remains completely untouched
@@ -154,11 +155,40 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         self.assertGreater(mm_up.info["outgoing_damage_per"], mm_base.info["outgoing_damage_per"])
         self.assertEqual(mm_up.info["dmg_increase_per"], mm_base.info["dmg_increase_per"])
 
-        # Ancient Elixir: immortality flag stays 1, mana/regen bonuses scale
+        # Passive item forging: Ancient Elixir (revive HP + CD reduction), Burning Fury (flame dmg + CD),
+        # Unbound Shackle (duration locked at 1.5s while CD drops), Wrench (shield cap scales), Titan's Fang (boss cap scales)
         ae_base = by_name["Ancient Elixir"]
-        ae_up = campaign_upgrades.clone_and_upgrade_item(ae_base, rank=2)
+        ae_up = campaign_upgrades.clone_and_upgrade_item(ae_base, rank=4)
         self.assertEqual(ae_up.info["immortality"], 1.0)
         self.assertGreater(ae_up.info["mana_flat"], ae_base.info["mana_flat"])
+        self.assertLess(ae_up.cooldown, ae_base.cooldown)
+        self.assertGreater(ae_up.forge_revive_hp_ratio, 0.35)
+
+        bf_base = by_name["Burning Fury"]
+        bf_up = campaign_upgrades.clone_and_upgrade_item(bf_base, rank=6)
+        self.assertLess(bf_up.cooldown, bf_base.cooldown)
+        self.assertGreater(bf_up.forge_flame_dmg_mult, 1.5)
+
+        us_base = by_name["Unbound Shackle"]
+        us_up = campaign_upgrades.clone_and_upgrade_item(us_base, rank=6)
+        self.assertAlmostEqual(us_up.info["unbound_shackle"], 1.5, places=4)
+        self.assertLess(us_up.cooldown, us_base.cooldown)
+
+        tf_base = by_name["Titan's Fang"]
+        tf_up = campaign_upgrades.clone_and_upgrade_item(tf_base, rank=6)
+        self.assertGreater(tf_up.forge_titans_boss_cap, 10.0)
+
+        # Centralized shared upgrade point pool between Hero Stats & Item Forge
+        panel = campaign_upgrades.CampaignUpgradesPanel(
+            total_points=10,
+            max_item_rank=6,
+            max_slots=8,
+            initial_hero_alloc={"max_hp": 6},
+            initial_item_alloc={"Old Axe": 6},  # must clamp to remaining 4!
+        )
+        self.assertEqual(panel.hero_points_spent, 6)
+        self.assertEqual(panel.item_points_spent, 4)
+        self.assertEqual(panel.points_remaining, 0)
 
     def test_05_ui_non_overlap_for_all_slot_counts_1_to_10(self):
         # Reference surrounding UI rects in campaign_hero_select (1280x720)
@@ -185,13 +215,15 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
                 for j in range(i + 1, len(slot_rects)):
                     self.assertFalse(r.colliderect(slot_rects[j]), f"Slots {i}&{j} overlap for N={max_slots}")
 
-        # In-game HUD bounds (1280x720)
+        # In-game HUD bounds (1280x720) — also verified clear of attack_stats & attribute_stats rows!
         hud_bounds = campaign_upgrades.INGAME_ITEM_HUD_BOUNDS
         portrait_rect = pygame.Rect(32, 32, 86, 86)
+        attack_stats_rect = pygame.Rect(135, 14, 240, 24)
+        attribute_stats_rect = pygame.Rect(135, 44, 210, 24)
         special_bar_rect = pygame.Rect(95, 120, 210, 20)
         boss_hp_panel_rect = pygame.Rect(392, 110, 496, 80)
         center_banner_rect = pygame.Rect(480, 16, 320, 96)
-        for obstacle in (portrait_rect, special_bar_rect, boss_hp_panel_rect, center_banner_rect):
+        for obstacle in (portrait_rect, attack_stats_rect, attribute_stats_rect, special_bar_rect, boss_hp_panel_rect, center_banner_rect):
             self.assertFalse(hud_bounds.colliderect(obstacle), f"In-game item bounds overlap {obstacle}")
 
         for count in range(1, 11):

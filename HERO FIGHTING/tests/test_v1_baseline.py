@@ -1125,7 +1125,8 @@ class BaselineVerificationTests(unittest.TestCase):
                 disable_collide=True, is_basic_attack=True,
             )
             tf_atk._apply_damage(boss, 10.0)
-            self.assertAlmostEqual(1000.0 - boss.health, 15.0, places=2)
+            expected_dmg = 15.0 * (1.0 - float(getattr(boss, "armor_per", 0.0)))
+            self.assertAlmostEqual(1000.0 - boss.health, expected_dmg, places=2)
             self.assertEqual(len(global_vars.attack_display), 1)
 
             # 7. Mercy Flintlock high-HP ramp (+40% at 100% -> +10% at 65% -> -20% at <=30%)

@@ -199,6 +199,9 @@ class Enemy(pygame.sprite.Sprite):
     MAX_HEALTH = 100.0
     HEALTH_REGEN = 0.4       # HP per second (small passive regen; reduced by Grievous Wounds)
     ATTACK_DAMAGE = 5.0
+    ARMOR_PER = 0.0          # Basic-attack physical reduction (0..0.5)
+    MAGIC_RESIST_PER = 0.0   # Skill/spell reduction (0..0.5)
+    DAMAGE_REDUCE = 0.0      # General innate DR (0..0.5)
     SPEED_MULT = 0.6         # multiplier of RUNNING_SPEED
     ATTACK_RANGE = 60        # px between centres needed to start an attack
     PREFERRED_MIN_RANGE = 0  # ranged enemies kite back if target gets closer while on CD
@@ -224,6 +227,10 @@ class Enemy(pygame.sprite.Sprite):
     ANIMATIONS = {}
     ANIMATION_SPECS = {}
 
+    # Minimum vertical hurtbox height so grounded basic attacks & horizontal
+    # projectiles across all 9 heroes reliably connect even on short/scaled enemies.
+    MIN_HITBOX_H = 72
+
     def __init__(self, x: float, y: float, targets: list, spawn_callback=None, allies_ref=None, scale_mult: float = 1.0, arena_width: float = None):
         super().__init__()
 
@@ -231,7 +238,7 @@ class Enemy(pygame.sprite.Sprite):
         self.scale_mult = max(0.4, min(3.0, float(scale_mult)))
         self.effective_sprite_scale = float(self.SPRITE_SCALE) * self.scale_mult
         self.hitbox_w = max(16, int(round(self.HITBOX_W * self.scale_mult)))
-        self.hitbox_h = max(16, int(round(self.HITBOX_H * self.scale_mult)))
+        self.hitbox_h = max(self.MIN_HITBOX_H, int(round(self.HITBOX_H * self.scale_mult)))
         self.feet_offset = int(round(self.FEET_OFFSET * self.scale_mult))
 
         # ── Position / physics ──
@@ -254,7 +261,9 @@ class Enemy(pygame.sprite.Sprite):
         self.projectile_speed = float(self.PROJECTILE_SPEED)
         self.projectile_color = tuple(self.PROJECTILE_COLOR[:3])
         self.phase_2_active = False
+        self._hp_mult_applied = 1.0
         self._dmg_mult_applied = 1.0
+        self._nameplate_y_offset = 0
 
         # ── Stats ──
         self.max_health = float(self.MAX_HEALTH)
@@ -276,11 +285,11 @@ class Enemy(pygame.sprite.Sprite):
         self.special_active = False
         self.temp_hp = 0.0
         self.max_temp_hp = 0.0
-        self.damage_reduce = 0.0
+        self.damage_reduce = float(getattr(self, 'DAMAGE_REDUCE', 0.0) or 0.0)
         self.shield_until = 0
         self._shield_dr = 0.0
-        self.armor_per = 0.0
-        self.magic_resist_per = 0.0
+        self.armor_per = float(getattr(self, 'ARMOR_PER', 0.0) or 0.0)
+        self.magic_resist_per = float(getattr(self, 'MAGIC_RESIST_PER', 0.0) or 0.0)
         self.spell_barrier = 0.0
         self.physical_barrier = 0.0
         self.damage_increase = 0.0   # NOTE: "damage taken" multiplier (same as Player)
@@ -650,10 +659,14 @@ class Enemy(pygame.sprite.Sprite):
     # ─────────────────────────────────────────────
     def apply_difficulty(self, hp_mult=1.0, dmg_mult=1.0, speed_mult=1.0, is_elite=False):
         """Scale stats before the enemy enters the field."""
-        self.max_health *= float(hp_mult)
+        hp_m = float(hp_mult)
+        dmg_m = float(dmg_mult)
+        self.max_health *= hp_m
         self.health = self.max_health
-        self.basic_attack_damage *= float(dmg_mult)
-        self._dmg_mult_applied *= float(dmg_mult)
+        self._hp_mult_applied *= hp_m
+        self.health_regen *= max(1.0, min(6.0, hp_m * 0.65 + 0.35))
+        self.basic_attack_damage *= dmg_m
+        self._dmg_mult_applied *= dmg_m
         self.speed *= float(speed_mult)
         self.default_speed = self.speed
         self.is_elite = bool(is_elite)
@@ -670,7 +683,7 @@ class Enemy(pygame.sprite.Sprite):
             self.scale_mult = new_scale
             self.effective_sprite_scale = float(self.SPRITE_SCALE) * self.scale_mult
             self.hitbox_w = max(16, int(round(self.HITBOX_W * self.scale_mult)))
-            self.hitbox_h = max(16, int(round(self.HITBOX_H * self.scale_mult)))
+            self.hitbox_h = max(self.MIN_HITBOX_H, int(round(self.HITBOX_H * self.scale_mult)))
             self.feet_offset = int(round(self.FEET_OFFSET * self.scale_mult))
             self.load_animations()
             first = self._frames_for("idle")
@@ -729,7 +742,7 @@ class Enemy(pygame.sprite.Sprite):
             self.running = False
             return
 
-        # Boss Phase 2 Enrage at <= 50% HP
+        # Boss Phase 2 Enrage at <= 50% HP (includes one-time Phase 2 barrier burst)
         if self.ai_profile == "boss_multiphase" and not self.phase_2_active and self.health <= self.max_health * 0.50:
             self.phase_2_active = True
             self.default_speed *= 1.18
@@ -737,6 +750,7 @@ class Enemy(pygame.sprite.Sprite):
             self.attack_cooldown = max(650, int(self.attack_cooldown * 0.80))
             self.basic_attack_damage *= 1.15
             self._dmg_mult_applied *= 1.15
+            self.take_temp_hp(round(self.max_health * 0.12, 1))
 
         # Try modular fixed abilities (ground zones, projectiles, heals, dash, shield, summon)
         if self.ability_runner is not None:
@@ -1045,6 +1059,28 @@ class Enemy(pygame.sprite.Sprite):
             else:
                 self.on_platform = None
 
+    def _apply_ally_separation(self):
+        """Soft horizontal push-apart so packs fan out instead of stacking onto 1 pixel."""
+        if not self.can_move() or self.allies_ref is None or self._ai_state in (DEAD, HURT):
+            return
+        min_gap = max(34.0, self.hitbox_w * 0.68)
+        nudge = 0.0
+        for ally in self.allies_ref:
+            if ally is self or ally is None or (hasattr(ally, 'is_dead') and ally.is_dead()):
+                continue
+            if abs(ally.y_pos - self.y_pos) > 42.0:
+                continue
+            dx = self.x_pos - ally.x_pos
+            if abs(dx) < min_gap:
+                if abs(dx) < 0.5:
+                    dir_s = -1.0 if id(self) < id(ally) else 1.0
+                else:
+                    dir_s = 1.0 if dx > 0 else -1.0
+                strength = (min_gap - abs(dx)) / min_gap
+                nudge += dir_s * (0.45 + 0.75 * strength)
+        if nudge != 0.0:
+            self.x_pos += max(-1.6, min(1.6, nudge))
+
     def _keep_in_bounds(self):
         half = self.hitbox_w / 2.0
         self.x_pos = max(half, min(float(self.arena_width) - half, self.x_pos))
@@ -1096,6 +1132,7 @@ class Enemy(pygame.sprite.Sprite):
                 self.take_heal(self.health_regen)
             self._physics()
             self._ai_tick(now)
+            self._apply_ally_separation()
             self._keep_in_bounds()
 
         self._animate(now)
@@ -1164,11 +1201,18 @@ class Enemy(pygame.sprite.Sprite):
             pygame.draw.rect(surface, gold, (bx, by + bar_h - 2, ext, 2))
 
     def draw_name(self, surface):
-        font = global_vars.get_font(14)
+        font = global_vars.get_font(12 if not self.is_boss else 14)
         col = (255, 115, 95) if self.is_boss else (gold if self.is_elite else white)
         name_surf = font.render(self.name, TEXT_ANTI_ALIASING, col)
-        surface.blit(name_surf, (self.hitbox_rect.centerx - name_surf.get_width() // 2,
-                                 self.hitbox_rect.top - 34))
+        y_off = int(getattr(self, "_nameplate_y_offset", 0) or 0)
+        ny = self.hitbox_rect.top - 32 - y_off
+        nx = self.hitbox_rect.centerx - name_surf.get_width() // 2
+        # Subtle dark backdrop behind name for crisp readability over bright backgrounds
+        bg_r = pygame.Rect(nx - 3, ny - 1, name_surf.get_width() + 6, name_surf.get_height() + 2)
+        bg_s = pygame.Surface(bg_r.size, pygame.SRCALPHA)
+        bg_s.fill((10, 10, 14, 140))
+        surface.blit(bg_s, bg_r.topleft)
+        surface.blit(name_surf, (nx, ny))
 
     def _display_damage_number(self, damage, is_crit=False):
         if damage <= 0 or pygame.time.get_ticks() - self._spawn_time < 50:
@@ -1327,6 +1371,9 @@ def _apply_config_to_enemy_cls(cls, cfg: dict):
     cls.MAX_HEALTH = float(cfg.get("max_health", cls.MAX_HEALTH))
     cls.HEALTH_REGEN = float(cfg.get("health_regen", cls.HEALTH_REGEN))
     cls.ATTACK_DAMAGE = float(cfg.get("attack_damage", cls.ATTACK_DAMAGE))
+    cls.ARMOR_PER = float(cfg.get("armor_per", 0.0) or 0.0)
+    cls.MAGIC_RESIST_PER = float(cfg.get("magic_resist_per", 0.0) or 0.0)
+    cls.DAMAGE_REDUCE = float(cfg.get("damage_reduce", 0.0) or 0.0)
     cls.SPEED_MULT = float(cfg.get("speed_mult", cls.SPEED_MULT))
     cls.ATTACK_RANGE = int(cfg.get("attack_range", cls.ATTACK_RANGE))
     cls.PREFERRED_MIN_RANGE = int(cfg.get("preferred_min_range", cls.PREFERRED_MIN_RANGE))
@@ -1407,28 +1454,32 @@ def draw_boss_hp_bars(surface: pygame.Surface, enemies):
     start_x = (surface.get_width() - bar_w) // 2
     start_y = 114
 
+    from campaign_upgrades import get_nine_slice_panel
     for idx, boss in enumerate(bosses[:2]):
-        y = start_y + idx * 40
+        y = start_y + idx * 42
         ratio = max(0.0, min(1.0, boss.health / max(1.0, boss.max_health)))
 
-        panel = pygame.Surface((bar_w + 16, 36), pygame.SRCALPHA)
-        panel.fill((14, 12, 18, 190))
-        surface.blit(panel, (start_x - 8, y - 4))
-        pygame.draw.rect(surface, (215, 165, 65), (start_x - 8, y - 4, bar_w + 16, 36), 1)
+        panel = get_nine_slice_panel("assets/UI/buttons/Button BG.png", (bar_w + 20, 38), border=6)
+        surface.blit(panel, (start_x - 10, y - 5))
 
         title = f"BOSS: {boss.name}"
         if getattr(boss, "phase_2_active", False):
-            title += " [PHASE 2 - ENRAGED]"
+            title += " [PHASE 2]"
         t_surf = name_font.render(title, TEXT_ANTI_ALIASING, (255, 215, 110))
-        surface.blit(t_surf, (start_x, y - 2))
+        surface.blit(t_surf, (start_x, y - 1))
 
         hp_txt = f"{int(round(boss.health))} / {int(round(boss.max_health))}"
+        if getattr(boss, "temp_hp", 0.0) > 0.5:
+            hp_txt += f" (+{int(round(boss.temp_hp))})"
         hp_surf = hp_font.render(hp_txt, TEXT_ANTI_ALIASING, white)
-        surface.blit(hp_surf, (start_x + bar_w - hp_surf.get_width(), y))
+        surface.blit(hp_surf, (start_x + bar_w - hp_surf.get_width(), y + 1))
 
-        by = y + 16
-        pygame.draw.rect(surface, (45, 16, 20), (start_x, by, bar_w, bar_h))
+        by = y + 17
+        pygame.draw.rect(surface, (42, 16, 20), (start_x, by, bar_w, bar_h))
         pygame.draw.rect(surface, (205, 48, 52), (start_x, by, int(bar_w * ratio), bar_h))
+        if getattr(boss, "temp_hp", 0.0) > 0.5:
+            sh_w = int(min(1.0, boss.temp_hp / max(1.0, boss.max_health)) * bar_w)
+            pygame.draw.rect(surface, gold, (start_x, by + bar_h - 4, sh_w, 4))
         if boss.temp_hp > 0:
             ext = int(min(1.0, boss.temp_hp / max(1.0, boss.max_health)) * bar_w)
             pygame.draw.rect(surface, gold, (start_x, by + bar_h - 3, ext, 3))

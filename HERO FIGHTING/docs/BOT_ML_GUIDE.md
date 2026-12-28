@@ -27,9 +27,11 @@ This document explains the real Machine Learning Bot AI and Counter-Itemization 
   - **`AI Hero`** toggle (cyan, OFF by default in Single Player): automatically counterpicks P2's hero against P1's selected hero and items (`select_counter_hero` in `bot_ml/itemizer.py`) when Fight is clicked, combining hero matchup priors, item-threat heuristics, and empirical matchup win rates from `ai_models/itemizer/itemizer_stats.json`. Clicking `Random Hero` or picking a hero manually clears `AI Hero`.
   - **`AI Items`** toggle (cyan, ON by default in Single Player): automatically runs `MLItemizer.select_items(...)` once Player 1's hero and items are finalized (even when P1 uses Random Hero or Random Item) to draft a 4-item counter-build.
   - Selecting P2 items manually, or toggling `Random Item` / `All Items`, automatically yields control to your manual choice.
-- **In-Game Settings (`Settings` menu)**:
+- **In-Game Settings (`Settings` menu)** *(all AI toggles persist in `ai_models/ai_settings.json` across restarts)*:
   - **`ML Bot AI`**: toggle live between the trained Neural PPO Bot (`ml`) and the original rule-based bot (`legacy`).
-  - **`Bot Live Learn`**: toggle continual online learning after completed Single Player matches (PPO self-improvement, Player Habit Profile updates in `ai_models/player_profile.json`, gentle Human Gameplay Imitation when P1 plays strongly, and Counter-Itemizer updates). Live observation runs at `< 0.05 ms` per decision tick (zero combat lag); gradient updates run once on match end. Online learning is **automatically paused** whenever `Developer Mode` cheats (`God Mode`, `No Cooldown`, `Freeze Enemies`) or `All Items` are active so cheated matches never corrupt learned weights.
+  - **`Bot Live Learn`** *(OFF by default for consistent Official AI)*: enable when you or a selected trainer want local post-match continual online learning (PPO self-improvement, Player Habit Profile updates in `ai_models/player_profile.json`, gentle Human Gameplay Imitation, and Counter-Itemizer updates). Automatically paused when `Developer Mode` cheats or `All Items` are active.
+  - **`Auto Update AI`** *(ON by default)*: automatically checks & downloads Official AI updates on game startup in a non-blocking background thread (zero gameplay lag; updates apply cleanly on the next match if downloaded mid-fight, and fail quietly if offline).
+  - **`Update AI Now`**: manually check and download the latest Official AI manifest (`ai_models/manifest.json`) with live status feedback.
 
 ---
 
@@ -75,10 +77,25 @@ Pass `--workers 0` (the default) to auto-select `min(4, CPU cores)` for multi-he
 
 ---
 
-## 5. Multi-Machine Sync (`ai_models/` between Laptop & PC)
+## 5. Official AI Publishing & Trusted-Trainer Patch Merging
 
-- Because `ai_models/` files (`combat/*.npz`, `itemizer/itemizer_model.npz`, `itemizer/itemizer_stats.json`, `player_profile.json`) are saved locally when playing with `Bot Live Learn` enabled, playtesting on your PC will **not** automatically reflect on your laptop until synced via Git.
-- Binary `.npz` neural weights cannot be line-merged by Git:
-  1. Do offline training (`train_bot_ml.py`) and code updates on one machine (e.g. laptop), commit and `git push`.
-  2. Run `git pull` on your PC before playtesting.
-  3. If you want to keep live weights learned on PC before retraining on laptop, commit & push `ai_models/` from PC first (or pass `--fresh` on laptop to reset weights cleanly).
+Normal players automatically download **Official AI** releases published by the developer (verified via SHA-256 checksums, tensor shape checks, and `balance_version` compatibility in `ai_models/manifest.json`). Only you and selected trainers contribute updates:
+
+```powershell
+# 1. Selected trainer (or your PC after live playtesting) exports a compact patch .zip:
+python train_bot_ml.py --export-patch trainer_pc.zip --trainer-name "PC-Playtest"
+
+# 2. Developer merges 1 or more trainer patches safely (Federated Weighted Delta Averaging
+#    for neural weights + exact delta summation for itemizer_stats.json, with automatic backup):
+python train_bot_ml.py --merge-patches trainer_pc.zip friend1.zip
+
+# 3. Developer publishes a new Official AI version (bumps manifest.json version + SHA-256 hashes):
+python train_bot_ml.py --publish-manifest --notes "Official AI v2: merged PC playtests"
+
+# 4. Push to GitHub so every player with Auto Update AI ON (or clicking Update AI Now) receives it:
+git add "ai_models/combat/*.npz" "ai_models/itemizer/*" "ai_models/manifest.json"
+git commit -m "Publish Official AI v2"
+git push origin feat/item-rebalance
+```
+
+Personal files (`ai_models/ai_settings.json`, `ai_models/player_profile.json`, `ai_models/.backups/`) are ignored by `ai_models/.gitignore` and always remain strictly local.

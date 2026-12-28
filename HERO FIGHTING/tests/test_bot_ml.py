@@ -522,6 +522,141 @@ class MLBotTests(unittest.TestCase):
         fk_cnt, _ = select_counter_hero("Fire_Knight", deterministic=False, rng=rng)
         self.assertIn(fk_cnt, ("Forest_Ranger", "Water_Princess", "Yurei", "Wanderer_Magician"))
 
+    def test_08_official_ai_sync_persistence_and_federated_merge(self):
+        import functools
+        import http.server
+        import json
+        import shutil
+        import threading
+        from bot_ml.ai_sync import (
+            check_and_update_official_ai,
+            export_trainer_patch,
+            load_ai_settings,
+            merge_trainer_patches,
+            publish_manifest,
+            read_local_manifest,
+            save_ai_settings,
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1. Persistent AI settings save/load round-trip
+            cfg_dir = os.path.join(tmpdir, "settings_test")
+            save_ai_settings(
+                {
+                    "bot_ai_mode": "legacy",
+                    "bot_online_learning": True,
+                    "auto_update_ai": False,
+                    "update_base_url": "https://example.invalid/ai_models/",
+                },
+                models_dir=cfg_dir,
+            )
+            loaded = load_ai_settings(models_dir=cfg_dir)
+            self.assertEqual(loaded["bot_ai_mode"], "legacy")
+            self.assertTrue(loaded["bot_online_learning"])
+            self.assertFalse(loaded["auto_update_ai"])
+            self.assertEqual(loaded["update_base_url"], "https://example.invalid/ai_models")
+
+            # Prepare base local models dir with 1 combat net + itemizer net + stats
+            local_dir = os.path.join(tmpdir, "local_models")
+            os.makedirs(os.path.join(local_dir, "combat"), exist_ok=True)
+            os.makedirs(os.path.join(local_dir, "itemizer"), exist_ok=True)
+
+            base_fw = ActorCriticNet(OBS_DIM, ACTION_DIM, hidden1=128, hidden2=128, seed=10)
+            base_fw.metadata["ppo_updates"] = 100
+            base_fw.save(os.path.join(local_dir, "combat", "Fire_Wizard.npz"))
+
+            base_item = ItemScorerNet(ITEMIZER_FEAT_DIM, seed=11)
+            base_item.metadata["real_matches_learned"] = 10
+            base_item.save(os.path.join(local_dir, "itemizer", "itemizer_model.npz"))
+
+            base_stats = {"Fire_Wizard|Phantom_Assassin|Crimson Crystal": [5.0, 10.0]}
+            with open(os.path.join(local_dir, "itemizer", "itemizer_stats.json"), "w", encoding="utf-8") as fh:
+                json.dump(base_stats, fh)
+
+            _, man_v1 = publish_manifest(models_dir=local_dir, version=1, notes="v1")
+            self.assertEqual(man_v1["version"], 1)
+            self.assertIn("combat/Fire_Wizard.npz", man_v1["files"])
+
+            # 2. Trusted trainer patch export + federated merge (2 trainers, no overwriting / no double counting)
+            t1_dir = os.path.join(tmpdir, "trainer1")
+            t2_dir = os.path.join(tmpdir, "trainer2")
+            shutil.copytree(local_dir, t1_dir)
+            shutil.copytree(local_dir, t2_dir)
+
+            fw1 = ActorCriticNet.load(os.path.join(t1_dir, "combat", "Fire_Wizard.npz"))
+            fw1.params["W_pi"] = fw1.params["W_pi"] + 0.04
+            fw1.metadata["online_matches"] = 5
+            fw1.save(os.path.join(t1_dir, "combat", "Fire_Wizard.npz"))
+            with open(os.path.join(t1_dir, "itemizer", "itemizer_stats.json"), "w", encoding="utf-8") as fh:
+                json.dump({"Fire_Wizard|Phantom_Assassin|Crimson Crystal": [8.0, 14.0]}, fh)  # +3 wins / +4 games
+
+            fw2 = ActorCriticNet.load(os.path.join(t2_dir, "combat", "Fire_Wizard.npz"))
+            fw2.params["W_pi"] = fw2.params["W_pi"] + 0.08
+            fw2.metadata["online_matches"] = 5
+            fw2.save(os.path.join(t2_dir, "combat", "Fire_Wizard.npz"))
+            with open(os.path.join(t2_dir, "itemizer", "itemizer_stats.json"), "w", encoding="utf-8") as fh:
+                json.dump({"Fire_Wizard|Phantom_Assassin|Crimson Crystal": [7.0, 13.0]}, fh)  # +2 wins / +3 games
+
+            p1_zip = os.path.join(tmpdir, "patch1.zip")
+            p2_zip = os.path.join(tmpdir, "patch2.zip")
+            export_trainer_patch(p1_zip, trainer_name="PC", models_dir=t1_dir)
+            export_trainer_patch(p2_zip, trainer_name="Friend", models_dir=t2_dir)
+
+            w_base_orig = base_fw.params["W_pi"].copy()
+            msum = merge_trainer_patches([p1_zip, p2_zip], models_dir=local_dir, base_retention=0.25, backup=True)
+            self.assertEqual(msum["combat_heroes_updated"], 1)
+            self.assertEqual(msum["itemizer_stats_keys_updated"], 2)
+            self.assertTrue(os.path.isdir(msum["backup_dir"]))
+
+            merged_fw = ActorCriticNet.load(os.path.join(local_dir, "combat", "Fire_Wizard.npz"))
+            # Expected delta = (1 - 0.25) * avg(0.04, 0.08) = 0.75 * 0.06 = +0.045
+            self.assertTrue(np.allclose(merged_fw.params["W_pi"] - w_base_orig, 0.045, atol=1e-4))
+            with open(os.path.join(local_dir, "itemizer", "itemizer_stats.json"), "r", encoding="utf-8") as fh:
+                mstats = json.load(fh)
+            # Base [5, 10] + T1 delta [3, 4] + T2 delta [2, 3] = [10.0, 17.0]
+            self.assertEqual(mstats["Fire_Wizard|Phantom_Assassin|Crimson Crystal"], [10.0, 17.0])
+
+            # 3. Official AI HTTPS/HTTP update from a local test server (v1 -> v2)
+            remote_dir = os.path.join(tmpdir, "remote_server")
+            shutil.copytree(local_dir, remote_dir)
+            publish_manifest(models_dir=remote_dir, version=2, notes="Official v2")
+
+            client_dir = os.path.join(tmpdir, "client_models")
+            shutil.copytree(t1_dir, client_dir)  # client is at v1 with older weights
+
+            handler_cls = functools.partial(http.server.SimpleHTTPRequestHandler, directory=remote_dir)
+            class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+                def __init__(self, *args, **kwargs):
+                    super().__init__(*args, directory=remote_dir, **kwargs)
+                def log_message(self, fmt, *args):
+                    pass
+
+            srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _QuietHandler)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                url = f"http://127.0.0.1:{port}"
+                st = check_and_update_official_ai(base_url=url, models_dir=client_dir, reload_caches=False)
+                self.assertEqual(st["state"], "updated")
+                self.assertEqual(st["local_version"], 2)
+                self.assertEqual(st["files_updated"], 2)  # Fire_Wizard.npz + itemizer_stats.json (itemizer_model unchanged!)
+                self.assertEqual(read_local_manifest(client_dir)["version"], 2)
+
+                # Re-running check is immediately up-to-date with 0 downloads
+                st2 = check_and_update_official_ai(base_url=url, models_dir=client_dir, reload_caches=False)
+                self.assertEqual(st2["state"], "up_to_date")
+                self.assertEqual(st2["files_updated"], 0)
+
+                # Balance version mismatch safely refuses download
+                publish_manifest(models_dir=remote_dir, version=3, balance_version="9.9-future")
+                st3 = check_and_update_official_ai(base_url=url, models_dir=client_dir, reload_caches=False)
+                self.assertEqual(st3["state"], "incompatible")
+                self.assertEqual(read_local_manifest(client_dir)["version"], 2)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

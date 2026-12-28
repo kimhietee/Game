@@ -570,9 +570,41 @@ def main():
     parser.add_argument("--workers", type=int, default=0, help="Parallel worker processes (0 = auto: min(4, CPUs) for multi-hero/item/eval, 1 for --hero).")
     parser.add_argument("--fresh", action="store_true", help="Start fresh neural weights instead of continuing from saved.")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
+    parser.add_argument("--export-patch", type=str, default=None, help="Export local trained AI weights/stats to a trainer .zip patch.")
+    parser.add_argument("--trainer-name", type=str, default="trainer", help="Trainer label stored inside --export-patch metadata.")
+    parser.add_argument("--merge-patches", nargs="+", default=None, help="Federated-merge one or more trusted trainer .zip patches into ai_models/.")
+    parser.add_argument("--base-retention", type=float, default=0.25, help="Fraction of current official weights retained when merging trainer patches (0..0.85).")
+    parser.add_argument("--publish-manifest", action="store_true", help="Write/bump official ai_models/manifest.json with SHA-256 hashes for players to download.")
+    parser.add_argument("--manifest-version", type=int, default=None, help="Explicit official AI version number for --publish-manifest (auto-increments if omitted).")
+    parser.add_argument("--notes", type=str, default="", help="Optional release/patch notes.")
     args = parser.parse_args()
 
     did_any = False
+
+    if args.export_patch:
+        did_any = True
+        from bot_ml.ai_sync import export_trainer_patch
+        info = export_trainer_patch(args.export_patch, trainer_name=args.trainer_name, notes=args.notes)
+        print(
+            f"[Export Patch] Saved {info['files_included']} files -> {info['zip_path']} "
+            f"(trainer={info['trainer_name']}, base=v{info['base_version']})"
+        )
+
+    if args.merge_patches:
+        did_any = True
+        from bot_ml.ai_sync import merge_trainer_patches
+        summary = merge_trainer_patches(
+            args.merge_patches,
+            base_retention=args.base_retention,
+            backup=True,
+        )
+        print(
+            f"[Merge Patches] Merged {summary['patches_merged']} patch(es): "
+            f"combat_heroes={summary['combat_heroes_updated']}, "
+            f"itemizer_net={summary['itemizer_net_updated']}, "
+            f"itemizer_stat_keys={summary['itemizer_stats_keys_updated']} "
+            f"(backup: {summary['backup_dir']})"
+        )
 
     if args.hero:
         did_any = True
@@ -652,6 +684,16 @@ def main():
             seed=args.seed + 999,
             workers=n_workers,
         )
+
+    if args.publish_manifest:
+        did_any = True
+        from bot_ml.ai_sync import publish_manifest
+        mpath, manifest = publish_manifest(version=args.manifest_version, notes=args.notes)
+        print(
+            f"[Official AI] Published v{manifest['version']} ({len(manifest['files'])} files, "
+            f"balance={manifest['balance_version']}) -> {mpath}"
+        )
+        print("  Push ai_models/combat/*.npz, ai_models/itemizer/*, and ai_models/manifest.json to GitHub so players auto-update.")
 
     if args.eval or not did_any:
         n_workers = _resolve_workers(args.workers, default_multi=True)

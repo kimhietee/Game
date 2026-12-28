@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "version": 1,
+  "balance_version": "1.2-rebalance",
+  "published_at": "2026-12-28T08:25:18Z",
+  "notes": "Official AI v1: 9 freshly trained combat policies + counter-itemizer",
+  "files": {
+    "combat/Fire_Wizard.npz": {
+      "sha256": "feb53ceef08e462eb503e2e5c8ef5974f8df89cddc50a49e1119fa64ca87ed51",
+      "size": 117122
+    },
+    "combat/Wanderer_Magician.npz": {
+      "sha256": "88b85bb8d924ced425340b1fbf11d2f6a44ac626ba4c1695e07e224c0eb36521",
+      "size": 117120
+    },
+    "combat/Fire_Knight.npz": {
+      "sha256": "de5ff0df92ffb69161a5c59f0a9baff6d0f8f086fb1f809dfebb5c79d735be3b",
+      "size": 117097
+    },
+    "combat/Wind_Hashashin.npz": {
+      "sha256": "13676d5ce7ca391f63557539327875351169c1973e6ca7a1691d626214b8486d",
+      "size": 117069
+    },
+    "combat/Water_Princess.npz": {
+      "sha256": "09f8a69d06504733e7e3f5dcd464d246a9dbce98fc95c053d12da327a535fd87",
+      "size": 117127
+    },
+    "combat/Forest_Ranger.npz": {
+      "sha256": "e84f76a7f9e9043731d0b30f8edbb6541d44b69fe5fea1f9eac9be24e0bda1dc",
+      "size": 117103
+    },
+    "combat/Yurei.npz": {
+      "sha256": "990ffe97240a05f62a2bbbbd16221a76a34f54df249fa949762b2686ed19486b",
+      "size": 117066
+    },
+    "combat/Chthulu.npz": {
+      "sha256": "e7d96099b53e78ec5bb3d164233f31669a0206c506a8252c9e41bec588fc545d",
+      "size": 117133
+    },
+    "combat/Phantom_Assassin.npz": {
+      "sha256": "b564c2e2a35cd32fa175df9b206948f13ef57c3d8e6e67e24a89b6abb0e53415",
+      "size": 117092
+    },
+    "itemizer/itemizer_model.npz": {
+      "sha256": "c66a098f69bb2bc8a36838a316b2cf839286fb396ee5fe8bf4196eea4f462e72",
+      "size": 79702
+    },
+    "itemizer/itemizer_stats.json": {
+      "sha256": "9e2dd6d6ead88bbab849b34e37fac01dea1a268871ef83eee06433bc73d33708",
+      "size": 121675
+    }
+  }
+}

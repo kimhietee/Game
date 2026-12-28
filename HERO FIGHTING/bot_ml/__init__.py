@@ -15,6 +15,17 @@ from bot_ml.hero_profiles import HERO_NAMES, HERO_TO_IDX
 from bot_ml.itemizer import MLItemizer, get_itemizer, select_counter_hero
 from bot_ml.controller import MLBotController, get_combat_model, notify_single_player_match_end
 from bot_ml.player_profiler import HumanGameplayRecorder, OpponentBehaviorTracker
+from bot_ml.ai_sync import (
+    apply_ai_settings_to_globals,
+    check_and_update_official_ai,
+    consume_pending_reload,
+    export_trainer_patch,
+    get_sync_status,
+    merge_trainer_patches,
+    publish_manifest,
+    save_globals_to_ai_settings,
+    start_background_update,
+)
 
 __all__ = [
     "HERO_NAMES",
@@ -27,4 +38,13 @@ __all__ = [
     "notify_single_player_match_end",
     "OpponentBehaviorTracker",
     "HumanGameplayRecorder",
+    "apply_ai_settings_to_globals",
+    "save_globals_to_ai_settings",
+    "check_and_update_official_ai",
+    "start_background_update",
+    "get_sync_status",
+    "consume_pending_reload",
+    "publish_manifest",
+    "export_trainer_patch",
+    "merge_trainer_patches",
 ]

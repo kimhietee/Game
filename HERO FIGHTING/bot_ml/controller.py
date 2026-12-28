@@ -57,6 +57,12 @@ def get_combat_model(hero_name: str, force_reload: bool = False) -> Tuple[ActorC
     Load (or return cached) ActorCriticNet for `hero_name`.
     Returns `(net, loaded_from_disk)`.
     """
+    if not force_reload:
+        try:
+            from bot_ml.ai_sync import consume_pending_reload
+            consume_pending_reload()
+        except Exception:
+            pass
     hname = get_hero_name(hero_name)
     if not force_reload and hname in _COMBAT_MODEL_CACHE:
         net = _COMBAT_MODEL_CACHE[hname]

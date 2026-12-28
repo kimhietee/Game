@@ -64,7 +64,10 @@ random_map_pick = False
 
 # ML Bot AI & Counter-Itemization (Single Player)
 BOT_AI_MODE = 'ml'          # 'ml' (Neural PPO Bot) or 'legacy' (rule-based Bot)
-BOT_ONLINE_LEARNING = True  # Continual online learning after Single Player matches (off in Dev Mode)
+BOT_ONLINE_LEARNING = False # Off by default for consistent Official AI; trainers can toggle ON in Settings
+BOT_AI_AUTO_UPDATE = True   # Auto-check & download Official AI updates in background on launch (persisted)
+BOT_AI_BALANCE_VERSION = "1.2-rebalance"  # Official AI compatibility tag
+BOT_AI_UPDATE_URL = "https://raw.githubusercontent.com/kimhietee/Game/feat/item-rebalance/HERO%20FIGHTING/ai_models"
 BOT_AI_ITEMS = True         # Single Player: ML counter-itemization based on P1 hero & P1 items
 BOT_AI_ITEM_REASON = ""     # Latest AI counter-build explanation summary
 BOT_AI_HERO = False         # Single Player: AI counterpicks P2 hero based on P1 hero & P1 items
@@ -127,7 +130,7 @@ DEFAULT_SPECIAL_SKILL_COOLDOWN = 2000 #120000
 
 LOW_HP = 20
 LITERAL_HEALTH_DEAD = 0
-SPECIAL_MULTIPLIER = 1 # +dmg
+SPECIAL_MULTIPLIER = 1.35 # +dmg -> special gain
 # SPECIAL_MULTIPLIER = 2
 MAX_SPECIAL = 200
 SPECIAL_DURATION_SECONDS = 20

@@ -4275,6 +4275,13 @@ def settings(in_game=False):
     ml_bot_ai_button = RectButton(width * 0.62, opt_y, global_vars.FONT_PATH, int(height * 0.025), (0, 215, 255), "ML Bot AI")
     bot_learn_button = RectButton(width * 0.84, opt_y, global_vars.FONT_PATH, int(height * 0.025), (0, 215, 255), "Bot Live Learn")
 
+    # Official AI Updater row (persisted across restarts; zero-lag background sync)
+    from bot_ml import ai_sync as _ai_sync
+    ai_sync_y = height * 0.62
+    auto_update_ai_button = RectButton(width * 0.36, ai_sync_y, global_vars.FONT_PATH, int(height * 0.025), (0, 215, 255), "Auto Update AI")
+    update_ai_now_button = RectButton(width * 0.64, ai_sync_y, global_vars.FONT_PATH, int(height * 0.025), (255, 210, 60), "Update AI Now")
+    ai_status_font = global_vars.get_font(int(height * 0.021))
+
     while True:
         keys = pygame.key.get_pressed()
         mouse_pos = pygame.mouse.get_pos()
@@ -4344,9 +4351,18 @@ def settings(in_game=False):
                 if ml_bot_ai_button.is_clicked(event.pos):
                     use_ml = ml_bot_ai_button.toggle(getattr(global_vars, 'BOT_AI_MODE', 'ml') == 'ml')
                     global_vars.BOT_AI_MODE = 'ml' if use_ml else 'legacy'
+                    _ai_sync.save_globals_to_ai_settings()
 
                 if bot_learn_button.is_clicked(event.pos):
-                    global_vars.BOT_ONLINE_LEARNING = bot_learn_button.toggle(getattr(global_vars, 'BOT_ONLINE_LEARNING', True))
+                    global_vars.BOT_ONLINE_LEARNING = bot_learn_button.toggle(getattr(global_vars, 'BOT_ONLINE_LEARNING', False))
+                    _ai_sync.save_globals_to_ai_settings()
+
+                if auto_update_ai_button.is_clicked(event.pos):
+                    global_vars.BOT_AI_AUTO_UPDATE = auto_update_ai_button.toggle(getattr(global_vars, 'BOT_AI_AUTO_UPDATE', True))
+                    _ai_sync.save_globals_to_ai_settings()
+
+                if update_ai_now_button.is_clicked(event.pos):
+                    _ai_sync.start_background_update(force=True, in_match=in_game)
 
             elif event.type == pygame.MOUSEBUTTONUP:
                 volume_clicked = False
@@ -4411,12 +4427,32 @@ def settings(in_game=False):
         short_dash_button.update(mouse_pos, global_vars.ENABLE_UNIVERSAL_DASH)
         active_items_button.update(mouse_pos, global_vars.ENABLE_ACTIVE_ITEMS)
         ml_bot_ai_button.update(mouse_pos, getattr(global_vars, 'BOT_AI_MODE', 'ml') == 'ml')
-        bot_learn_button.update(mouse_pos, getattr(global_vars, 'BOT_ONLINE_LEARNING', True))
+        bot_learn_button.update(mouse_pos, getattr(global_vars, 'BOT_ONLINE_LEARNING', False))
+        _sync_st = _ai_sync.get_sync_status()
+        auto_update_ai_button.update(mouse_pos, getattr(global_vars, 'BOT_AI_AUTO_UPDATE', True))
+        update_ai_now_button.update(mouse_pos, bool(_sync_st.get('in_progress', False)))
 
         # Draw all buttons
         show_health_bar.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         show_mana_bar.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         show_special_bar.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+
+        auto_update_ai_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+        update_ai_now_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
+        _st_kind = _sync_st.get('state', 'idle')
+        if _st_kind in ('updated', 'up_to_date'):
+            _st_col = (110, 255, 145)
+        elif _st_kind in ('checking', 'downloading'):
+            _st_col = (0, 225, 255)
+        elif _st_kind in ('incompatible', 'error'):
+            _st_col = (255, 185, 80)
+        else:
+            _st_col = (200, 210, 220)
+        _st_msg = str(_sync_st.get('message', 'Official AI ready'))
+        if _sync_st.get('pending_reload', False):
+            _st_msg += " (applies next match)"
+        _st_surf = ai_status_font.render(_st_msg, global_vars.TEXT_ANTI_ALIASING, _st_col)
+        screen.blit(_st_surf, (width // 2 - _st_surf.get_width() // 2, int(height * 0.685)))
 
         anti_alias_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
         smooth_bg_button.draw(screen, global_vars.TEXT_ANTI_ALIASING)
@@ -4491,7 +4527,14 @@ def show_dc_text(status=None, duration=5000):
 
 
 if __name__ == '__main__':
-    from heroes import lan_connect      
+    from heroes import lan_connect
+    try:
+        from bot_ml.ai_sync import apply_ai_settings_to_globals, start_background_update
+        apply_ai_settings_to_globals()
+        if getattr(global_vars, 'BOT_AI_AUTO_UPDATE', True):
+            start_background_update(force=False, in_match=False)
+    except Exception as _ai_boot_exc:
+        print(f"[AISync] Startup init skipped: {_ai_boot_exc}")
     main_menu()
     menu()
 

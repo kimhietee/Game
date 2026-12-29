@@ -62,12 +62,12 @@ class Forest_Ranger(Player):
         self.attack_speed_modifier = 1.1
 
         # Costs & Cooldowns
-        self.atk1_mana_cost = 90
-        self.atk2_mana_cost = 70
-        self.atk3_mana_cost = 120
-        self.sp_mana_cost = 160
-        self.atk3_mana_cost_for_special = 140
-        self.sp_mana_cost_for_special = 185
+        self.atk1_mana_cost = 125
+        self.atk2_mana_cost = 100
+        self.atk3_mana_cost = 170
+        self.sp_mana_cost = 220
+        self.atk3_mana_cost_for_special = 200
+        self.sp_mana_cost_for_special = 250
 
         self.sp_atk1_mana_cost = self.atk1_mana_cost
         self.sp_atk2_mana_cost = self.atk2_mana_cost

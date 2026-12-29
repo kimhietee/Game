@@ -1200,18 +1200,23 @@ class BaselineVerificationTests(unittest.TestCase):
             self.assertEqual(list(kb.keys())[:18], list(key.data.keys())[:18])
 
             # 11. Campaign session stars (0 when guest, 1/2/3 on clear) + ForestRangerEnemy ranged archer
+            import tempfile as _tempfile
+            from unittest.mock import patch as _patch
             from enemy import ForestRangerEnemy
             old_stars = dict(getattr(global_vars, "campaign_level_stars", {}))
-            try:
-                global_vars.campaign_level_stars = {}
-                c_view = campaign.CampaignLevelSelectView()
-                self.assertEqual(c_view.get_tiles()[0].stars, 0)
-                campaign.record_campaign_level_clear(1, "EASY")
-                self.assertEqual(campaign.get_earned_level_stars(1), 1)
-                campaign.record_campaign_level_clear(1, "HARD")
-                self.assertEqual(campaign.get_earned_level_stars(1), 3)
-            finally:
-                global_vars.campaign_level_stars = old_stars
+            with _tempfile.TemporaryDirectory() as _td:
+                tmp_prog = os.path.join(_td, "campaign_progress.json")
+                try:
+                    with _patch.object(campaign.campaign_progress, "_resolve_progress_path", return_value=tmp_prog):
+                        global_vars.campaign_level_stars = {}
+                        c_view = campaign.CampaignLevelSelectView()
+                        self.assertEqual(c_view.get_tiles()[0].stars, 0)
+                        campaign.record_campaign_level_clear(1, "EASY")
+                        self.assertEqual(campaign.get_earned_level_stars(1), 1)
+                        campaign.record_campaign_level_clear(1, "HARD")
+                        self.assertEqual(campaign.get_earned_level_stars(1), 3)
+                finally:
+                    global_vars.campaign_level_stars = old_stars
             global_vars.campaign_difficulty = "NORMAL"
 
             wm_easy = WaveManager(1, dash_hero, global_vars.width, global_vars.DEFAULT_Y_POS, difficulty="EASY")

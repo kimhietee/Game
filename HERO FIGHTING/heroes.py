@@ -2262,6 +2262,10 @@ class Item:
         self.attack_repeat = attack_repeat
 
         self.info = {t: v for t, v in zip(self.bonus_type, self.bonus_value)}
+        self.base_name = name
+        self.base_description = description
+        self.base_cooldown = float(cooldown or 0)
+        self.base_info = dict(self.info)
 
         # Auto-generate display_info (user-friendly strings)
         self.display_info = self.generate_display_info()
@@ -2548,56 +2552,108 @@ class Item:
         else:
             stats['Type'] = ("Item", 'gold')
 
+        upgrade_rank = int(getattr(self, 'upgrade_rank', 0) or 0)
+        base_info = getattr(self, 'base_info', {}) or {}
+
         for typ, val in self.info.items():
             label = display_map.get(typ, typ.replace("_", " ").title())
+            is_pct = ("_per" in typ or typ in pct_types)
             if typ in ability_types:
                 formatted_val = "Active" if self.category == 'active' else "Passive"
             else:
                 sign = "+" if val > 0 else ""
-                if "_per" in typ or typ in pct_types:
+                if is_pct:
                     formatted_val = f"{sign}{round(val * 100, 1):g}%"
                 elif typ == "venom_dps":
                     formatted_val = f"{val:g}/s"
                 else:
                     formatted_val = f"{sign}{val:g}"
-            # Avoid overwriting when flat + % share the same display label
-            if label in stats:
-                prev_val, prev_col = stats[label]
-                stats[label] = (f"{prev_val} / {formatted_val}", prev_col)
-            else:
-                stats[label] = (formatted_val, self._stat_color(typ, val))
 
+            base_val = base_info.get(typ, val)
+            forged_changed = (
+                upgrade_rank > 0
+                and typ not in ability_types
+                and typ in base_info
+                and abs(float(val) - float(base_val)) > 1e-6
+            )
+            if forged_changed:
+                diff = float(val) - float(base_val)
+                dsign = "+" if diff > 0 else ""
+                if is_pct:
+                    delta_str = f"{dsign}{round(diff * 100, 1):g}%"
+                elif typ == "venom_dps":
+                    delta_str = f"{dsign}{round(diff, 2):g}/s"
+                else:
+                    delta_str = f"{dsign}{round(diff, 2):g}"
+                entry_val = ((formatted_val, 'forge_up'), (f"({delta_str})", 'forge_gold'))
+            else:
+                entry_val = (formatted_val, self._stat_color(typ, val))
+
+            # Avoid overwriting when flat + % share the same display label (preserve hashable tuple)
+            if label in stats:
+                prev = stats[label]
+                prev_is_multi = isinstance(prev[0], tuple)
+                if not prev_is_multi and not forged_changed:
+                    stats[label] = (f"{prev[0]} / {formatted_val}", prev[1])
+                else:
+                    prev_segs = prev if prev_is_multi else (prev,)
+                    cur_segs = entry_val if isinstance(entry_val[0], tuple) else (entry_val,)
+                    stats[label] = prev_segs + (("/", 'white'),) + cur_segs
+            else:
+                stats[label] = entry_val
+
+        base_cd = float(getattr(self, 'base_cooldown', self.cooldown) or 0)
+        cd_forged = (upgrade_rank > 0 and base_cd > self.cooldown + 1e-6)
         if self.cooldown > 0:
             if include_live_cd:
                 current_time = pygame.time.get_ticks() / 1000 - global_vars.PAUSED_TOTAL_DURATION / 1000
                 remaining = self.cooldown - (current_time - self.last_used)
                 if remaining > 0:
-                    stats['Cooldown'] = (f"{math.ceil(remaining)}s", 'red')
+                    if cd_forged:
+                        stats['Cooldown'] = ((f"{math.ceil(remaining)}s", 'red'), (f"/ {self.cooldown:g}s", 'forge_up'))
+                    else:
+                        stats['Cooldown'] = (f"{math.ceil(remaining)}s", 'red')
                 else:
-                    stats['Cooldown'] = ("Ready", 'green')
+                    if cd_forged:
+                        stats['Cooldown'] = (("Ready", 'green'), (f"({self.cooldown:g}s)", 'forge_up'))
+                    else:
+                        stats['Cooldown'] = ("Ready", 'green')
             else:
-                stats['Cooldown'] = (f"{self.cooldown:g}s", 'white')
+                if cd_forged:
+                    cd_diff = round(base_cd - self.cooldown, 1)
+                    stats['Cooldown'] = ((f"{self.cooldown:g}s", 'forge_up'), (f"(-{cd_diff:g}s)", 'forge_gold'))
+                else:
+                    stats['Cooldown'] = (f"{self.cooldown:g}s", 'white')
 
         # Surface tailored Item Forge passive upgrades directly in item tooltips
-        if int(getattr(self, 'upgrade_rank', 0) or 0) > 0:
+        if upgrade_rank > 0:
             fm = float(getattr(self, 'forge_flame_dmg_mult', 1.0) or 1.0)
             if fm > 1.001:
-                stats['Flame Base Damage'] = (f"{round(18.0 * fm, 1):g}", 'orange')
+                new_d = round(18.0 * fm, 1)
+                stats['Flame Base Damage'] = ((f"{new_d:g}", 'forge_up'), (f"(+{round(new_d - 18.0, 1):g})", 'forge_gold'))
             rev = getattr(self, 'forge_revive_hp_ratio', None)
             if rev is not None:
-                stats['Revive Health'] = (f"{int(round(float(rev) * 100))}%", 'green')
+                rev_pct = int(round(float(rev) * 100))
+                if rev_pct > 35:
+                    stats['Revive Health'] = ((f"{rev_pct}%", 'forge_up'), (f"(+{rev_pct - 35}%)", 'forge_gold'))
             scm = float(getattr(self, 'forge_shield_cap_mult', 1.0) or 1.0)
             if scm > 1.001:
-                stats['Shield Cap'] = (f"{round(18.0 * scm, 1):g}", 'gold')
+                new_cap = round(18.0 * scm, 1)
+                stats['Shield Cap'] = ((f"{new_cap:g}", 'forge_up'), (f"(+{round(new_cap - 18.0, 1):g})", 'forge_gold'))
             bcm = float(getattr(self, 'forge_barrier_cap_mult', 1.0) or 1.0)
             if bcm > 1.001:
-                stats['Barrier Cap'] = (f"{round(20.0 * bcm, 1):g}", 'cyan')
+                new_bcap = round(20.0 * bcm, 1)
+                stats['Barrier Cap'] = ((f"{new_bcap:g}", 'forge_up'), (f"(+{round(new_bcap - 20.0, 1):g})", 'forge_gold'))
             brm = float(getattr(self, 'forge_banner_regen_mult', 1.0) or 1.0)
             if brm > 1.001:
-                stats['Banner Regen'] = (f"{round(1.2 * brm, 2):g}/s", 'gold')
+                new_reg = round(1.2 * brm, 2)
+                stats['Banner Regen'] = ((f"{new_reg:g}/s", 'forge_up'), (f"(+{round(new_reg - 1.2, 2):g}/s)", 'forge_gold'))
+            bdel = getattr(self, 'forge_banner_delay', None)
+            if bdel is not None and float(bdel) < 5.99:
+                stats['Banner Delay'] = ((f"{float(bdel):g}s", 'forge_up'), (f"(-{round(6.0 - float(bdel), 1):g}s)", 'forge_gold'))
             tfc = getattr(self, 'forge_titans_boss_cap', None)
-            if tfc is not None:
-                stats['Non-Hero Dmg Cap'] = (f"{float(tfc):g}", 'red')
+            if tfc is not None and float(tfc) > 5.01:
+                stats['Non-Hero Dmg Cap'] = ((f"{float(tfc):g}", 'forge_up'), (f"(+{round(float(tfc) - 5.0, 1):g})", 'forge_gold'))
 
         return stats
 

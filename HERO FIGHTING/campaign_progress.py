@@ -37,6 +37,8 @@ def _default_profile_entry() -> dict:
     return {
         "unlocked_levels": [1],
         "stars": {},
+        "last_hero_name": None,
+        "last_equipped_items": [],
         "last_hero_upgrades": {},
         "last_item_upgrades": {},
     }
@@ -68,6 +70,21 @@ def _normalize_profile_entry(raw: dict) -> dict:
             except (TypeError, ValueError):
                 pass
     out["stars"] = stars
+
+    raw_hero = raw.get("last_hero_name")
+    if isinstance(raw_hero, str) and raw_hero.strip():
+        out["last_hero_name"] = raw_hero.strip()
+
+    seen_items = set()
+    eq_items = []
+    if isinstance(raw.get("last_equipped_items"), list):
+        for entry in raw["last_equipped_items"]:
+            if isinstance(entry, str):
+                name = entry.strip()
+                if name and name not in seen_items:
+                    seen_items.add(name)
+                    eq_items.append(name)
+    out["last_equipped_items"] = eq_items
 
     for alloc_key in ("last_hero_upgrades", "last_item_upgrades"):
         cleaned = {}
@@ -218,6 +235,36 @@ def save_allocations(hero_alloc: dict, item_alloc: dict, progress_path: str = No
     """Persist last-used Hero & Item upgrade allocations for convenience across runs."""
     data = load_progress(progress_path)
     prof = _ensure_profile(data)
+    prof["last_hero_upgrades"] = {str(k): int(v) for k, v in (hero_alloc or {}).items() if int(v) > 0}
+    prof["last_item_upgrades"] = {str(k): int(v) for k, v in (item_alloc or {}).items() if int(v) > 0}
+    save_progress(data, progress_path)
+
+
+def get_saved_loadout(progress_path: str = None) -> dict:
+    """Return persisted hero name, equipped item base names, and Hero/Item upgrade allocations."""
+    data = load_progress(progress_path)
+    prof = _ensure_profile(data)
+    return {
+        "hero_name": prof.get("last_hero_name"),
+        "equipped_items": list(prof.get("last_equipped_items") or ()),
+        "hero_upgrades": dict(prof.get("last_hero_upgrades") or {}),
+        "item_upgrades": dict(prof.get("last_item_upgrades") or {}),
+    }
+
+
+def save_loadout(hero_name: str, equipped_items: list, hero_alloc: dict, item_alloc: dict, progress_path: str = None) -> None:
+    """Persist hero selection, equipped items, and Hero/Item upgrade allocations for the active profile."""
+    data = load_progress(progress_path)
+    prof = _ensure_profile(data)
+    prof["last_hero_name"] = str(hero_name).strip() if isinstance(hero_name, str) and hero_name.strip() else None
+    seen = set()
+    cleaned_items = []
+    for entry in (equipped_items or ()):
+        name = entry.strip() if isinstance(entry, str) else ""
+        if name and name not in seen:
+            seen.add(name)
+            cleaned_items.append(name)
+    prof["last_equipped_items"] = cleaned_items
     prof["last_hero_upgrades"] = {str(k): int(v) for k, v in (hero_alloc or {}).items() if int(v) > 0}
     prof["last_item_upgrades"] = {str(k): int(v) for k, v in (item_alloc or {}).items() if int(v) > 0}
     save_progress(data, progress_path)

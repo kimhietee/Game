@@ -271,7 +271,23 @@ class EnemyAbilityRunner:
         self.slots.clear()
         now = pygame.time.get_ticks()
         catalog = cld.ABILITY_CATALOG
-        for idx, spec in enumerate(ability_specs or []):
+        expanded = []
+        for spec in (ability_specs or []):
+            if isinstance(spec, str) and spec == "summon_minions" and spec not in catalog:
+                # Resolve legacy "summon_minions" key onto owner's default_abilities or first summon entry
+                eid = getattr(self.owner, "enemy_id", "") or ""
+                defaults = (cld.ENEMY_CATALOG.get(eid) or {}).get("default_abilities") or ()
+                matched = [
+                    aid for aid in defaults
+                    if isinstance(aid, str) and (catalog.get(aid) or {}).get("kind") == "summon_minions"
+                ]
+                if not matched:
+                    matched = [k for k, v in catalog.items() if (v or {}).get("kind") == "summon_minions"][:1]
+                expanded.extend(matched)
+            else:
+                expanded.append(spec)
+
+        for idx, spec in enumerate(expanded):
             if isinstance(spec, str):
                 base = catalog.get(spec)
                 if not base:

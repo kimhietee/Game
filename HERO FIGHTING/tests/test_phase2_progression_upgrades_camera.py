@@ -92,6 +92,20 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
                 # Toggling Unlock All = ON opens every level while keeping points intact
                 global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = True
                 self.assertTrue(campaign_progress.is_level_unlocked(3, [1, 2, 3], progress_path=pfile))
+
+                # Full loadout persistence (hero name + equipped items + upgrade allocations)
+                campaign_progress.save_loadout(
+                    "Phantom_Assassin",
+                    ["Burning Fury", "Machete", "Spirit Feather"],
+                    {"max_hp": 3, "attack_dmg": 2},
+                    {"Burning Fury": 4, "Machete": 2},
+                    progress_path=pfile,
+                )
+                loaded_lo = campaign_progress.get_saved_loadout(progress_path=pfile)
+                self.assertEqual(loaded_lo["hero_name"], "Phantom_Assassin")
+                self.assertEqual(loaded_lo["equipped_items"], ["Burning Fury", "Machete", "Spirit Feather"])
+                self.assertEqual(loaded_lo["hero_upgrades"], {"max_hp": 3, "attack_dmg": 2})
+                self.assertEqual(loaded_lo["item_upgrades"], {"Burning Fury": 4, "Machete": 2})
         finally:
             global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = orig_unlock_all
             global_vars.logged_in = orig_logged
@@ -178,17 +192,53 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         tf_up = campaign_upgrades.clone_and_upgrade_item(tf_base, rank=6)
         self.assertGreater(tf_up.forge_titans_boss_cap, 10.0)
 
-        # Centralized shared upgrade point pool between Hero Stats & Item Forge
+        # Forged descriptions update numbers with {{forge_up|...}}, keep drawbacks/constants plain,
+        # and Item tooltips render cleanly with hashable cache keys
+        self.assertIn("{{forge_up|34.2}}", bf_up.description)
+        self.assertIn("{{forge_up|8.2s}}", bf_up.description)
+        self.assertIn("4 flame pillars", bf_up.description)
+        self.assertIn("{{forge_up|47%}}", ae_up.description)
+        self.assertIn("{{forge_up|105.6s}}", ae_up.description)
+        self.assertIn("1.5s while dealing 0% damage", us_up.description)
+        self.assertIn("{{forge_up|16.4s}}", us_up.description)
+        self.assertIn("lowers movement speed by 10%", ts_up.description)
+        self.assertIn("damage taken by 14%", mm_up.description)
+        self.assertNotIn("{{forge_up|", bf_base.description)
+        self.assertNotIn("{{forge_up|", bf_base.base_description)
+
+        wb_up = campaign_upgrades.clone_and_upgrade_item(by_name["Wrench of Protection"], rank=4)
+        ub_up = campaign_upgrades.clone_and_upgrade_item(by_name["Unwavering Banner"], rank=4)
+        mc_up = campaign_upgrades.clone_and_upgrade_item(by_name["Machete"], rank=3)
+        for forged_it in (bf_up, ae_up, us_up, ts_up, mm_up, tf_up, wb_up, ub_up, mc_up):
+            tstats = forged_it.generate_tooltip_stats(include_live_cd=False)
+            self.assertIsInstance(tstats, dict)
+            # Hashable check + live tooltip build/draw without error
+            forged_it.update((640, 360))
+            tstats_live = forged_it.generate_tooltip_stats(include_live_cd=True)
+            self.assertIsInstance(tuple(tstats_live.items()), tuple)
+
+        self.assertIsInstance(mc_up.generate_tooltip_stats()["Critical Chance"], tuple)
+        self.assertIsInstance(mc_up.generate_tooltip_stats()["Critical Chance"][0], tuple)
+        self.assertIn("{{forge_up|28.8}}", wb_up.description)
+        self.assertIn("{{forge_up|5.3s}}", ub_up.description)
+
+        # Centralized shared upgrade point pool between Hero Stats & Item Forge + hover helper
         panel = campaign_upgrades.CampaignUpgradesPanel(
             total_points=10,
             max_item_rank=6,
             max_slots=8,
             initial_hero_alloc={"max_hp": 6},
             initial_item_alloc={"Old Axe": 6},  # must clamp to remaining 4!
+            new_points_earned=2,
         )
         self.assertEqual(panel.hero_points_spent, 6)
         self.assertEqual(panel.item_points_spent, 4)
         self.assertEqual(panel.points_remaining, 0)
+        panel.active_tab = "item"
+        cards = panel._compute_item_cards([bf_base, mc_up])
+        hov = panel.get_hovered_item(cards[0][3].center, [bf_base, mc_up])
+        self.assertIsNotNone(hov)
+        self.assertEqual(hov[0].base_name, "Burning Fury")
 
     def test_05_ui_non_overlap_for_all_slot_counts_1_to_10(self):
         # Reference surrounding UI rects in campaign_hero_select (1280x720)

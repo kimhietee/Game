@@ -77,7 +77,7 @@ class Phase1EnemiesAndRegistriesTests(unittest.TestCase):
     def test_02_registries_and_assets_exist(self):
         cld.reload_registries()
         self.assertEqual(len(cld.ENEMY_CATALOG), 15)
-        self.assertEqual(len(cld.ABILITY_CATALOG), 11)
+        self.assertGreaterEqual(len(cld.ABILITY_CATALOG), 11)
         self.assertGreaterEqual(len(cld.BACKGROUND_CATALOG), 50)
 
         for eid, cfg in cld.ENEMY_CATALOG.items():
@@ -264,7 +264,10 @@ class Phase1EnemiesAndRegistriesTests(unittest.TestCase):
             wm.update()
             live_boss = next(iter(wm.enemy_group))
             live_boss.health = live_boss.max_health * 0.60
-            live_boss.ability_runner._execute_slot(clock_ms[0], cld.ABILITY_CATALOG["summon_minions"], hero, wm.enemy_group)
+            sum_cfg = cld.ABILITY_CATALOG.get("summon_minions") or next(
+                v for v in cld.ABILITY_CATALOG.values() if v.get("kind") == "summon_minions"
+            )
+            live_boss.ability_runner._execute_slot(clock_ms[0], sum_cfg, hero, wm.enemy_group)
             self.assertGreater(len(wm.enemy_group), 1)
             wm.draw(surf)
             wm.draw_hud(surf)

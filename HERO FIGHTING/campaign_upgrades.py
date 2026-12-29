@@ -22,7 +22,7 @@ from path_helper import resource_path
 # ──────────────────────────────────────────────────────────────────────────────
 #  VERIFIED ZERO-OVERLAP LAYOUT CONSTANTS (1280 x 720)
 # ──────────────────────────────────────────────────────────────────────────────
-HERO_SELECT_UPGRADE_PANEL_RECT = pygame.Rect(572, 148, 684, 318)
+HERO_SELECT_UPGRADE_PANEL_RECT = pygame.Rect(564, 142, 696, 332)
 HERO_SELECT_SLOT_TRAY_RECT = pygame.Rect(136, 584, 408, 128)
 # Strictly below attribute_stats (y=44..68), above boss_hp_panel (y=110) & special_bar (y=120),
 # right of portrait (x=32..118), left of center banner (x=480).
@@ -265,6 +265,189 @@ def get_campaign_caps() -> dict:
     return dict(get_item_forge_config().get("campaign_caps") or {})
 
 
+def _fup(text: str) -> str:
+    """Wrap forged value text in inline DisplaySkillInfo color markup."""
+    return f"{{{{forge_up|{text}}}}}"
+
+
+def _fpct(val: float, plus: bool = False) -> str:
+    pct = round(float(val) * 100.0, 1)
+    sign = "+" if plus and pct > 0 else ""
+    return f"{sign}{pct:g}%"
+
+
+def build_forged_item_description(item) -> str:
+    """
+    Build an item description reflecting live Item Forge rank values, wrapping ONLY
+    improved numbers/cooldowns in `{{forge_up|...}}` while keeping drawbacks & fixed rules plain.
+    """
+    base_name = getattr(item, "base_name", getattr(item, "name", ""))
+    base_desc = getattr(item, "base_description", getattr(item, "description", "")) or ""
+    rank = int(getattr(item, "upgrade_rank", 0) or 0)
+    if rank <= 0 or not base_desc:
+        return base_desc
+
+    info = getattr(item, "info", {}) or {}
+    cd = float(getattr(item, "cooldown", 0) or 0)
+
+    if base_name == "Curse of Warlord":
+        return f"Returns {_fup(_fpct(info.get('dmg_return_per', 0.16)))} of damage taken to the attacker."
+    if base_name == "Tough Stone":
+        return (
+            f"Reduces incoming damage by {_fup(_fpct(info.get('dmg_reduce_per', 0.12)))}"
+            "@(total DR soft-capped above 12%, max 25%@in PvP) and lowers movement speed by 10%."
+        )
+    if base_name == "Undead Marrow":
+        return (
+            f"Heals for {_fup(_fpct(info.get('lifesteal_per', 0.22)))} of basic attack damage dealt"
+            "@(20% effective vs non-heroes)."
+        )
+    if base_name == "Enchanted Bracelet":
+        return (
+            f"Heals for {_fup(_fpct(info.get('spell_lifesteal_per', 0.15)))} of spell damage dealt"
+            "@(20% effective vs non-heroes)."
+        )
+    if base_name == "Mysterious Mushroom":
+        return (
+            f"Amplifies all hero damage dealt by {_fup(_fpct(info.get('outgoing_damage_per', 0.25)))},"
+            "@but increases damage taken by 14%."
+        )
+    if base_name == "Cheese":
+        return (
+            f"Special meter fills {_fup(_fpct(info.get('sp_increase_per', 0.80)))} faster,"
+            f"@drains {_fup(_fpct(info.get('sp_duration_per', 0.25)))} slower, and grants "
+            f"{_fup(_fpct(info.get('outgoing_damage_per', 0.05), plus=True))} outgoing damage."
+        )
+    if base_name == "Venom Vial":
+        dps = round(float(info.get("venom_dps", 2.5)), 2)
+        tot = round(dps * 4.0, 1)
+        return (
+            f"Basic attacks inflict Grievous Wounds for 4s,@cutting enemy healing & regen by "
+            f"{_fup(_fpct(info.get('grievous_wounds', 0.50)))} and@dealing {_fup(f'{dps:g}')} "
+            f"damage/sec ({_fup(f'{tot:g}')} total; refreshes on hit)."
+        )
+    if base_name == "Mana Essence":
+        return (
+            f"Restores {_fup(_fpct(info.get('mana_refund_per', 0.36)))} of hero damage dealt as mana"
+            "@over 5s, ticking every 1s (refreshes on hit;@20% effective vs non-heroes)."
+        )
+    if base_name == "Mana Leech":
+        mb = round(float(info.get("mana_burn_flat", 7.0)), 1)
+        return (
+            f"Burns {_fup(f'{mb:g}')} mana per basic attack hit@and deals "
+            f"{_fup(_fpct(info.get('mana_burn_flat_dmg_per', 0.35)))} of actual mana burned@as bonus damage."
+        )
+    if base_name == "Crimson Crystal":
+        return (
+            f"Increases skill damage, healing,@and Burning Fury damage by "
+            f"{_fup(_fpct(info.get('spell_power_per', 0.22)))}."
+        )
+    if base_name == "Red Crystal":
+        return (
+            f"Reduces mana cost of all skills by {_fup(_fpct(info.get('mana_reduce_per', 0.20)))}"
+            "@(soft-capped above 30% in PvP)."
+        )
+    if base_name == "Ruby":
+        return (
+            f"Reduces skill cooldowns by {_fup(_fpct(info.get('cd_reduce_per', 0.20)))}"
+            "@(soft-capped above 30% in PvP)."
+        )
+    if base_name == "Corrupted Booster":
+        return (
+            f"Sacrifices 12% Max HP for {_fup(_fpct(info.get('heal_received_per', 0.10), plus=True))} "
+            f"Healing@Received and {_fup(_fpct(info.get('outgoing_damage_per', 0.16), plus=True))} Outgoing Damage."
+        )
+    if base_name == "Machete":
+        return (
+            f"Grants basic attacks a {_fup(_fpct(info.get('crit_chance_per', 0.22)))} chance"
+            f"@to deal {_fup(_fpct(info.get('crit_dmg_per', 0.95), plus=True))} critical damage."
+        )
+    if base_name == "Burning Fury":
+        fdmg = round(18.0 * float(getattr(item, "forge_flame_dmg_mult", 1.0) or 1.0), 1)
+        return (
+            f"Spawns 4 flame pillars around the hero.@Deals {_fup(f'{fdmg:g}')} base spell damage over 6s"
+            f"@(1 hit per tick max). Cooldown: {_fup(f'{cd:g}s')}"
+        )
+    if base_name == "Last Breath":
+        hmul = round(float(info.get("heal_when_low", 0.85)), 2)
+        return (
+            f"When HP drops to 30% or below (even lethal@burst), restores {_fup(f'{hmul:g}x')} Strength smoothly"
+            f"@over 5s. Cooldown: {_fup(f'{cd:g}s')}"
+        )
+    if base_name == "Ancient Elixir":
+        rev_pct = int(round(float(getattr(item, "forge_revive_hp_ratio", 0.35) or 0.35) * 100))
+        return (
+            f"On lethal hit, invulnerable for 5s (4s revive@+ 1s grace), fast-recovering to "
+            f"{_fup(f'{rev_pct}%')} Max HP@during the reverse anim. Cooldown: {_fup(f'{cd:g}s')}"
+        )
+    if base_name == "Wrench of Protection":
+        amt = round(float(info.get("temp_hp_increase", 6.0)), 1)
+        cap = round(18.0 * float(getattr(item, "forge_shield_cap_mult", 1.0) or 1.0), 1)
+        return (
+            f"Grants {_fup(f'+{amt:g}')} Temp HP every {_fup(f'{cd:g}s')} even in combat"
+            f"@(5s initial delay, capped at {_fup(f'{cap:g}')} Wrench shield).@Cooldown: {_fup(f'{cd:g}s')}"
+        )
+    if base_name == "Elixir":
+        rhp = round(float(info.get("elixir_restore_hp", 4.0)), 1)
+        rmp = round(float(info.get("elixir_restore_mana", 12.0)), 1)
+        return (
+            f"Passive ({_fup(f'{cd:g}s')} CD): Restores {_fup(f'{rhp:g}')} HP and {_fup(f'{rmp:g}')} Mana."
+            f"@Amplifies active Healing & Mana Restoration by {_fup(_fpct(info.get('heal_received_per', 0.08), plus=True))}"
+            "@(does not boost passive HP regen)."
+        )
+    if base_name == "Unbound Shackle":
+        return (
+            f"Passive ({_fup(f'{cd:g}s')} CD): When hit by a Movement Disable"
+            "@(Freeze, Stun, Slow, Root), become damage@immune for 1.5s while dealing 0% damage."
+        )
+    if base_name == "Unwavering Banner":
+        ex = round(float(info.get("extra_temp_hp", 6.0)), 1)
+        bn = round(float(info.get("banner_temp_hp", 14.0)), 1)
+        tot = round(ex + bn, 1)
+        reg = round(1.2 * float(getattr(item, "forge_banner_regen_mult", 1.0) or 1.0), 2)
+        bdel = getattr(item, "forge_banner_delay", None)
+        bdel = round(float(bdel), 1) if bdel is not None else 6.0
+        return (
+            f"Starts with {_fup(f'{tot:g}')} Temp HP ({_fup(f'{ex:g}')} static + {_fup(f'{bn:g}')} Banner)."
+            f"@After {_fup(f'{bdel:g}s')} out of combat, Banner shield@regenerates at {_fup(f'+{reg:g}/s')} "
+            f"up to {_fup(f'{bn:g}')}. Cooldown: {_fup(f'{cd:g}s')}"
+        )
+    if base_name == "Crimson Orb":
+        amt = round(float(info.get("physical_barrier_increase", 10.0)), 1)
+        cap = round(20.0 * float(getattr(item, "forge_barrier_cap_mult", 1.0) or 1.0), 1)
+        return (
+            f"Grants {_fup(f'+{amt:g}')} Physical Barrier every {_fup(f'{cd:g}s')}"
+            f"@(5s initial delay, capped at {_fup(f'{cap:g}')} shield;@absorbs basic attack damage). "
+            f"Cooldown: {_fup(f'{cd:g}s')}"
+        )
+    if base_name == "Arcane Orb":
+        amt = round(float(info.get("spell_barrier_increase", 10.0)), 1)
+        cap = round(20.0 * float(getattr(item, "forge_barrier_cap_mult", 1.0) or 1.0), 1)
+        return (
+            f"Grants {_fup(f'+{amt:g}')} Spell Barrier every {_fup(f'{cd:g}s')}"
+            f"@(5s initial delay, capped at {_fup(f'{cap:g}')} shield;@absorbs skill & spell damage). "
+            f"Cooldown: {_fup(f'{cd:g}s')}"
+        )
+    if base_name == "Siegebreaker":
+        return (
+            f"Ignores {_fup(_fpct(info.get('dr_pierce_per', 0.45)))} of enemy Damage Reduction."
+            f"@Deals {_fup(_fpct(info.get('shatter_cleaver', 0.45), plus=True))} bonus damage (attacks & spells)"
+            f"@vs shielded targets (Temp HP/Barrier > 0),@or {_fup(_fpct(info.get('shatter_cleaver_base', 0.12), plus=True))} base damage."
+        )
+    if base_name == "Titan's Fang":
+        cap = round(float(getattr(item, "forge_titans_boss_cap", 5.0) or 5.0), 1)
+        return (
+            f"Basic attacks deal bonus damage equal to@{_fup(_fpct(info.get('max_hp_on_hit', 0.022)))} "
+            f"of target Max HP (max {_fup(f'{cap:g}')} vs non-heroes)."
+        )
+    if base_name == "Mercy Flintlock":
+        return (
+            f"Basic attacks deal {_fup(_fpct(info.get('execute_basic_atk', 0.40), plus=True))} "
+            "damage at 100% enemy HP,@scaling down to -20% damage at 30% HP or below."
+        )
+    return base_desc
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 #  ITEM FORGE SCALING (3-Tier Stats + Passive Ability Cooldown & Effect Scaling)
 # ──────────────────────────────────────────────────────────────────────────────
@@ -291,6 +474,8 @@ def clone_and_upgrade_item(base_item, rank: int):
     base_cd = float(getattr(base_item, "base_cooldown", getattr(base_item, "cooldown", 0)) or 0)
     cloned.base_cooldown = base_cd
     cloned.cooldown = base_cd
+    cloned.base_description = getattr(base_item, "base_description", getattr(base_item, "description", ""))
+    cloned.base_info = getattr(base_item, "base_info", {t: float(v) for t, v in zip(cloned.bonus_type, cloned.bonus_value)})
     cloned._tooltip_bubble = None
     cloned._tooltip_cache_key = None
 
@@ -354,6 +539,7 @@ def clone_and_upgrade_item(base_item, rank: int):
         cloned.name = base_name
 
     cloned.info = {t: v for t, v in zip(cloned.bonus_type, cloned.bonus_value)}
+    cloned.description = build_forged_item_description(cloned) if r > 0 else cloned.base_description
     if hasattr(cloned, "generate_display_info"):
         cloned.display_info = cloned.generate_display_info()
     return cloned
@@ -589,7 +775,8 @@ class CampaignUpgradesPanel:
 
     def __init__(self, total_points: int = None, hero_points: int = 0, item_points: int = 0,
                  max_item_rank: int = None, max_slots: int = 4,
-                 initial_hero_alloc: dict = None, initial_item_alloc: dict = None):
+                 initial_hero_alloc: dict = None, initial_item_alloc: dict = None,
+                 new_points_earned: int = 0):
         self.rect = HERO_SELECT_UPGRADE_PANEL_RECT.copy()
         if total_points is not None:
             self.total_points = max(0, int(total_points))
@@ -598,6 +785,7 @@ class CampaignUpgradesPanel:
         # Legacy aliases kept synced for callers/tests
         self.hero_points_total = self.total_points
         self.item_points_total = self.total_points
+        self.new_points_earned = max(0, int(new_points_earned or 0))
 
         forge_cfg = get_item_forge_config()
         self.max_item_rank = max(1, int(max_item_rank or forge_cfg.get("default_max_rank", 6)))
@@ -609,15 +797,18 @@ class CampaignUpgradesPanel:
         self.item_alloc = {}
         self._load_initial_allocations(initial_hero_alloc, initial_item_alloc)
 
-        # Fonts
-        self._title_font = global_vars.get_font(14)
-        self._row_font = global_vars.get_font(12)
-        self._small_font = global_vars.get_font(10)
+        # Readable pixel fonts (crisp >=12px base hierarchy)
+        self._pts_font = global_vars.get_font(16)
+        self._title_font = global_vars.get_font(16)
+        self._row_font = global_vars.get_font(14)
+        self._desc_font = global_vars.get_font(13)
+        self._small_font = global_vars.get_font(12)
 
-        # Interactive rects inside self.rect
-        self.tab_hero_rect = pygame.Rect(self.rect.x + 12, self.rect.y + 10, 178, 28)
-        self.tab_item_rect = pygame.Rect(self.rect.x + 198, self.rect.y + 10, 178, 28)
-        self.reset_rect = pygame.Rect(self.rect.right - 88, self.rect.y + 10, 76, 28)
+        # Interactive rects inside self.rect (top header y+8..y+46)
+        self.tab_hero_rect = pygame.Rect(self.rect.x + 12, self.rect.y + 10, 154, 34)
+        self.tab_item_rect = pygame.Rect(self.rect.x + 172, self.rect.y + 10, 154, 34)
+        self.pts_badge_rect = pygame.Rect(self.rect.x + 334, self.rect.y + 8, 260, 38)
+        self.reset_rect = pygame.Rect(self.rect.right - 88, self.rect.y + 10, 76, 34)
 
         self._hero_btn_rects = []  # [(stat_id, minus_rect, plus_rect, row_rect)]
         self._rebuild_hero_row_rects()
@@ -643,16 +834,16 @@ class CampaignUpgradesPanel:
 
     def _rebuild_hero_row_rects(self):
         self._hero_btn_rects = []
-        top_y = self.rect.y + 48
-        row_h = 34
+        top_y = self.rect.y + 52
+        row_h = 35
         row_gap = 4
         row_w = self.rect.width - 24
         rx = self.rect.x + 12
         for idx, sdef in enumerate(self.stat_defs[:7]):
             ry = top_y + idx * (row_h + row_gap)
             row_rect = pygame.Rect(rx, ry, row_w, row_h)
-            plus_rect = pygame.Rect(row_rect.right - 32, ry + 4, 26, 26)
-            minus_rect = pygame.Rect(plus_rect.x - 30, ry + 4, 26, 26)
+            plus_rect = pygame.Rect(row_rect.right - 34, ry + 3, 28, 28)
+            minus_rect = pygame.Rect(plus_rect.x - 32, ry + 3, 28, 28)
             self._hero_btn_rects.append((sdef["id"], minus_rect, plus_rect, row_rect))
 
     @property
@@ -707,24 +898,33 @@ class CampaignUpgradesPanel:
         cards = []
         items_list = list(equipped_items or [])[:10]
         rows = max(1, (len(items_list) + 1) // 2)
-        top_y = self.rect.y + 50
+        top_y = self.rect.y + 52
         left_x = self.rect.x + 12
-        col_w = 324
+        col_w = 330
         col_gap = 12
-        card_h = 56 if rows <= 4 else 48
-        row_gap = 8 if rows <= 4 else 5
+        card_h = 60 if rows <= 4 else 50
+        row_gap = 7 if rows <= 4 else 4
         for idx, item in enumerate(items_list):
             col = idx % 2
             row = idx // 2
             cx = left_x + col * (col_w + col_gap)
             cy = top_y + row * (card_h + row_gap)
             card_rect = pygame.Rect(cx, cy, col_w, card_h)
-            btn_y = cy + (card_h - 26) // 2
-            plus_rect = pygame.Rect(card_rect.right - 30, btn_y, 24, 26)
-            minus_rect = pygame.Rect(plus_rect.x - 28, btn_y, 24, 26)
+            btn_y = cy + (card_h - 28) // 2
+            plus_rect = pygame.Rect(card_rect.right - 32, btn_y, 26, 28)
+            minus_rect = pygame.Rect(plus_rect.x - 30, btn_y, 26, 28)
             cards.append((item, minus_rect, plus_rect, card_rect))
         self._item_btn_rects = cards
         return cards
+
+    def get_hovered_item(self, pos: tuple, equipped_items: list):
+        """Return (item, card_rect) if cursor is over an Item Forge card, else None."""
+        if self.active_tab != "item" or not self.rect.collidepoint(pos):
+            return None
+        for item, _minus_r, _plus_r, card_r in self._compute_item_cards(equipped_items):
+            if card_r.collidepoint(pos):
+                return item, card_r
+        return None
 
     def handle_click(self, pos: tuple, equipped_items: list) -> bool:
         """Process a left click inside the panel. Returns True if UI state changed."""
@@ -780,6 +980,18 @@ class CampaignUpgradesPanel:
                 return True
         return False
 
+    def _fit_text(self, text: str, max_width: int, color: tuple, sizes=(14, 13, 12, 11)) -> pygame.Surface:
+        for sz in sizes:
+            f = global_vars.get_font(sz)
+            surf = f.render(text, TEXT_ANTI_ALIASING, color)
+            if surf.get_width() <= max_width:
+                return surf
+        f = global_vars.get_font(sizes[-1])
+        trimmed = text
+        while len(trimmed) > 3 and f.size(trimmed + "..")[0] > max_width:
+            trimmed = trimmed[:-1]
+        return f.render(trimmed + ".." if trimmed != text else trimmed, TEXT_ANTI_ALIASING, color)
+
     def _draw_png_btn(self, surface: pygame.Surface, rect: pygame.Rect, label: str, enabled: bool, mouse_pos: tuple, square: bool = False):
         hov = enabled and rect.collidepoint(mouse_pos)
         bg = get_blank_pixel_box(rect.size) if square else get_nine_slice_panel(self.BUTTON_BG_PNG, rect.size, border=6)
@@ -796,7 +1008,7 @@ class CampaignUpgradesPanel:
     def draw(self, surface: pygame.Surface, mouse_pos: tuple, equipped_items: list):
         self.sync_equipped_items(equipped_items)
 
-        # Native 9-sliced pixel-art panel backdrop (matches tooltips & buttons across the game)
+        # Pure native 9-sliced pixel-art panel backdrop (NO synthetic borders in forge/upgrade area)
         surface.blit(get_nine_slice_panel(self.PANEL_BG_PNG, self.rect.size, border=10), self.rect.topleft)
 
         # Tabs (Hero Stats & Item Forge — showing spent count per tab)
@@ -808,21 +1020,28 @@ class CampaignUpgradesPanel:
             is_hov = rect.collidepoint(mouse_pos)
             surface.blit(get_nine_slice_panel(self.BUTTON_BG_PNG, rect.size, border=6), rect.topleft)
             if is_act:
-                _blit_tinted_overlay(surface, rect, (225, 185, 78, 48))
+                _blit_tinted_overlay(surface, rect, (225, 185, 78, 52))
             elif is_hov:
                 _blit_tinted_overlay(surface, rect, (200, 185, 140, 26))
             full_lbl = f"{label} ({spent_here})"
-            fg = (255, 225, 118) if is_act else ((235, 228, 210) if is_hov else (175, 170, 158))
-            ts = self._row_font.render(full_lbl, TEXT_ANTI_ALIASING, fg)
+            fg = (255, 228, 120) if is_act else ((238, 232, 212) if is_hov else (182, 176, 162))
+            ts = self._fit_text(full_lbl, rect.width - 12, fg, sizes=(13, 12, 11))
             surface.blit(ts, ts.get_rect(center=rect.center))
 
-        # Centralized Upgrade Points + Slots readout between Item tab and Reset button
-        mid_cx = (self.tab_item_rect.right + self.reset_rect.left) // 2
-        pts_col = (145, 245, 155) if self.points_remaining > 0 else (200, 192, 168)
-        pts_s = self._row_font.render(f"PTS {self.points_remaining}/{self.total_points}", TEXT_ANTI_ALIASING, pts_col)
-        slots_s = self._small_font.render(f"SLOTS {len(equipped_items or [])}/{self.max_slots} | MAX +{self.max_item_rank}", TEXT_ANTI_ALIASING, (225, 200, 130))
-        surface.blit(pts_s, pts_s.get_rect(center=(mid_cx, self.rect.y + 17)))
-        surface.blit(slots_s, slots_s.get_rect(center=(mid_cx, self.rect.y + 32)))
+        # Emphasized Upgrade Points badge (native Button BG shadow plaque + high-contrast text)
+        surface.blit(get_nine_slice_panel(self.BUTTON_BG_PNG, self.pts_badge_rect.size, border=6), self.pts_badge_rect.topleft)
+        if self.points_remaining > 0:
+            _blit_tinted_overlay(surface, self.pts_badge_rect, (75, 195, 115, 50))
+            pts_col = (140, 255, 175)
+            new_sfx = f" (+{self.new_points_earned})" if self.new_points_earned > 0 else ""
+            pts_lbl = f"PTS: {self.points_remaining}/{self.total_points}{new_sfx}"
+        else:
+            _blit_tinted_overlay(surface, self.pts_badge_rect, (24, 24, 28, 45))
+            pts_col = (212, 204, 178)
+            pts_lbl = f"PTS: 0/{self.total_points}  |  MAX +{self.max_item_rank}"
+
+        pts_s = self._fit_text(pts_lbl, self.pts_badge_rect.width - 14, pts_col, sizes=(16, 14, 13, 12))
+        surface.blit(pts_s, pts_s.get_rect(center=self.pts_badge_rect.center))
 
         # Reset button
         can_reset = (self.hero_points_spent > 0) if self.active_tab == "hero" else (self.item_points_spent > 0)
@@ -838,41 +1057,52 @@ class CampaignUpgradesPanel:
 
                 surface.blit(get_nine_slice_panel(self.BUTTON_BG_PNG, row_r.size, border=5), row_r.topleft)
                 if cur > 0:
-                    _blit_tinted_overlay(surface, row_r, (195, 160, 72, 26))
+                    _blit_tinted_overlay(surface, row_r, (195, 160, 72, 28))
                 elif hov:
                     _blit_tinted_overlay(surface, row_r, (200, 190, 165, 18))
 
                 # Native pixel icon for the stat row
-                ic = _get_scaled_icon(sdef.get("icon"), 20)
+                ic = _get_scaled_icon(sdef.get("icon"), 22)
                 text_x = row_r.x + 10
                 if ic is not None:
-                    surface.blit(ic, (row_r.x + 8, row_r.y + (row_r.height - 20) // 2))
-                    text_x = row_r.x + 34
+                    surface.blit(ic, (row_r.x + 8, row_r.y + (row_r.height - 22) // 2))
+                    text_x = row_r.x + 36
 
-                name_s = self._row_font.render(sdef["label"], TEXT_ANTI_ALIASING, (255, 228, 128) if cur > 0 else (235, 230, 218))
-                surface.blit(name_s, (text_x, row_r.y + 9))
+                name_s = self._fit_text(
+                    sdef["label"], 172,
+                    (255, 228, 128) if cur > 0 else (238, 232, 220),
+                    sizes=(14, 13, 12),
+                )
+                surface.blit(name_s, name_s.get_rect(midleft=(text_x, row_r.centery)))
 
-                desc_s = self._small_font.render(sdef.get("short_desc", ""), TEXT_ANTI_ALIASING, (186, 182, 168))
-                surface.blit(desc_s, (row_r.x + 196, row_r.y + 11))
+                rank_s = self._row_font.render(f"{cur}/{max_r}", TEXT_ANTI_ALIASING, gold if cur > 0 else (175, 170, 158))
+                rank_rect = rank_s.get_rect(midright=(minus_r.x - 10, row_r.centery))
 
-                rank_s = self._row_font.render(f"{cur}/{max_r}", TEXT_ANTI_ALIASING, gold if cur > 0 else (165, 160, 148))
-                surface.blit(rank_s, rank_s.get_rect(midright=(minus_r.x - 10, row_r.centery)))
+                desc_x = row_r.x + 212
+                desc_max_w = max(80, rank_rect.left - desc_x - 10)
+                desc_s = self._fit_text(
+                    sdef.get("short_desc", ""), desc_max_w,
+                    (205, 200, 186),
+                    sizes=(13, 12, 11),
+                )
+                surface.blit(desc_s, desc_s.get_rect(midleft=(desc_x, row_r.centery)))
+                surface.blit(rank_s, rank_rect)
 
                 self._draw_png_btn(surface, minus_r, "-", cur > 0, mouse_pos, square=True)
                 self._draw_png_btn(surface, plus_r, "+", self.points_remaining > 0 and cur < max_r, mouse_pos, square=True)
             return
 
-        # Item Forge tab
+        # Item Forge tab (pure PNG cards, NO synthetic borders)
         cards = self._compute_item_cards(equipped_items)
         if not cards:
-            msg = self._row_font.render("Equip items from the left panel to forge them here.", TEXT_ANTI_ALIASING, (215, 208, 190))
-            surface.blit(msg, msg.get_rect(center=(self.rect.centerx, self.rect.y + 162)))
-            sub = self._small_font.render(
-                f"Shared Points Available: {self.points_remaining}/{self.total_points}   |   Max Forge Rank: +{self.max_item_rank}",
+            msg = self._row_font.render("Equip items from the left panel to forge them here.", TEXT_ANTI_ALIASING, (224, 216, 196))
+            surface.blit(msg, msg.get_rect(center=(self.rect.centerx, self.rect.y + 168)))
+            sub = self._desc_font.render(
+                f"Upgrade Points Available: {self.points_remaining}/{self.total_points}   |   Max Forge Rank: +{self.max_item_rank}",
                 TEXT_ANTI_ALIASING,
-                (235, 205, 120),
+                (140, 255, 175) if self.points_remaining > 0 else (235, 205, 120),
             )
-            surface.blit(sub, sub.get_rect(center=(self.rect.centerx, self.rect.y + 192)))
+            surface.blit(sub, sub.get_rect(center=(self.rect.centerx, self.rect.y + 200)))
             return
 
         for item, minus_r, plus_r, card_r in cards:
@@ -884,9 +1114,9 @@ class CampaignUpgradesPanel:
             if rank > 0:
                 _blit_tinted_overlay(surface, card_r, (210, 170, 72, 28))
             elif hov:
-                _blit_tinted_overlay(surface, card_r, (200, 190, 165, 18))
+                _blit_tinted_overlay(surface, card_r, (200, 190, 165, 20))
 
-            ic_sz = 38 if card_r.height >= 54 else 34
+            ic_sz = 40 if card_r.height >= 58 else 34
             ic_y = card_r.y + (card_r.height - ic_sz) // 2
             slot_box = get_blank_pixel_box((ic_sz + 4, ic_sz + 4))
             surface.blit(slot_box, (card_r.x + 6, ic_y - 2))
@@ -899,17 +1129,27 @@ class CampaignUpgradesPanel:
             if ic_surf is not None:
                 surface.blit(ic_surf, (card_r.x + 8, ic_y))
 
-            disp_name = f"{iname} +{rank}" if rank > 0 else iname
-            if len(disp_name) > 21:
-                disp_name = disp_name[:19] + ".."
-            ns = self._row_font.render(disp_name, TEXT_ANTI_ALIASING, (255, 226, 122) if rank > 0 else white)
-            surface.blit(ns, (card_r.x + ic_sz + 14, ic_y + 2))
+            text_x = card_r.x + ic_sz + 14
+            text_max_w = max(80, minus_r.x - text_x - 8)
 
-            delta_txt = summarize_item_forge_delta(item, rank) if rank < self.max_item_rank else f"MAX (+{rank}) | {summarize_item_forge_delta(item, rank)}"
-            if len(delta_txt) > 28:
-                delta_txt = summarize_item_forge_delta(item, rank)
-            ds = self._small_font.render(delta_txt, TEXT_ANTI_ALIASING, (190, 225, 170) if rank > 0 else (172, 168, 156))
-            surface.blit(ds, (card_r.x + ic_sz + 14, ic_y + 21))
+            disp_name = f"{iname} +{rank}" if rank > 0 else iname
+            ns = self._fit_text(
+                disp_name, text_max_w,
+                (255, 228, 122) if rank > 0 else white,
+                sizes=(14, 13, 12),
+            )
+            name_y = card_r.y + (10 if card_r.height >= 58 else 7)
+            surface.blit(ns, (text_x, name_y))
+
+            summary = summarize_item_forge_delta(item, rank)
+            delta_txt = f"MAX (+{rank}) | {summary}" if rank >= self.max_item_rank else summary
+            ds = self._fit_text(
+                delta_txt, text_max_w,
+                (170, 245, 185) if rank > 0 else (196, 192, 178),
+                sizes=(12, 11),
+            )
+            delta_y = card_r.y + (34 if card_r.height >= 58 else 27)
+            surface.blit(ds, (text_x, delta_y))
 
             self._draw_png_btn(surface, minus_r, "-", rank > 0, mouse_pos, square=True)
             self._draw_png_btn(surface, plus_r, "+", self.points_remaining > 0 and rank < self.max_item_rank, mouse_pos, square=True)

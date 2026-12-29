@@ -393,7 +393,7 @@ class CampaignLevelTooltip:
         title_font = global_vars.get_font(16)
         body_font = global_vars.get_font(16)
         sub_font = global_vars.get_font(16)
-        note_font = global_vars.get_font(12)
+        note_font = global_vars.get_font(14)
 
         star_img = pygame.transform.scale(
             _load_ui_surface('assets/UI/more/Star.png'),
@@ -410,12 +410,11 @@ class CampaignLevelTooltip:
         wave_num = len(self.wave_counts) if self.wave_counts else int(self.cfg.get('waves', 3))
         meta_surf = note_font.render(f"{env_str}  |  {wave_num} Waves", TEXT_ANTI_ALIASING, (182, 206, 228))
 
-        h_pts = int(self.cumulative_points.get('hero_points', 0) or 0)
-        i_pts = int(self.cumulative_points.get('item_points', 0) or 0)
+        tot_pts = int(self.cumulative_points.get('total_points', self.cumulative_points.get('hero_points', 0)) or 0)
         prog_surf = None
-        if h_pts > 0 or i_pts > 0 or self.max_slots != 4:
+        if tot_pts > 0 or self.max_slots != 4:
             prog_surf = note_font.render(
-                f"Slots: {self.max_slots}  |  Hero Pts: {h_pts}  |  Item Pts: {i_pts}",
+                f"Slots: {self.max_slots}  |  Upgrade Pts: {tot_pts}",
                 TEXT_ANTI_ALIASING,
                 (145, 232, 255),
             )
@@ -843,15 +842,19 @@ def _unpack_hero_select_result(res):
 
 
 def campaign_hero_select(level: int, difficulty: str = None,
-                         initial_hero_upgrades: dict = None, initial_item_upgrades: dict = None):
+                         initial_hero_class=None, initial_equipped_names: list = None,
+                         initial_hero_upgrades: dict = None, initial_item_upgrades: dict = None,
+                         prev_level: int = None):
     """
     Player 1 hero, difficulty, dynamic item tray, and Hero/Item upgrade selection screen.
+    Persists hero, equipped items, and upgrade allocations across next-level progression.
     Returns (selected_hero_class, equipped_items_list, selector_ref, selected_difficulty, upgrade_payload)
     or 'back_to_levels'.
     """
+    pygame.event.clear()
     font = global_vars.get_font(46)
-    small_ui_font = global_vars.get_font(10)
-    tiny_ui_font = global_vars.get_font(9)
+    small_ui_font = global_vars.get_font(13)
+    tiny_ui_font = global_vars.get_font(11)
     default_size = (((width * 0.2) * DEFAULT_HEIGHT) / ((height * 0.2) * DEFAULT_WIDTH))
 
     level_cfg = get_level_info(level)
@@ -860,15 +863,46 @@ def campaign_hero_select(level: int, difficulty: str = None,
     max_forge_rank = max(1, int(level_cfg.get('max_item_upgrade_rank', 5) or 5))
     cum_pts = compute_cumulative_upgrade_points(level, CAMPAIGN_LEVELS)
 
-    saved_h, saved_i = campaign_progress.get_saved_allocations()
-    init_h = saved_h if initial_hero_upgrades is None else initial_hero_upgrades
-    init_i = saved_i if initial_item_upgrades is None else initial_item_upgrades
+    new_points_earned = 0
+    level_reward_note = ""
+    if prev_level is not None:
+        prev_pts = compute_cumulative_upgrade_points(prev_level, CAMPAIGN_LEVELS)['total_points']
+        new_points_earned = max(0, cum_pts['total_points'] - prev_pts)
+        prev_cfg = get_level_info(prev_level)
+        prev_slots = int(prev_cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)
+        prev_ab = int(prev_cfg.get('max_ability_items', getattr(global_vars, 'MAX_ABILITY_ITEMS', 2)) or 2)
+        prev_forge = int(prev_cfg.get('max_item_upgrade_rank', 1) or 1)
+        gained_parts = []
+        if new_points_earned > 0:
+            gained_parts.append(f"+{new_points_earned} PT{'S' if new_points_earned > 1 else ''}")
+        if max_slots > prev_slots:
+            gained_parts.append(f"+{max_slots - prev_slots} SLOT{'S' if max_slots - prev_slots > 1 else ''}")
+        if max_ability > prev_ab:
+            gained_parts.append(f"{max_ability} ABILITY")
+        if max_forge_rank > prev_forge:
+            gained_parts.append(f"FORGE +{max_forge_rank}")
+        if gained_parts:
+            level_reward_note = f"LVL {prev_level} CLEAR: " + " | ".join(gained_parts)
+        else:
+            level_reward_note = f"LVL {prev_level} CLEAR - READY FOR LVL {level}"
+
+    saved_loadout = campaign_progress.get_saved_loadout()
+    init_h = saved_loadout['hero_upgrades'] if initial_hero_upgrades is None else initial_hero_upgrades
+    init_i = saved_loadout['item_upgrades'] if initial_item_upgrades is None else initial_item_upgrades
+    init_hero_name = (
+        initial_hero_class.__name__
+        if initial_hero_class is not None
+        else saved_loadout.get('hero_name')
+    )
+    init_eq_names = list(saved_loadout.get('equipped_items') or ()) if initial_equipped_names is None else list(initial_equipped_names)
+
     upgrades_panel = CampaignUpgradesPanel(
         total_points=cum_pts['total_points'],
         max_item_rank=max_forge_rank,
         max_slots=max_slots,
         initial_hero_alloc=init_h,
         initial_item_alloc=init_i,
+        new_points_earned=new_points_earned,
     )
 
     selected_difficulty = (difficulty or getattr(global_vars, 'campaign_difficulty', 'NORMAL')).upper()
@@ -937,6 +971,7 @@ def campaign_hero_select(level: int, difficulty: str = None,
     equipped_items = main.EquippedItem(p1_items, max_items=max_slots)
     tray_slot_rects = compute_hero_select_slot_rects(max_slots)
     tray_icon_cache = {}
+    forge_preview_cache = {}
     notice_msg = ""
     notice_until_ms = 0
 
@@ -947,6 +982,40 @@ def campaign_hero_select(level: int, difficulty: str = None,
 
     selected_hero_class = None
     selected_selector_ref = None
+
+    # Restore persisted hero selection & equipped items (respecting current level slot & ability limits)
+    if init_hero_name:
+        for sel in p1_select:
+            if sel.get_associated().__name__ == init_hero_name:
+                sel.selected = True
+                sel.can_move = False
+                sel.can_move_back = True
+                sel.move_variable = False
+                sel.move_back_variable = False
+                sel.set_position((75, int(height - (height * 0.07))), instant=True)
+                selected_selector_ref = sel
+                selected_hero_class = sel.get_associated()
+                break
+
+    if init_eq_names:
+        by_base_name = {
+            getattr(getattr(s, 'class_item', s), 'base_name', getattr(getattr(s, 'class_item', s), 'name', '')): s
+            for s in p1_items
+        }
+        for iname in init_eq_names:
+            item_sel = by_base_name.get(iname)
+            if item_sel is None or item_sel in equipped_entries:
+                continue
+            raw_it = getattr(item_sel, 'class_item', item_sel)
+            is_ab = hasattr(raw_it, 'is_ability_item') and raw_it.is_ability_item()
+            ab_cnt = sum(
+                1 for e in equipped_entries
+                if hasattr(e.class_item, 'is_ability_item') and e.class_item.is_ability_item()
+            )
+            if len(equipped_entries) < max_slots and ((not is_ab) or ab_cnt < max_ability):
+                equipped_entries.append(item_sel)
+        equipped_items.item[:] = equipped_entries
+        upgrades_panel.sync_equipped_items([e.class_item for e in equipped_entries])
 
     main.paginating(False, True)
     level_name = level_cfg['short_name']
@@ -1030,10 +1099,14 @@ def campaign_hero_select(level: int, difficulty: str = None,
 
         create_bordered_title(f"CAMPAIGN LEVEL {level} - {level_name}", font, default_size * 0.75, int(height * 0.065))
         if selected_hero_class is None:
-            create_title("CHOOSE DIFFICULTY & HERO", font, default_size * 0.48, int(height * 0.13), color=(255, 220, 100))
+            sub_str = level_reward_note if level_reward_note else "CHOOSE DIFFICULTY & HERO"
+            create_title(sub_str, font, default_size * 0.45, int(height * 0.13), color=(255, 220, 100))
         else:
             hero_name = get_hero_display_name(selected_hero_class.__name__)
-            create_title(f"HERO: {hero_name} | CHOOSE ITEMS & UPGRADES", font, default_size * 0.45, int(height * 0.13), color=(100, 255, 180))
+            if level_reward_note:
+                create_title(f"{hero_name} | {level_reward_note}", font, default_size * 0.41, int(height * 0.13), color=(115, 255, 175))
+            else:
+                create_title(f"HERO: {hero_name} | CHOOSE ITEMS & UPGRADES", font, default_size * 0.45, int(height * 0.13), color=(100, 255, 180))
 
         # Draw Easy / Normal / Hard clickable difficulty selector using native pixel-art PNGs + stars
         for d_idx, (d_key, d_label, d_mod, d_color, d_rect) in enumerate(diff_btn_rects):
@@ -1052,7 +1125,7 @@ def campaign_hero_select(level: int, difficulty: str = None,
             cnt = tier_info.get(d_key, {}).get('enemies', base_enemies)
             n_stars = d_idx + 1
             stars_w = n_stars * 13
-            txt_s = _fit_pixel_text(f"{d_label.upper()} ({cnt})", d_rect.width - stars_w - 18, d_color if is_sel else (220, 214, 198), sizes=(12, 11, 10))
+            txt_s = _fit_pixel_text(f"{d_label.upper()} ({cnt})", d_rect.width - stars_w - 16, d_color if is_sel else (225, 218, 202), sizes=(13, 12, 11))
             total_w = stars_w + 4 + txt_s.get_width()
             sx = d_rect.centerx - total_w // 2
             sy = d_rect.centery - diff_star_ic.get_height() // 2
@@ -1083,13 +1156,15 @@ def campaign_hero_select(level: int, difficulty: str = None,
 
             selected_selector_ref.set_position((75, int(height - (height * 0.07))))
 
-            # Item Picker grid (7x4 left panel, styled with native pixel-art blank frames)
+            # Item Picker grid (7x4 left panel: native blank frame + item category border)
             for item_sel in p1_items:
                 _step_item_selector_slide(item_sel)
                 is_eq = item_sel in equipped_entries
                 item_sel.hovered = (item_sel.decor_rect.left >= 0 and item_sel.decor_rect.collidepoint(mouse_pos))
                 screen.blit(get_blank_pixel_box(item_sel.decor_rect.size), item_sel.decor_rect.topleft)
                 screen.blit(item_sel.profile, item_sel.profile_rect)
+                if hasattr(item_sel.class_item, 'get_border_color'):
+                    pygame.draw.rect(screen, item_sel.class_item.get_border_color(), item_sel.profile_rect, 2)
                 if item_sel.hovered:
                     ov = pygame.Surface(item_sel.profile_rect.size, pygame.SRCALPHA)
                     ov.fill((255, 225, 130, 50))
@@ -1099,7 +1174,7 @@ def campaign_hero_select(level: int, difficulty: str = None,
                     ov.fill((120, 220, 140, 42))
                     screen.blit(ov, item_sel.profile_rect.topleft)
                     eq_badge = tiny_ui_font.render("EQ", False, (255, 228, 120))
-                    er = pygame.Rect(item_sel.profile_rect.x, item_sel.profile_rect.y, eq_badge.get_width() + 4, eq_badge.get_height() + 2)
+                    er = pygame.Rect(item_sel.profile_rect.x + 2, item_sel.profile_rect.y + 2, eq_badge.get_width() + 4, eq_badge.get_height() + 2)
                     pygame.draw.rect(screen, (20, 18, 14), er)
                     screen.blit(eq_badge, (er.x + 2, er.y + 1))
 
@@ -1116,10 +1191,10 @@ def campaign_hero_select(level: int, difficulty: str = None,
                     1 for e in equipped_entries
                     if hasattr(e.class_item, 'is_ability_item') and e.class_item.is_ability_item()
                 )
-                hdr_txt = f"EQUIPPED {len(equipped_entries)}/{max_slots}  |  ABILITY {ab_used}/{max_ability}  [Click to remove]"
+                hdr_txt = f"EQUIPPED {len(equipped_entries)}/{max_slots} | ABILITY {ab_used}/{max_ability} [Click remove]"
                 hdr_col = (232, 220, 185)
-            hdr_s = small_ui_font.render(hdr_txt, TEXT_ANTI_ALIASING, hdr_col)
-            screen.blit(hdr_s, (HERO_SELECT_SLOT_TRAY_RECT.x + 12, HERO_SELECT_SLOT_TRAY_RECT.y + 8))
+            hdr_s = _fit_pixel_text(hdr_txt, HERO_SELECT_SLOT_TRAY_RECT.width - 24, hdr_col, sizes=(13, 12, 11))
+            screen.blit(hdr_s, (HERO_SELECT_SLOT_TRAY_RECT.x + 12, HERO_SELECT_SLOT_TRAY_RECT.y + 7))
 
             for s_idx, s_rect in enumerate(tray_slot_rects):
                 has_item = s_idx < len(equipped_entries)
@@ -1139,42 +1214,73 @@ def campaign_hero_select(level: int, difficulty: str = None,
                     if ic_img is None:
                         ic_img = pygame.transform.smoothscale(it_obj.image, (s_rect.width - 8, s_rect.height - 8))
                         tray_icon_cache[ic_key] = ic_img
-                    screen.blit(ic_img, (s_rect.x + 4, s_rect.y + 4))
+                    ic_rect = pygame.Rect(s_rect.x + 4, s_rect.y + 4, s_rect.width - 8, s_rect.height - 8)
+                    screen.blit(ic_img, ic_rect.topleft)
+                    if hasattr(it_obj, 'get_border_color'):
+                        pygame.draw.rect(screen, it_obj.get_border_color(), ic_rect, 2)
 
                     rank = upgrades_panel.get_item_rank(getattr(it_obj, 'base_name', it_obj.name))
                     if rank > 0:
                         rs = tiny_ui_font.render(f"+{rank}", False, (255, 224, 95))
                         rw, rh = rs.get_width() + 4, rs.get_height() + 2
-                        rb = pygame.Rect(s_rect.right - rw - 3, s_rect.bottom - rh - 3, rw, rh)
+                        rb = pygame.Rect(s_rect.right - rw - 4, s_rect.bottom - rh - 4, rw, rh)
                         pygame.draw.rect(screen, (16, 15, 18), rb)
                         screen.blit(rs, (rb.x + 2, rb.y + 1))
 
                     if is_s_hov:
                         xs = tiny_ui_font.render("X", False, (255, 120, 120))
-                        xb = pygame.Rect(s_rect.right - 14, s_rect.y + 3, 11, 11)
+                        xb = pygame.Rect(s_rect.right - 15, s_rect.y + 4, 12, 12)
                         pygame.draw.rect(screen, (36, 14, 18), xb)
                         screen.blit(xs, xs.get_rect(center=xb.center))
 
             campaign_start_button.draw(screen, mouse_pos)
 
-        # Hover tooltips drawn on top of everything
+        def _get_forged_preview(base_it, r):
+            iname = getattr(base_it, 'base_name', base_it.name)
+            ckey = (iname, int(r))
+            prev = forge_preview_cache.get(ckey)
+            if prev is None:
+                prev = clone_and_upgrade_item(base_it, r)
+                forge_preview_cache[ckey] = prev
+            return prev
+
+        # Hover tooltips drawn on top of everything (supports Item Forge, Tray, and Picker!)
         for selector in p1_select:
             if selector.hovered:
                 selector.show_hover_tooltip(mouse_pos)
-        if selected_selector_ref is not None:
+        hovered_forge = upgrades_panel.get_hovered_item(mouse_pos, [e.class_item for e in equipped_entries])
+        if hovered_forge is not None:
+            f_it, card_r = hovered_forge
+            iname = getattr(f_it, 'base_name', f_it.name)
+            rank = upgrades_panel.get_item_rank(iname)
+            preview = _get_forged_preview(f_it, rank)
+            preview.update((card_r.left - 10, card_r.top), anchor='topright')
+        elif selected_selector_ref is not None:
             if hovered_tray_slot is not None:
                 _si, s_rect, eq_sel = hovered_tray_slot
                 iname = getattr(eq_sel.class_item, 'base_name', eq_sel.class_item.name)
                 rank = upgrades_panel.get_item_rank(iname)
-                preview = clone_and_upgrade_item(eq_sel.class_item, rank)
+                preview = _get_forged_preview(eq_sel.class_item, rank)
                 preview.update((s_rect.right + 10, s_rect.bottom), anchor='bottomleft')
             else:
                 for item_sel in p1_items:
                     if item_sel.hovered:
-                        item_sel.class_item.update(mouse_pos)
+                        iname = getattr(item_sel.class_item, 'base_name', item_sel.class_item.name)
+                        rank = upgrades_panel.get_item_rank(iname) if item_sel in equipped_entries else 0
+                        if rank > 0:
+                            preview = _get_forged_preview(item_sel.class_item, rank)
+                            preview.update(mouse_pos)
+                        else:
+                            item_sel.class_item.update(mouse_pos)
 
         if start_triggered and selected_hero_class is not None:
-            campaign_progress.save_allocations(upgrades_panel.hero_alloc, upgrades_panel.item_alloc)
+            eq_names = [getattr(e.class_item, 'base_name', e.class_item.name) for e in equipped_entries]
+            campaign_progress.save_loadout(
+                selected_hero_class.__name__,
+                eq_names,
+                upgrades_panel.hero_alloc,
+                upgrades_panel.item_alloc,
+            )
             upgrade_payload = {
                 "hero_upgrades": dict(upgrades_panel.hero_alloc),
                 "item_upgrades": dict(upgrades_panel.item_alloc),
@@ -1300,7 +1406,35 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
     banner_font = global_vars.get_font(22)
     overlay_title_font = global_vars.get_font(54)
     overlay_sub_font = global_vars.get_font(22)
+    overlay_note_font = global_vars.get_font(16)
     default_size = ((width * DEFAULT_HEIGHT) / (height * DEFAULT_WIDTH))
+
+    next_level_id = get_next_campaign_level(level)
+    next_level_reward_hint = ""
+    if next_level_id is not None:
+        cur_pts_tot = compute_cumulative_upgrade_points(level, CAMPAIGN_LEVELS)['total_points']
+        nxt_pts_tot = compute_cumulative_upgrade_points(next_level_id, CAMPAIGN_LEVELS)['total_points']
+        nxt_cfg = get_level_info(next_level_id)
+        cur_slots = int(level_cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)
+        nxt_slots = int(nxt_cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)
+        cur_ab = int(level_cfg.get('max_ability_items', 2) or 2)
+        nxt_ab = int(nxt_cfg.get('max_ability_items', 2) or 2)
+        cur_frg = int(level_cfg.get('max_item_upgrade_rank', 1) or 1)
+        nxt_frg = int(nxt_cfg.get('max_item_upgrade_rank', 1) or 1)
+        hints = []
+        if nxt_pts_tot > cur_pts_tot:
+            d_p = nxt_pts_tot - cur_pts_tot
+            hints.append(f"+{d_p} UPGRADE PT{'S' if d_p > 1 else ''}")
+        if nxt_slots > cur_slots:
+            hints.append(f"+{nxt_slots - cur_slots} ITEM SLOT")
+        if nxt_ab > cur_ab:
+            hints.append(f"{nxt_ab} ABILITY ITEMS")
+        if nxt_frg > cur_frg:
+            hints.append(f"FORGE +{nxt_frg}")
+        if hints:
+            next_level_reward_hint = f"LVL {next_level_id} UNLOCKS: " + "  |  ".join(hints)
+        else:
+            next_level_reward_hint = f"NEXT: PREPARE LOADOUT FOR LEVEL {next_level_id}"
 
     # Overlay buttons
     pause_buttons = _build_overlay_buttons([
@@ -1572,6 +1706,9 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
 
                 sum_surf = overlay_sub_font.render(summary, TEXT_ANTI_ALIASING, gold if outcome == 'victory' else (225, 200, 200))
                 screen.blit(sum_surf, sum_surf.get_rect(center=(width // 2, int(height * 0.45))))
+                if outcome == 'victory' and next_level_reward_hint:
+                    hint_s = overlay_note_font.render(next_level_reward_hint, TEXT_ANTI_ALIASING, (135, 255, 175))
+                    screen.blit(hint_s, hint_s.get_rect(center=(width // 2, int(height * 0.525))))
 
                 for _, btn in active_btns:
                     btn.draw(screen, mouse_pos)
@@ -1616,21 +1753,33 @@ def start_campaign():
             return 'back_to_menu'
 
         level = level_res
+        carry_hero_class = None
+        carry_equipped_names = None
+        carry_difficulty = None
         carry_hero_upgrades = None
         carry_item_upgrades = None
+        prev_cleared_level = None
 
         while True:
             hero_res = campaign_hero_select(
                 level,
+                difficulty=carry_difficulty,
+                initial_hero_class=carry_hero_class,
+                initial_equipped_names=carry_equipped_names,
                 initial_hero_upgrades=carry_hero_upgrades,
                 initial_item_upgrades=carry_item_upgrades,
+                prev_level=prev_cleared_level,
             )
             if hero_res == 'back_to_levels':
                 break
 
             selected_hero_class, equipped_items, selector_ref, selected_difficulty, hero_upgrades, item_upgrades = _unpack_hero_select_result(hero_res)
+            carry_hero_class = selected_hero_class
+            carry_equipped_names = [getattr(e.class_item, 'base_name', e.class_item.name) for e in equipped_items]
+            carry_difficulty = selected_difficulty
             carry_hero_upgrades = dict(hero_upgrades)
             carry_item_upgrades = dict(item_upgrades)
+            prev_cleared_level = None
 
             while True:
                 game_res = campaign_game(
@@ -1646,8 +1795,15 @@ def start_campaign():
                     continue
                 next_lvl = get_next_campaign_level(level)
                 if game_res == 'next_level' and next_lvl is not None:
+                    # Open Hero/Items/Upgrades prep screen for next level with loadout & upgrades persisted
+                    try:
+                        import gameloop as _gl
+                        _gl.stop_ingame_audio(restore_menu_music=True)
+                    except Exception:
+                        pass
+                    prev_cleared_level = level
                     level = next_lvl
-                    continue
+                    break
                 if game_res == 'change_hero':
                     try:
                         import gameloop as _gl

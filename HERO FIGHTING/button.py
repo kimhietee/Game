@@ -1,4 +1,5 @@
 import pygame
+import re
 from global_vars import get_font, screen, width, height, white, TEXT_ANTI_ALIASING
 import math
 import time
@@ -699,7 +700,13 @@ class DisplaySkillInfo:
         'electric_cyan': (0, 229, 255),
         'magic_blue': (90, 195, 255),
         'light_crimson': (255, 105, 120),
+        'forge_up': (115, 255, 165),
+        'forge_gold': (255, 224, 96),
+        'forge_cyan': (95, 245, 255),
     }
+
+    _RICH_TEXT_RE = re.compile(r"\{\{([a-zA-Z0-9_]+)\|([^}]*)\}\}")
+    _FORGE_TITLE_RE = re.compile(r"^(.*?)(\s+\+\d+)$")
 
     _BG_CACHE = {}
     _ICON_CACHE = {}
@@ -761,8 +768,19 @@ class DisplaySkillInfo:
                 self.skill_icon = None
                 self.icon_scaled = None
 
-        # Title + icon row
-        self.title_surface = self.font_large.render(skill_name if skill_name else "", global_vars.TEXT_ANTI_ALIASING, self.text_color) if skill_name else None
+        # Title + icon row (highlight trailing forge rank '+N' in forge_gold)
+        self.title_surface = None
+        if skill_name:
+            m_title = self._FORGE_TITLE_RE.match(skill_name)
+            if m_title:
+                base_s = self.font_large.render(m_title.group(1), global_vars.TEXT_ANTI_ALIASING, self.text_color)
+                rank_s = self.font_large.render(m_title.group(2), global_vars.TEXT_ANTI_ALIASING, self._parse_color('forge_gold'))
+                th = max(base_s.get_height(), rank_s.get_height())
+                self.title_surface = pygame.Surface((base_s.get_width() + rank_s.get_width(), max(1, th)), pygame.SRCALPHA)
+                self.title_surface.blit(base_s, (0, (th - base_s.get_height()) // 2))
+                self.title_surface.blit(rank_s, (base_s.get_width(), (th - rank_s.get_height()) // 2))
+            else:
+                self.title_surface = self.font_large.render(skill_name, global_vars.TEXT_ANTI_ALIASING, self.text_color)
         self.max_content_width = 0
         self.total_content_height = 0
 
@@ -888,7 +906,7 @@ class DisplaySkillInfo:
                     self.info_lines.append(None)
                     self.total_content_height += 8
                 else:
-                    info_surf = self.font.render(line, global_vars.TEXT_ANTI_ALIASING, self.text_color)
+                    info_surf = self._render_rich_line(line, self.font)
                     self.info_lines.append(info_surf)
                     self.max_content_width = max(self.max_content_width, info_surf.get_width())
                     self.total_content_height += info_surf.get_height() + 5
@@ -920,6 +938,33 @@ class DisplaySkillInfo:
         self.pos = pos
         setattr(self.rect, self.anchor, pos)
         self.rect.clamp_ip(screen.get_rect())
+
+    def _render_rich_line(self, line: str, font) -> pygame.Surface:
+        """Render optional inline `{{color_key|text}}` highlights smoothly inside a line."""
+        if "{{" not in line:
+            return font.render(line, global_vars.TEXT_ANTI_ALIASING, self.text_color)
+        segments = []
+        pos = 0
+        for m in self._RICH_TEXT_RE.finditer(line):
+            if m.start() > pos:
+                segments.append((line[pos:m.start()], self.text_color))
+            segments.append((m.group(2), self._parse_color(m.group(1))))
+            pos = m.end()
+        if pos < len(line):
+            segments.append((line[pos:], self.text_color))
+        if not segments:
+            return font.render(line, global_vars.TEXT_ANTI_ALIASING, self.text_color)
+        surfs = [font.render(txt, global_vars.TEXT_ANTI_ALIASING, col) for txt, col in segments if txt]
+        if not surfs:
+            return font.render("", global_vars.TEXT_ANTI_ALIASING, self.text_color)
+        total_w = sum(s.get_width() for s in surfs)
+        max_h = max(s.get_height() for s in surfs)
+        out = pygame.Surface((max(1, total_w), max(1, max_h)), pygame.SRCALPHA)
+        x = 0
+        for s in surfs:
+            out.blit(s, (x, (max_h - s.get_height()) // 2))
+            x += s.get_width()
+        return out
 
     def _parse_color(self, color):
         """Convert color name or tuple to RGB tuple."""

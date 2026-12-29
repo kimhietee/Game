@@ -3217,6 +3217,8 @@ class Player(pygame.sprite.Sprite):
         if self.is_dead() or getattr(self, 'reviving', False):
             return
         if amount > 0:
+            if getattr(self, 'is_campaign', False):
+                amount *= getattr(global_vars, 'CAMPAIGN_SPECIAL_GAIN_MULT', 0.20)
             if getattr(self, 'special_active', False):
                 amount *= getattr(global_vars, 'SPECIAL_ACTIVE_GAIN_MULT', 0.20)
             if self.special_increase > 0:

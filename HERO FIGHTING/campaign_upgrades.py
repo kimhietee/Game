@@ -248,14 +248,9 @@ def get_item_forge_config() -> dict:
     forge.setdefault("drawback_types", ["dmg_increase_per", "health_cost_per"])
     forge.setdefault("non_scaling_types", ["immortality", "spawn_flame", "disable_guard", "unbound_shackle"])
     caps = dict(forge.get("campaign_caps") or {})
-    caps.setdefault("dmg_reduce_per", 0.40)
-    caps.setdefault("cd_reduce_per", 0.45)
-    caps.setdefault("mana_reduce_per", 0.45)
-    caps.setdefault("crit_chance_per", 0.65)
-    caps.setdefault("crit_dmg_per", 2.00)
-    caps.setdefault("lifesteal_per", 0.32)
-    caps.setdefault("spell_lifesteal_per", 0.28)
-    caps.setdefault("attack_speed", 480.0)
+    caps.setdefault("dmg_reduce_per", 0.85)
+    caps.setdefault("cd_reduce_per", 0.85)
+    caps.setdefault("mana_reduce_per", 0.90)
     forge["campaign_caps"] = caps
     return forge
 
@@ -607,8 +602,9 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
         bonuses (no double-multiplication after items).
       - Hero Spell Power upgrades scale multiplicatively over item Spell Power so
         spellcasters keep pace with multi-axis basic-attack builds.
-      - Enforces Campaign hard caps (DR 40%, CDR 45%, MCR 45%, Crit 65%/300%,
-        Lifesteal 32%, Spell Lifesteal 28%, AS 480).
+      - Offensive & sustain stats (Crit, Lifesteal, Spell Lifesteal, Attack Speed up
+        to engine MAX_ATTACK_SPEED) are uncapped in Campaign; only anti-immortality
+        safety guardrails (DR <= 85%, CDR <= 85%, MCR <= 90%) are enforced.
     """
     stat_defs = {entry["id"]: entry for entry in get_hero_stat_definitions() if isinstance(entry, dict) and entry.get("id")}
     agg = {}
@@ -752,7 +748,8 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
 
         cdr_add = agg.get("cd_reduce_per", 0.0)
         if cdr_add > 0.0:
-            cdr_cap = float(caps.get("cd_reduce_per", 0.45))
+            raw_cdr_cap = caps.get("cd_reduce_per", 0.85)
+            cdr_cap = float(raw_cdr_cap) if raw_cdr_cap is not None else 0.95
             prev_cdr = float(getattr(hero, "cd_reduce_effective", 0.0) or 0.0)
             new_cdr = max(prev_cdr, min(cdr_cap, prev_cdr + cdr_add))
             if new_cdr > prev_cdr:
@@ -763,15 +760,22 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
                     hero.attacks[i].cooldown = int(hero.attacks[i].cooldown * cdr_ratio)
                     hero.attacks_special[i].cooldown = int(hero.attacks_special[i].cooldown * cdr_ratio)
 
-    # Always enforce Campaign combat caps cleanly even when hero_alloc is empty (e.g. pure forged items)
-    dr_cap = float(caps.get("dmg_reduce_per", 0.40))
-    hero.damage_reduce = min(dr_cap, float(getattr(hero, "damage_reduce", 0.0)))
-    hero.armor_per = min(dr_cap, float(getattr(hero, "armor_per", 0.0)))
-    hero.magic_resist_per = min(dr_cap, float(getattr(hero, "magic_resist_per", 0.0)))
-    hero.crit_chance = min(float(caps.get("crit_chance_per", 0.65)), float(getattr(hero, "crit_chance", 0.0)))
-    hero.crit_damage = min(float(caps.get("crit_dmg_per", 2.00)), float(getattr(hero, "crit_damage", 0.0)))
-    hero.lifesteal = min(float(caps.get("lifesteal_per", 0.32)), float(getattr(hero, "lifesteal", 0.0)))
-    hero.spell_lifesteal = min(float(caps.get("spell_lifesteal_per", 0.28)), float(getattr(hero, "spell_lifesteal", 0.0)))
+    # Enforce only configured safety guardrails (anti-immortality DR <= 85%) when present;
+    # leave offensive/sustain stats uncapped when their campaign_caps entry is None.
+    raw_dr_cap = caps.get("dmg_reduce_per", 0.85)
+    if raw_dr_cap is not None:
+        dr_cap = float(raw_dr_cap)
+        hero.damage_reduce = min(dr_cap, float(getattr(hero, "damage_reduce", 0.0)))
+        hero.armor_per = min(dr_cap, float(getattr(hero, "armor_per", 0.0)))
+        hero.magic_resist_per = min(dr_cap, float(getattr(hero, "magic_resist_per", 0.0)))
+    if caps.get("crit_chance_per") is not None:
+        hero.crit_chance = min(float(caps["crit_chance_per"]), float(getattr(hero, "crit_chance", 0.0)))
+    if caps.get("crit_dmg_per") is not None:
+        hero.crit_damage = min(float(caps["crit_dmg_per"]), float(getattr(hero, "crit_damage", 0.0)))
+    if caps.get("lifesteal_per") is not None:
+        hero.lifesteal = min(float(caps["lifesteal_per"]), float(getattr(hero, "lifesteal", 0.0)))
+    if caps.get("spell_lifesteal_per") is not None:
+        hero.spell_lifesteal = min(float(caps["spell_lifesteal_per"]), float(getattr(hero, "spell_lifesteal", 0.0)))
 
     # Recompute Attack Speed & Cooldowns respecting Campaign AS cap
     hero.attack_speed = hero.calculate_effective_as()

@@ -121,13 +121,13 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         upg_hero.is_campaign = True
         upg_hero.apply_item_bonuses()
         alloc = {
-            "max_hp": 2,       # Strength +2 STR
-            "attack_dmg": 2,   # Agility +2 AGI
-            "spell_power": 3,  # Spell Power (+10%/pt -> +30%)
-            "mana_regen": 2,   # Intelligence +2 INT
-            "speed_as": 2,     # Attack +2 Basic ATK
-            "defense": 20,     # intentionally huge -> must clamp at 40% Campaign cap
-            "special_cdr": 2,  # Speed +0.30 Move Speed
+            "max_hp": 2,       # Strength
+            "attack_dmg": 2,   # Agility
+            "spell_power": 3,  # Spell Power (+6%/pt -> +18%)
+            "mana_regen": 2,   # Intelligence
+            "speed_as": 2,     # Attack
+            "defense": 10,     # Defense (+1.5%/pt -> +15%)
+            "special_cdr": 2,  # Speed
         }
         campaign_upgrades.apply_campaign_hero_upgrades(upg_hero, alloc)
 
@@ -147,9 +147,38 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         self.assertGreater(upg_hero.mana_regen, base_hero.mana_regen)
         self.assertGreater(upg_hero.speed, base_hero.speed)
         self.assertGreater(upg_hero.attack_speed, base_hero.attack_speed)
-        self.assertLessEqual(upg_hero.damage_reduce, 0.40 + 1e-6)
-        self.assertLessEqual(upg_hero.cd_reduce_effective, 0.45 + 1e-6)
-        self.assertLessEqual(upg_hero.attack_speed, 480.0 + 1e-6)
+
+        # Verify artificial Campaign caps are removed while anti-immortality DR guardrail (<= 85%) holds
+        by_name = {it.name: it for it in heroes.items}
+        tank_upg = heroes.Fire_Knight(global_vars.PLAYER_1, [])
+        tank_upg.is_campaign = True
+        tank_upg.items = [
+            campaign_upgrades.clone_and_upgrade_item(by_name[n], 10)
+            for n in ("Tough Stone", "Crimson Hearthstone", "Wrench of Protection")
+        ]
+        tank_upg.apply_item_bonuses()
+        campaign_upgrades.apply_campaign_hero_upgrades(tank_upg, {"defense": 15})
+        self.assertGreater(tank_upg.damage_reduce, 0.40)
+        self.assertAlmostEqual(tank_upg.damage_reduce, 0.525, places=4)
+        campaign_upgrades.apply_campaign_hero_upgrades(tank_upg, {}, level_bonuses={"dmg_reduce_per": 1.5})
+        self.assertLessEqual(tank_upg.damage_reduce, 0.85 + 1e-6)
+
+        pa_upg = heroes.Phantom_Assassin(global_vars.PLAYER_1, [])
+        pa_upg.is_campaign = True
+        pa_upg.items = [
+            campaign_upgrades.clone_and_upgrade_item(by_name[n], 10)
+            for n in ("Machete", "Undead Marrow", "Enchanted Bracelet", "Azure Myststone")
+        ]
+        pa_upg.apply_item_bonuses()
+        campaign_upgrades.apply_campaign_hero_upgrades(pa_upg, {}, level_bonuses={"atk_speed_flat": 400.0})
+        self.assertGreater(pa_upg.crit_damage, 2.00)
+        self.assertAlmostEqual(pa_upg.crit_damage, 2.275, places=4)
+        self.assertGreater(pa_upg.lifesteal, 0.32)
+        self.assertAlmostEqual(pa_upg.lifesteal, 0.33, places=4)
+        self.assertGreater(pa_upg.spell_lifesteal, 0.28)
+        self.assertAlmostEqual(pa_upg.spell_lifesteal, 0.345, places=4)
+        self.assertGreater(pa_upg.attack_speed, 480.0)
+        self.assertLessEqual(pa_upg.attack_speed, global_vars.MAX_ATTACK_SPEED)
 
         # Ensure standard PvP Fire_Wizard remains completely untouched
         pvp_check = heroes.Fire_Wizard(global_vars.PLAYER_1, [])

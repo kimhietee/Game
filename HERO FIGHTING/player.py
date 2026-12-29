@@ -1710,9 +1710,12 @@ class Player(pygame.sprite.Sprite):
                 camp_caps = get_campaign_caps()
             except Exception:
                 camp_caps = {}
-        camp_dr_cap = float(camp_caps.get('dmg_reduce_per', 0.40))
-        camp_cdr_cap = float(camp_caps.get('cd_reduce_per', 0.45))
-        camp_mcr_cap = float(camp_caps.get('mana_reduce_per', 0.45))
+        raw_camp_dr = camp_caps.get('dmg_reduce_per', 0.85) if is_campaign else None
+        raw_camp_cdr = camp_caps.get('cd_reduce_per', 0.85) if is_campaign else None
+        raw_camp_mcr = camp_caps.get('mana_reduce_per', 0.90) if is_campaign else None
+        camp_dr_cap = float(raw_camp_dr) if raw_camp_dr is not None else None
+        camp_cdr_cap = float(raw_camp_cdr) if raw_camp_cdr is not None else None
+        camp_mcr_cap = float(raw_camp_mcr) if raw_camp_mcr is not None else None
 
         raw_mcr = bonuses.get('mana_reduce_per', 0.0)
         if raw_mcr > 0.0:
@@ -1734,23 +1737,41 @@ class Player(pygame.sprite.Sprite):
             self.damage_reduce + bonuses.get('dmg_reduce_per', 0.0),
             0.12, 0.25, is_campaign=is_campaign, campaign_cap=camp_dr_cap,
         )
-        self.damage_reduce = min(self.damage_reduce, camp_dr_cap if is_campaign else 0.25)
+        if is_campaign:
+            if camp_dr_cap is not None:
+                self.damage_reduce = min(self.damage_reduce, camp_dr_cap)
+        else:
+            self.damage_reduce = min(self.damage_reduce, 0.25)
+
         self.armor_per = apply_soft_cap(
             self.armor_per + bonuses.get('armor_per', 0.0),
             0.12, 0.25, is_campaign=is_campaign, campaign_cap=camp_dr_cap,
         )
-        self.armor_per = min(self.armor_per, camp_dr_cap if is_campaign else 0.25)
+        if is_campaign:
+            if camp_dr_cap is not None:
+                self.armor_per = min(self.armor_per, camp_dr_cap)
+        else:
+            self.armor_per = min(self.armor_per, 0.25)
+
         self.magic_resist_per = apply_soft_cap(
             self.magic_resist_per + bonuses.get('magic_resist_per', 0.0),
             0.12, 0.25, is_campaign=is_campaign, campaign_cap=camp_dr_cap,
         )
-        self.magic_resist_per = min(self.magic_resist_per, camp_dr_cap if is_campaign else 0.25)
+        if is_campaign:
+            if camp_dr_cap is not None:
+                self.magic_resist_per = min(self.magic_resist_per, camp_dr_cap)
+        else:
+            self.magic_resist_per = min(self.magic_resist_per, 0.25)
 
         if is_campaign:
-            self.crit_chance = min(float(camp_caps.get('crit_chance_per', 0.65)), self.crit_chance)
-            self.crit_damage = min(float(camp_caps.get('crit_dmg_per', 2.00)), self.crit_damage)
-            self.lifesteal = min(float(camp_caps.get('lifesteal_per', 0.32)), self.lifesteal)
-            self.spell_lifesteal = min(float(camp_caps.get('spell_lifesteal_per', 0.28)), self.spell_lifesteal)
+            if camp_caps.get('crit_chance_per') is not None:
+                self.crit_chance = min(float(camp_caps['crit_chance_per']), self.crit_chance)
+            if camp_caps.get('crit_dmg_per') is not None:
+                self.crit_damage = min(float(camp_caps['crit_dmg_per']), self.crit_damage)
+            if camp_caps.get('lifesteal_per') is not None:
+                self.lifesteal = min(float(camp_caps['lifesteal_per']), self.lifesteal)
+            if camp_caps.get('spell_lifesteal_per') is not None:
+                self.spell_lifesteal = min(float(camp_caps['spell_lifesteal_per']), self.spell_lifesteal)
 
         self.speed = max(0.5, self.speed)
         self.default_speed = self.speed
@@ -3797,7 +3818,13 @@ class Player(pygame.sprite.Sprite):
         effective_as *= max(0.0, total_percent)
         max_as = global_vars.MAX_ATTACK_SPEED
         if getattr(self, 'is_campaign', False):
-            max_as = min(max_as, 480.0)
+            try:
+                from campaign_upgrades import get_campaign_caps
+                camp_as_cap = get_campaign_caps().get('attack_speed')
+                if camp_as_cap is not None:
+                    max_as = min(max_as, float(camp_as_cap))
+            except Exception:
+                pass
         return max(global_vars.MIN_ATTACK_SPEED, min(max_as, effective_as))
 
     def calculate_basic_attack_interval(self):

@@ -53,7 +53,7 @@
     {
       "id": "defense",
       "label": "Defense",
-      "short_desc": "+1.5% DR (40% cap) / pt",
+      "short_desc": "+1.5% DR / pt",
       "icon": "assets/item icons/2 Icons with back/Icons_21.png",
       "max_rank": 15,
       "effects": {
@@ -109,14 +109,14 @@
       "unbound_shackle"
     ],
     "campaign_caps": {
-      "dmg_reduce_per": 0.4,
-      "cd_reduce_per": 0.45,
-      "mana_reduce_per": 0.45,
-      "crit_chance_per": 0.65,
-      "crit_dmg_per": 2.0,
-      "lifesteal_per": 0.32,
-      "spell_lifesteal_per": 0.28,
-      "attack_speed": 480.0
+      "dmg_reduce_per": 0.85,
+      "cd_reduce_per": 0.85,
+      "mana_reduce_per": 0.9,
+      "crit_chance_per": null,
+      "crit_dmg_per": null,
+      "lifesteal_per": null,
+      "spell_lifesteal_per": null,
+      "attack_speed": null
     }
   }
 }

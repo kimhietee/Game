@@ -541,6 +541,112 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
             global_vars.username = orig_user
             global_vars.campaign_level_stars = orig_stars
 
+    def test_10_all_9_heroes_campaign_uncapped_and_combat_stability(self):
+        import enemy
+
+        all_hero_classes = (
+            heroes.Fire_Wizard,
+            heroes.Wanderer_Magician,
+            heroes.Fire_Knight,
+            heroes.Wind_Hashashin,
+            heroes.Water_Princess,
+            heroes.Forest_Ranger,
+            heroes.Yurei,
+            heroes.Phantom_Assassin,
+            heroes.Chthulu,
+        )
+        by_name = {it.name: it for it in heroes.items}
+        orig_hero1 = getattr(heroes, "hero1", None)
+        orig_hero1_group = getattr(heroes, "hero1_group", None)
+
+        try:
+            for cls in all_hero_classes:
+                name = cls.__name__
+                global_vars.attack_display.empty()
+
+                # 1. PvP baseline (is_campaign = False)
+                base_h = cls(global_vars.PLAYER_1, [])
+                base_h.is_campaign = False
+                base_h.apply_item_bonuses()
+                base_skill_dmgs = [float(a.damage) for a in base_h.attacks[:4]]
+
+                # 2. Uncapped Campaign Tank/DR + 85% anti-immortality guardrail
+                dr_h = cls(global_vars.PLAYER_1, [])
+                dr_h.is_campaign = True
+                dr_h.items = [
+                    campaign_upgrades.clone_and_upgrade_item(by_name[n], 10)
+                    for n in ("Tough Stone", "Crimson Hearthstone", "Wrench of Protection")
+                ]
+                dr_h.apply_item_bonuses()
+                campaign_upgrades.apply_campaign_hero_upgrades(dr_h, {"defense": 15})
+                self.assertGreater(dr_h.damage_reduce, 0.40, name)
+                self.assertAlmostEqual(dr_h.damage_reduce, 0.525, places=4, msg=name)
+                campaign_upgrades.apply_campaign_hero_upgrades(dr_h, {}, level_bonuses={"dmg_reduce_per": 1.5})
+                self.assertLessEqual(dr_h.damage_reduce, 0.85 + 1e-6, name)
+
+                # 3. Uncapped Campaign Offense/Sustain/Spell Power + Live 30-frame Campaign tick
+                off_h = cls(global_vars.PLAYER_1, [])
+                off_h.is_campaign = True
+                off_h.items = [
+                    campaign_upgrades.clone_and_upgrade_item(by_name[n], 10)
+                    for n in ("Machete", "Undead Marrow", "Enchanted Bracelet", "Azure Myststone", "Crimson Crystal")
+                ]
+                off_h.apply_item_bonuses()
+                campaign_upgrades.apply_campaign_hero_upgrades(
+                    off_h,
+                    {"max_hp": 5, "attack_dmg": 5, "spell_power": 5, "mana_regen": 5},
+                    level_bonuses={"atk_speed_flat": 500.0},
+                )
+                self.assertGreaterEqual(off_h.crit_damage, 1.425 - 1e-4, name)
+                if cls is heroes.Phantom_Assassin:
+                    self.assertGreater(off_h.crit_damage, 2.00)
+                self.assertGreaterEqual(off_h.lifesteal, 0.33 - 1e-4, name)
+                if cls is heroes.Forest_Ranger:
+                    self.assertGreaterEqual(off_h.lifesteal, 0.43 - 1e-4)
+                self.assertGreaterEqual(off_h.spell_lifesteal, 0.345 - 1e-4, name)
+                self.assertGreater(off_h.attack_speed, 480.0, name)
+                self.assertLessEqual(off_h.attack_speed, global_vars.MAX_ATTACK_SPEED + 1e-6, name)
+                self.assertGreater(off_h.max_health, base_h.max_health, name)
+                self.assertGreater(off_h.basic_attack_damage, base_h.basic_attack_damage, name)
+                for i, base_dmg in enumerate(base_skill_dmgs):
+                    if base_dmg > 0:
+                        self.assertGreater(off_h.attacks[i].damage, base_dmg * 1.5, f"{name} skill {i}")
+
+                off_h.x_pos = 400.0
+                off_h.y_pos = float(global_vars.DEFAULT_Y_POS)
+                off_h.facing_right = True
+                off_h.rect.midbottom = (int(off_h.x_pos), int(off_h.y_pos))
+                off_h.update_hitbox()
+                e1 = enemy.ENEMY_REGISTRY["CrystalMauler"](x=500, y=global_vars.DEFAULT_Y_POS, targets=[off_h])
+                e2 = enemy.ENEMY_REGISTRY["BlueWitch"](x=680, y=global_vars.DEFAULT_Y_POS, targets=[off_h])
+                e_grp = pygame.sprite.Group(e1, e2)
+                off_h.enemy = [e1, e2]
+                heroes.hero1 = off_h
+                heroes.hero1_group = pygame.sprite.Group(off_h)
+                for _ in range(30):
+                    global_vars.FRAME_COUNTER += 1
+                    off_h.enemy[:] = [e for e in e_grp if not e.is_dead()]
+                    off_h.update()
+                    e_grp.update()
+                    global_vars.attack_display.update()
+
+                # 4. PvP isolation check (PvP base untouched + DR still capped <= 25%)
+                pvp_plain = cls(global_vars.PLAYER_1, [])
+                pvp_plain.is_campaign = False
+                pvp_plain.apply_item_bonuses()
+                self.assertEqual(pvp_plain.max_health, base_h.max_health, name)
+                self.assertEqual(pvp_plain.strength, base_h.strength, name)
+
+                pvp_dr = cls(global_vars.PLAYER_1, [])
+                pvp_dr.is_campaign = False
+                pvp_dr.items = [by_name[n] for n in ("Tough Stone", "Crimson Hearthstone", "Wrench of Protection")]
+                pvp_dr.apply_item_bonuses()
+                self.assertLessEqual(pvp_dr.damage_reduce, 0.25 + 1e-6, name)
+        finally:
+            global_vars.attack_display.empty()
+            heroes.hero1 = orig_hero1
+            heroes.hero1_group = orig_hero1_group
+
 
 if __name__ == "__main__":
     unittest.main()

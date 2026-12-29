@@ -1,0 +1,36 @@
+{
+  "profiles": {
+    "__guest__": {
+      "unlocked_levels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        40
+      ],
+      "stars": {
+        "40": 3,
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "5": 2
+      },
+      "last_hero_name": "Fire_Wizard",
+      "last_equipped_items": [
+        "Crimson Crystal",
+        "Mana Essence",
+        "War Helmet",
+        "Burning Fury"
+      ],
+      "last_hero_upgrades": {},
+      "last_item_upgrades": {
+        "Crimson Crystal": 1,
+        "Burning Fury": 2,
+        "Mana Essence": 2
+      }
+    }
+  }
+}

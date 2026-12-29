@@ -6,8 +6,14 @@
       "mode": "animate_bg",
       "attr": "waterfall_bg",
       "preview": "assets/backgrounds/animated_bg/Waterfall/1.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "dark_forest_bg": {
       "id": "dark_forest_bg",
@@ -15,8 +21,14 @@
       "mode": "animate_bg",
       "attr": "dark_forest_bg",
       "preview": "assets/backgrounds/animated_bg/Dark Forest/1.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "lava_bg": {
       "id": "lava_bg",
@@ -24,8 +36,14 @@
       "mode": "animate_bg",
       "attr": "lava_bg",
       "preview": "assets/backgrounds/animated_bg/Magma Chamber/1.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "trees_bg": {
       "id": "trees_bg",
@@ -33,8 +51,14 @@
       "mode": "animate_bg",
       "attr": "trees_bg",
       "preview": "assets/backgrounds/animated_bg/Trees/1.gif",
-      "size": [1280, 720],
-      "pos": [0, -50]
+      "size": [
+        1280,
+        720
+      ],
+      "pos": [
+        0,
+        -50
+      ]
     },
     "mountains_bg": {
       "id": "mountains_bg",
@@ -42,8 +66,14 @@
       "mode": "animate_bg",
       "attr": "mountains_bg",
       "preview": "assets/backgrounds/animated_bg/Mountains/frame (1).gif",
-      "size": [1280, 626],
-      "pos": [0, -50]
+      "size": [
+        1280,
+        626
+      ],
+      "pos": [
+        0,
+        -50
+      ]
     },
     "sunset_bg": {
       "id": "sunset_bg",
@@ -51,8 +81,14 @@
       "mode": "animate_bg",
       "attr": "sunset_bg",
       "preview": "assets/backgrounds/animated_bg/Sunset/frame (1).gif",
-      "size": [1280, 620],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        620
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "city_bg": {
       "id": "city_bg",
@@ -60,8 +96,14 @@
       "mode": "animate_bg",
       "attr": "city_bg",
       "preview": "assets/backgrounds/animated_bg/CIty/frame (1).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "dragon_bg": {
       "id": "dragon_bg",
@@ -69,8 +111,14 @@
       "mode": "animate_bg",
       "attr": "dragon_bg",
       "preview": "assets/backgrounds/animated_bg/Dragon/1.gif",
-      "size": [1280, 620],
-      "pos": [0, 50]
+      "size": [
+        1280,
+        620
+      ],
+      "pos": [
+        0,
+        50
+      ]
     },
     "waterfall_day_bg": {
       "id": "waterfall_day_bg",
@@ -78,8 +126,14 @@
       "mode": "animate_bg",
       "attr": "waterfall_day_bg",
       "preview": "assets/backgrounds/animated_bg/Waterfall - Day/1.gif",
-      "size": [1280, 720],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        720
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "waterfall_night_bg": {
       "id": "waterfall_night_bg",
@@ -87,8 +141,14 @@
       "mode": "animate_bg",
       "attr": "waterfall_night_bg",
       "preview": "assets/backgrounds/animated_bg/Waterfall - Night/1.gif",
-      "size": [1280, 720],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        720
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "waterfall_rainy_bg": {
       "id": "waterfall_rainy_bg",
@@ -96,8 +156,14 @@
       "mode": "animate_bg",
       "attr": "waterfall_rainy_bg",
       "preview": "assets/backgrounds/animated_bg/Waterfall - Rainy/1.gif",
-      "size": [1280, 720],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        720
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "smooth_waterfall_night_bg": {
       "id": "smooth_waterfall_night_bg",
@@ -105,8 +171,14 @@
       "mode": "animate_bg",
       "attr": "smooth_waterfall_night_bg",
       "preview": "assets/backgrounds/animated_bg/Smooth Waterfall - Night/1.gif",
-      "size": [1280, 720],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        720
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "smooth_waterfall_rainy_bg": {
       "id": "smooth_waterfall_rainy_bg",
@@ -114,8 +186,14 @@
       "mode": "animate_bg",
       "attr": "smooth_waterfall_rainy_bg",
       "preview": "assets/backgrounds/animated_bg/Smooth Waterfall - Rainy/1.gif",
-      "size": [1280, 720],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        720
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "green_bg": {
       "id": "green_bg",
@@ -129,8 +207,14 @@
       "pad": 0,
       "speed_ms": 60,
       "preview": "assets/backgrounds/animated_bg/green_bg/frame (1).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "blue_bg": {
       "id": "blue_bg",
@@ -144,8 +228,14 @@
       "pad": 0,
       "speed_ms": 60,
       "preview": "assets/backgrounds/animated_bg/blue_bg/frame (1).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "pixel_bg_1": {
       "id": "pixel_bg_1",
@@ -159,8 +249,14 @@
       "pad": 4,
       "speed_ms": 75,
       "preview": "assets/backgrounds/campaign_animated/pixel_bg_1/frame0000.png",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "pixel_bg_2": {
       "id": "pixel_bg_2",
@@ -174,8 +270,14 @@
       "pad": 4,
       "speed_ms": 75,
       "preview": "assets/backgrounds/campaign_animated/pixel_bg_2/frame0000.png",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "pixel_bg_3": {
       "id": "pixel_bg_3",
@@ -189,8 +291,14 @@
       "pad": 4,
       "speed_ms": 75,
       "preview": "assets/backgrounds/campaign_animated/pixel_bg_3/frame0000.png",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "pixel_bg_4": {
       "id": "pixel_bg_4",
@@ -204,8 +312,14 @@
       "pad": 4,
       "speed_ms": 80,
       "preview": "assets/backgrounds/campaign_animated/pixel_bg_4/frame0000.png",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "bonus_bg_5": {
       "id": "bonus_bg_5",
@@ -213,8 +327,14 @@
       "mode": "static",
       "file": "assets/backgrounds/campaign_static/bonus_bg_5.png",
       "preview": "assets/backgrounds/campaign_static/bonus_bg_5.png",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "bonus_bg_6": {
       "id": "bonus_bg_6",
@@ -222,8 +342,14 @@
       "mode": "static",
       "file": "assets/backgrounds/campaign_static/bonus_bg_6.png",
       "preview": "assets/backgrounds/campaign_static/bonus_bg_6.png",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "bonus_bg_7": {
       "id": "bonus_bg_7",
@@ -231,22 +357,47 @@
       "mode": "static",
       "file": "assets/backgrounds/campaign_static/bonus_bg_7.png",
       "preview": "assets/backgrounds/campaign_static/bonus_bg_7.png",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "mossy_parallax": {
       "id": "mossy_parallax",
       "label": "Mossy Cavern (Multi-Layer Parallax)",
       "mode": "parallax",
-      "base_color": [18, 30, 26],
+      "base_color": [
+        18,
+        30,
+        26
+      ],
       "layers": [
-        {"file": "assets/platforms/mossy/mossy_hills.png", "speed_factor": 0.25},
-        {"file": "assets/platforms/mossy/background_decoration.png", "speed_factor": 0.45},
-        {"file": "assets/platforms/mossy/hanging_plants.png", "speed_factor": 0.70}
+        {
+          "file": "assets/platforms/mossy/mossy_hills.png",
+          "speed_factor": 0.25
+        },
+        {
+          "file": "assets/platforms/mossy/background_decoration.png",
+          "speed_factor": 0.45
+        },
+        {
+          "file": "assets/platforms/mossy/hanging_plants.png",
+          "speed_factor": 0.7
+        }
       ],
       "preview": "assets/platforms/mossy/mossy_hills.png",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "nature_frames": {
       "id": "nature_frames",
@@ -260,8 +411,14 @@
       "pad": 0,
       "speed_ms": 110,
       "preview": "unused backgrounds/gif img/hd gif/nature pngs gif/frame_0_delay-0.11s.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_future_gaming": {
       "id": "gif_future_gaming",
@@ -270,8 +427,14 @@
       "file": "unused backgrounds/gif img/future-gaming.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/future-gaming.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_pixel_city_chill": {
       "id": "gif_pixel_city_chill",
@@ -280,8 +443,14 @@
       "file": "unused backgrounds/gif img/pixel-city-chill.gif",
       "speed_ms": 60,
       "preview": "unused backgrounds/gif img/pixel-city-chill.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_pixel_art_bg": {
       "id": "gif_pixel_art_bg",
@@ -290,8 +459,14 @@
       "file": "unused backgrounds/gif img/pixel_art_background.gif",
       "speed_ms": 100,
       "preview": "unused backgrounds/gif img/pixel_art_background.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_pixelated": {
       "id": "gif_pixelated",
@@ -300,8 +475,14 @@
       "file": "unused backgrounds/gif img/pixelated.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/pixelated.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_zelda": {
       "id": "gif_zelda",
@@ -310,8 +491,14 @@
       "file": "unused backgrounds/gif img/zelda.gif",
       "speed_ms": 85,
       "preview": "unused backgrounds/gif img/zelda.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_anime_aesthetic": {
       "id": "gif_anime_aesthetic",
@@ -320,8 +507,14 @@
       "file": "unused backgrounds/gif img/anime-aesthetic.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/anime-aesthetic.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_5927911": {
       "id": "gif_hd_5927911",
@@ -330,8 +523,14 @@
       "file": "unused backgrounds/gif img/hd gif/5927911.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/hd gif/5927911.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_6604090": {
       "id": "gif_hd_6604090",
@@ -340,8 +539,14 @@
       "file": "unused backgrounds/gif img/hd gif/6604090.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/hd gif/6604090.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_6640411": {
       "id": "gif_hd_6640411",
@@ -350,8 +555,14 @@
       "file": "unused backgrounds/gif img/hd gif/6640411.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/hd gif/6640411.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_7270382": {
       "id": "gif_hd_7270382",
@@ -360,8 +571,14 @@
       "file": "unused backgrounds/gif img/hd gif/7270382.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/hd gif/7270382.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_775157": {
       "id": "gif_hd_775157",
@@ -370,8 +587,14 @@
       "file": "unused backgrounds/gif img/hd gif/775157.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/hd gif/775157.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_7824075": {
       "id": "gif_hd_7824075",
@@ -380,8 +603,14 @@
       "file": "unused backgrounds/gif img/hd gif/7824075.gif",
       "speed_ms": 90,
       "preview": "unused backgrounds/gif img/hd gif/7824075.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_8351163": {
       "id": "gif_hd_8351163",
@@ -390,8 +619,14 @@
       "file": "unused backgrounds/gif img/hd gif/8351163.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/hd gif/8351163.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_8351213": {
       "id": "gif_hd_8351213",
@@ -400,8 +635,14 @@
       "file": "unused backgrounds/gif img/hd gif/8351213.gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/hd gif/8351213.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_8351230": {
       "id": "gif_hd_8351230",
@@ -410,8 +651,14 @@
       "file": "unused backgrounds/gif img/hd gif/8351230.gif",
       "speed_ms": 100,
       "preview": "unused backgrounds/gif img/hd gif/8351230.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_8351295": {
       "id": "gif_hd_8351295",
@@ -420,8 +667,14 @@
       "file": "unused backgrounds/gif img/hd gif/8351295.gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/8351295.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_8351321": {
       "id": "gif_hd_8351321",
@@ -430,8 +683,14 @@
       "file": "unused backgrounds/gif img/hd gif/8351321.gif",
       "speed_ms": 110,
       "preview": "unused backgrounds/gif img/hd gif/8351321.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "gif_hd_8351324": {
       "id": "gif_hd_8351324",
@@ -440,8 +699,14 @@
       "file": "unused backgrounds/gif img/hd gif/8351324.gif",
       "speed_ms": 60,
       "preview": "unused backgrounds/gif img/hd gif/8351324.gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_13": {
       "id": "arcade_stage_13",
@@ -450,8 +715,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (13).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (13).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_14": {
       "id": "arcade_stage_14",
@@ -460,8 +731,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (14).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (14).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_15": {
       "id": "arcade_stage_15",
@@ -470,8 +747,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (15).gif",
       "speed_ms": 110,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (15).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_16": {
       "id": "arcade_stage_16",
@@ -480,8 +763,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (16).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (16).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_17": {
       "id": "arcade_stage_17",
@@ -490,8 +779,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (17).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (17).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_18": {
       "id": "arcade_stage_18",
@@ -500,8 +795,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (18).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (18).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_19": {
       "id": "arcade_stage_19",
@@ -510,8 +811,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (19).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (19).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_20": {
       "id": "arcade_stage_20",
@@ -520,8 +827,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (20).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (20).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_21": {
       "id": "arcade_stage_21",
@@ -530,8 +843,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (21).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (21).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_22": {
       "id": "arcade_stage_22",
@@ -540,8 +859,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (22).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (22).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_23": {
       "id": "arcade_stage_23",
@@ -550,8 +875,14 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (23).gif",
       "speed_ms": 95,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (23).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
     "arcade_stage_25": {
       "id": "arcade_stage_25",
@@ -560,24 +891,254 @@
       "file": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (25).gif",
       "speed_ms": 80,
       "preview": "unused backgrounds/gif img/hd gif/gifs2/undefined - Imgur (25).gif",
-      "size": [1280, 574],
-      "pos": [0, 0]
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
     },
-    "static_bg_1":  {"id": "static_bg_1",  "label": "Static Backdrop I",    "mode": "static", "file": "assets/backgrounds/1.png",  "preview": "assets/backgrounds/1.png",  "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_2":  {"id": "static_bg_2",  "label": "Static Backdrop II",   "mode": "static", "file": "assets/backgrounds/2.png",  "preview": "assets/backgrounds/2.png",  "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_3":  {"id": "static_bg_3",  "label": "Static Backdrop III",  "mode": "static", "file": "assets/backgrounds/3.png",  "preview": "assets/backgrounds/3.png",  "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_4":  {"id": "static_bg_4",  "label": "Static Backdrop IV",   "mode": "static", "file": "assets/backgrounds/4.jpg",  "preview": "assets/backgrounds/4.jpg",  "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_5":  {"id": "static_bg_5",  "label": "Static Backdrop V",    "mode": "static", "file": "assets/backgrounds/5.png",  "preview": "assets/backgrounds/5.png",  "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_6":  {"id": "static_bg_6",  "label": "Static Backdrop VI",   "mode": "static", "file": "assets/backgrounds/6.jpg",  "preview": "assets/backgrounds/6.jpg",  "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_7":  {"id": "static_bg_7",  "label": "Static Backdrop VII",  "mode": "static", "file": "assets/backgrounds/7.jpeg", "preview": "assets/backgrounds/7.jpeg", "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_8":  {"id": "static_bg_8",  "label": "Static Backdrop VIII", "mode": "static", "file": "assets/backgrounds/8.png",  "preview": "assets/backgrounds/8.png",  "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_9":  {"id": "static_bg_9",  "label": "Static Backdrop IX",   "mode": "static", "file": "assets/backgrounds/9.png",  "preview": "assets/backgrounds/9.png",  "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_10": {"id": "static_bg_10", "label": "Static Backdrop X",    "mode": "static", "file": "assets/backgrounds/10.jpg", "preview": "assets/backgrounds/10.jpg", "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_11": {"id": "static_bg_11", "label": "Static Backdrop XI",   "mode": "static", "file": "assets/backgrounds/11.jpg", "preview": "assets/backgrounds/11.jpg", "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_13": {"id": "static_bg_13", "label": "Static Backdrop XII",  "mode": "static", "file": "assets/backgrounds/13.jpg", "preview": "assets/backgrounds/13.jpg", "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_14": {"id": "static_bg_14", "label": "Static Backdrop XIII", "mode": "static", "file": "assets/backgrounds/14.png", "preview": "assets/backgrounds/14.png", "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_15": {"id": "static_bg_15", "label": "Static Backdrop XIV",  "mode": "static", "file": "assets/backgrounds/15.png", "preview": "assets/backgrounds/15.png", "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_16": {"id": "static_bg_16", "label": "Static Backdrop XV",   "mode": "static", "file": "assets/backgrounds/16.png", "preview": "assets/backgrounds/16.png", "size": [1280, 574], "pos": [0, 0]},
-    "static_bg_17": {"id": "static_bg_17", "label": "Static Backdrop XVI",  "mode": "static", "file": "assets/backgrounds/17.png", "preview": "assets/backgrounds/17.png", "size": [1280, 574], "pos": [0, 0]}
+    "static_bg_1": {
+      "id": "static_bg_1",
+      "label": "Static Backdrop I",
+      "mode": "static",
+      "file": "assets/backgrounds/1.png",
+      "preview": "assets/backgrounds/1.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_2": {
+      "id": "static_bg_2",
+      "label": "Static Backdrop II",
+      "mode": "static",
+      "file": "assets/backgrounds/2.png",
+      "preview": "assets/backgrounds/2.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_3": {
+      "id": "static_bg_3",
+      "label": "Static Backdrop III",
+      "mode": "static",
+      "file": "assets/backgrounds/3.png",
+      "preview": "assets/backgrounds/3.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_4": {
+      "id": "static_bg_4",
+      "label": "Static Backdrop IV",
+      "mode": "static",
+      "file": "assets/backgrounds/4.jpg",
+      "preview": "assets/backgrounds/4.jpg",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_5": {
+      "id": "static_bg_5",
+      "label": "Static Backdrop V",
+      "mode": "static",
+      "file": "assets/backgrounds/5.png",
+      "preview": "assets/backgrounds/5.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_6": {
+      "id": "static_bg_6",
+      "label": "Static Backdrop VI",
+      "mode": "static",
+      "file": "assets/backgrounds/6.jpg",
+      "preview": "assets/backgrounds/6.jpg",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_7": {
+      "id": "static_bg_7",
+      "label": "Static Backdrop VII",
+      "mode": "static",
+      "file": "assets/backgrounds/7.jpeg",
+      "preview": "assets/backgrounds/7.jpeg",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_8": {
+      "id": "static_bg_8",
+      "label": "Static Backdrop VIII",
+      "mode": "static",
+      "file": "assets/backgrounds/8.png",
+      "preview": "assets/backgrounds/8.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_9": {
+      "id": "static_bg_9",
+      "label": "Static Backdrop IX",
+      "mode": "static",
+      "file": "assets/backgrounds/9.png",
+      "preview": "assets/backgrounds/9.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_10": {
+      "id": "static_bg_10",
+      "label": "Static Backdrop X",
+      "mode": "static",
+      "file": "assets/backgrounds/10.jpg",
+      "preview": "assets/backgrounds/10.jpg",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_11": {
+      "id": "static_bg_11",
+      "label": "Static Backdrop XI",
+      "mode": "static",
+      "file": "assets/backgrounds/11.jpg",
+      "preview": "assets/backgrounds/11.jpg",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_13": {
+      "id": "static_bg_13",
+      "label": "Static Backdrop XII",
+      "mode": "static",
+      "file": "assets/backgrounds/13.jpg",
+      "preview": "assets/backgrounds/13.jpg",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_14": {
+      "id": "static_bg_14",
+      "label": "Static Backdrop XIII",
+      "mode": "static",
+      "file": "assets/backgrounds/14.png",
+      "preview": "assets/backgrounds/14.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_15": {
+      "id": "static_bg_15",
+      "label": "Static Backdrop XIV",
+      "mode": "static",
+      "file": "assets/backgrounds/15.png",
+      "preview": "assets/backgrounds/15.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_16": {
+      "id": "static_bg_16",
+      "label": "Static Backdrop XV",
+      "mode": "static",
+      "file": "assets/backgrounds/16.png",
+      "preview": "assets/backgrounds/16.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    },
+    "static_bg_17": {
+      "id": "static_bg_17",
+      "label": "Static Backdrop XVI",
+      "mode": "static",
+      "file": "assets/backgrounds/17.png",
+      "preview": "assets/backgrounds/17.png",
+      "size": [
+        1280,
+        574
+      ],
+      "pos": [
+        0,
+        0
+      ]
+    }
   }
 }

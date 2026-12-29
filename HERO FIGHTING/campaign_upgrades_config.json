@@ -2,51 +2,48 @@
   "hero_stats": [
     {
       "id": "max_hp",
-      "label": "Max Health",
-      "short_desc": "+6% & +6 Max HP / pt",
+      "label": "Strength",
+      "short_desc": "+1 str",
       "icon": "assets/icons/hp bonus.png",
       "max_rank": 10,
       "effects": {
-        "hp_per": 0.06,
-        "hp_flat": 6.0
+        "str": 1
       }
     },
     {
       "id": "attack_dmg",
-      "label": "Attack Damage",
-      "short_desc": "+4.5% & +0.4 ATK / pt",
+      "label": "Agility",
+      "short_desc": "+1",
       "icon": "assets/icons/atk dmg icon.png",
       "max_rank": 10,
       "effects": {
-        "atk_per": 0.045,
-        "atk_flat": 0.4
+        "agi": 1
       }
     },
     {
       "id": "spell_power",
       "label": "Spell Power",
-      "short_desc": "+14% Spell Power / pt",
+      "short_desc": "+10% Spell Power",
       "icon": "assets/item icons/new items/2 Icons with back/Icons_24.png",
       "max_rank": 10,
       "effects": {
-        "spell_power_per": 0.14
+        "spell_power_per": 0.1
       }
     },
     {
       "id": "mana_regen",
-      "label": "Mana & Regen",
-      "short_desc": "+8% Mana, +10% Regen / pt",
+      "label": "Intelligence",
+      "short_desc": "+1 int",
       "icon": "assets/icons/mana bonus.png",
       "max_rank": 10,
       "effects": {
-        "mana_per": 0.08,
-        "mana_regen_per": 0.10
+        "int": 1
       }
     },
     {
       "id": "speed_as",
-      "label": "Move & Atk Spd",
-      "short_desc": "+2.5% MS, +7 AS / pt",
+      "label": "Attack",
+      "short_desc": "+1 atk",
       "icon": "assets/item icons/in use/Icons_11.png",
       "max_rank": 10,
       "effects": {
@@ -56,19 +53,18 @@
     },
     {
       "id": "defense",
-      "label": "Defense / DR",
-      "short_desc": "+2.5% DR (40% cap), +0.35/s HP",
+      "label": "Defense",
+      "short_desc": "+2.5% damage reduction",
       "icon": "assets/item icons/2 Icons with back/Icons_21.png",
       "max_rank": 10,
       "effects": {
-        "dmg_reduce_per": 0.025,
-        "hp_regen_flat": 0.35
+        "dmg_reduce_per": 0.025
       }
     },
     {
       "id": "special_cdr",
-      "label": "Special & CDR",
-      "short_desc": "+8% SP, +2.5% CDR (45% cap)",
+      "label": "Speed",
+      "short_desc": "+0.15 move speed",
       "icon": "assets/icons/special bonus.png",
       "max_rank": 10,
       "effects": {
@@ -78,11 +74,11 @@
     }
   ],
   "item_forge": {
-    "bonus_scale_per_rank": 0.15,
+    "bonus_scale_per_rank": 0.1,
     "spell_scale_per_rank": 0.24,
     "volatile_scale_per_rank": 0.08,
     "cooldown_reduce_per_rank": 0.03,
-    "default_max_rank": 6,
+    "default_max_rank": 10,
     "volatile_types": [
       "crit_chance_per",
       "crit_dmg_per",
@@ -115,11 +111,11 @@
       "unbound_shackle"
     ],
     "campaign_caps": {
-      "dmg_reduce_per": 0.40,
+      "dmg_reduce_per": 0.4,
       "cd_reduce_per": 0.45,
       "mana_reduce_per": 0.45,
       "crit_chance_per": 0.65,
-      "crit_dmg_per": 2.00,
+      "crit_dmg_per": 2.0,
       "lifesteal_per": 0.32,
       "spell_lifesteal_per": 0.28,
       "attack_speed": 480.0

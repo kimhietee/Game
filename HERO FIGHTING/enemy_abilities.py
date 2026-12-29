@@ -78,7 +78,7 @@ def apply_timed_status(target, status_type: int, source, duration_ms: int, slow_
 
 
 class EnemyGroundZone:
-    """Telegraphed AoE ground zone for ground_slow, ground_root, and ground_slam."""
+    """Telegraphed AoE ground zone for ground_slow, ground_root, ground_slam, and ally_heal."""
 
     def __init__(
         self,
@@ -93,6 +93,11 @@ class EnemyGroundZone:
         slow_rate: float = 0.55,
         stun_lift: float = 20.0,
         caster=None,
+        allies_ref=None,
+        heal_base: float = 10.0,
+        heal_hp_pct: float = 0.15,
+        boss_heal_hp_pct: float = 0.065,
+        heal_pulses: int = 4,
     ):
         self.x = float(x)
         self.y = float(y)
@@ -115,6 +120,27 @@ class EnemyGroundZone:
         self._damaged_targets = set()
         self._cc_targets = set()
 
+        # Ally heal AoE over time parameters
+        self.allies_ref = allies_ref
+        self.heal_base = float(heal_base)
+        self.heal_hp_pct = float(heal_hp_pct)
+        self.boss_heal_hp_pct = float(boss_heal_hp_pct)
+        self.heal_pulses = max(1, int(heal_pulses))
+        self._pulse_interval_ms = max(250, self.duration_ms // self.heal_pulses)
+        self._pulses_left = 0
+        self._next_heal_tick = now
+
+        if self.kind == "ally_heal":
+            self.telegraph_ms = 0
+            self.duration_ms = max(1200, int(duration_ms))
+            self.activate_at = now
+            self.expires_at = now + self.duration_ms
+            self._pulse_interval_ms = max(250, self.duration_ms // self.heal_pulses)
+            self._pulses_left = self.heal_pulses
+            self._apply_heal_pulse()
+            self._pulses_left -= 1
+            self._next_heal_tick = now + self._pulse_interval_ms
+
     def _status_code(self):
         if self.kind == "ground_slow":
             return 3
@@ -133,6 +159,28 @@ class EnemyGroundZone:
         self.created_at += dt
         self.activate_at += dt
         self.expires_at += dt
+        if self.kind == "ally_heal":
+            self._next_heal_tick += dt
+
+    def _apply_heal_pulse(self):
+        """Heal wounded living allies (and caster) currently inside the green AoE radius."""
+        pool = []
+        seen = set()
+        for cand in list(self.allies_ref or ()) + ([self.caster] if self.caster is not None else []):
+            if cand is None or id(cand) in seen:
+                continue
+            seen.add(id(cand))
+            if hasattr(cand, "is_dead") and cand.is_dead():
+                continue
+            if abs(float(cand.x_pos) - self.x) <= self.radius and abs(float(cand.y_pos) - self.y) <= 115.0:
+                if cand.health < cand.max_health:
+                    pool.append(cand)
+        for ally in pool:
+            pct = self.boss_heal_hp_pct if getattr(ally, "is_boss", False) else self.heal_hp_pct
+            total_heal = max(self.heal_base, float(ally.max_health) * pct)
+            pulse_amt = round(total_heal / float(self.heal_pulses), 2)
+            if pulse_amt > 0:
+                ally.take_heal(pulse_amt)
 
     def cleanup(self):
         st = self._status_code()
@@ -150,6 +198,13 @@ class EnemyGroundZone:
         if now >= self.expires_at:
             self.cleanup()
             return False
+
+        if self.kind == "ally_heal":
+            while self._pulses_left > 0 and now >= self._next_heal_tick:
+                self._apply_heal_pulse()
+                self._pulses_left -= 1
+                self._next_heal_tick += self._pulse_interval_ms
+            return True
 
         if now < self.activate_at:
             return True
@@ -196,6 +251,39 @@ class EnemyGroundZone:
         r = int(self.radius)
         h = max(14, r // 4)
         rect = pygame.Rect(int(self.x - r), int(self.y - h // 2), r * 2, h)
+
+        if self.kind == "ally_heal":
+            rem = max(0.0, (self.expires_at - now) / max(1.0, float(self.duration_ms)))
+            fill_alpha = int(max(30, min(115, 110 * rem)))
+            edge_alpha = int(max(70, min(235, 225 * rem)))
+            pad_top = 42
+            zone_surf = pygame.Surface((rect.width, rect.height + pad_top), pygame.SRCALPHA)
+            ellipse_rect = (0, pad_top, rect.width, rect.height)
+            pygame.draw.ellipse(zone_surf, (*self.color, fill_alpha), ellipse_rect)
+            pygame.draw.ellipse(zone_surf, (*self.color, edge_alpha), ellipse_rect, 2)
+
+            # Expanding inner healing wave synchronized to each pulse interval
+            pulse_prog = ((now - self.created_at) % max(200, self._pulse_interval_ms)) / max(200.0, float(self._pulse_interval_ms))
+            rw = max(12, int(rect.width * pulse_prog))
+            rh = max(6, int(rect.height * pulse_prog))
+            rx = (rect.width - rw) // 2
+            ry = pad_top + (rect.height - rh) // 2
+            ring_alpha = int(max(0, min(210, 210 * (1.0 - pulse_prog) * rem)))
+            pygame.draw.ellipse(zone_surf, (170, 255, 195, ring_alpha), (rx, ry, rw, rh), 2)
+
+            # Small green '+' healing crosses drifting softly upward inside the AoE
+            elapsed = max(0, now - self.created_at)
+            for idx, frac in enumerate((-0.72, -0.44, -0.16, 0.16, 0.44, 0.72)):
+                phase = ((elapsed + idx * 340) % 1300) / 1300.0
+                px = int(rect.width // 2 + frac * (r * 0.85))
+                py = int(pad_top + rect.height // 2 - phase * 36.0)
+                ca = int(max(0, min(230, 230 * (1.0 - phase) * rem)))
+                col_cross = (155, 255, 185, ca)
+                pygame.draw.line(zone_surf, col_cross, (px - 4, py), (px + 4, py), 2)
+                pygame.draw.line(zone_surf, col_cross, (px, py - 4), (px, py + 4), 2)
+
+            surface.blit(zone_surf, (rect.x, rect.y - pad_top))
+            return
 
         if now < self.activate_at:
             prog = (now - self.created_at) / max(1.0, float(self.telegraph_ms))
@@ -441,9 +529,12 @@ class EnemyAbilityRunner:
 
         if kind == "ally_heal":
             rad = float(cfg.get("radius", 320.0))
-            base_amt = float(cfg.get("heal_amount", 18.0))
-            reg_pct = float(cfg.get("heal_hp_pct", 0.14))
-            boss_pct = float(cfg.get("boss_heal_hp_pct", 0.05))
+            base_amt = float(cfg.get("heal_amount", 10.0))
+            reg_pct = float(cfg.get("heal_hp_pct", 0.15))
+            boss_pct = float(cfg.get("boss_heal_hp_pct", 0.065))
+            dur_ms = int(cfg.get("duration_ms", 0) or 0)
+            if dur_ms <= 0:
+                dur_ms = 3000
             pool = list(allies or [])
             if self.owner not in pool:
                 pool.append(self.owner)
@@ -455,10 +546,21 @@ class EnemyAbilityRunner:
             ]
             if not wounded:
                 return False
-            for ally in wounded:
-                pct = boss_pct if getattr(ally, "is_boss", False) else reg_pct
-                amt = max(base_amt, round(float(ally.max_health) * pct, 1))
-                ally.take_heal(amt)
+            _ACTIVE_ZONES.append(EnemyGroundZone(
+                x=self.owner.x_pos,
+                y=self.owner.y_pos,
+                kind="ally_heal",
+                color=color,
+                radius=rad,
+                duration_ms=dur_ms,
+                telegraph_ms=0,
+                caster=self.owner,
+                allies_ref=pool,
+                heal_base=base_amt,
+                heal_hp_pct=reg_pct,
+                boss_heal_hp_pct=boss_pct,
+                heal_pulses=4,
+            ))
             return True
 
         if kind == "summon_minions":

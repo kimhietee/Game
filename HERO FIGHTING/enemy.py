@@ -619,11 +619,33 @@ class Enemy(pygame.sprite.Sprite):
         if not sources:
             setattr(self, flag, False)
 
+    def clear_dot_effects(self):
+        """Remove active Slow Burn & Grievous Wounds DoT stacks and kill their attached VFX sprites."""
+        self._slow_burn_stacks = []
+        sb_vfx = getattr(self, '_slow_burn_vfx', None)
+        if sb_vfx is not None and sb_vfx.alive():
+            if hasattr(sb_vfx, 'kill_self'):
+                sb_vfx.kill_self()
+            else:
+                sb_vfx.kill()
+        self._slow_burn_vfx = None
+
+        self.grievous_wounds_until = 0
+        self.grievous_wounds_dps = 0.0
+        gw_vfx = getattr(self, '_grievous_vfx', None)
+        if gw_vfx is not None and gw_vfx.alive():
+            if hasattr(gw_vfx, 'kill_self'):
+                gw_vfx.kill_self()
+            else:
+                gw_vfx.kill()
+        self._grievous_vfx = None
+
     def clear_statuses(self):
         for status in self._STATUS_TABLE:
             self.remove_movement_status(status, source=None)
         self.stunned = False
         self._stun_source = None
+        self.clear_dot_effects()
 
     def add_slow_burn_stack(self, total_dmg, attacker, now_ms=None):
         """Queue an independent non-refreshing Slow Burn stack."""
@@ -946,6 +968,10 @@ class Enemy(pygame.sprite.Sprite):
         self.running = False
         self.clear_statuses()
         self._set_state(DEAD)
+
+    def kill(self):
+        self.clear_dot_effects()
+        super().kill()
 
     def _advance(self, frames, now, frame_ms, loop=True) -> bool:
         """Advance animation index. Returns True when a non-looping anim has finished."""

@@ -637,10 +637,48 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
     was_full_mp = abs(hero.mana - prev_max_mp) < 1e-6
 
     if agg:
+        # Primary Attributes (STR -> HP + HP regen, INT -> Mana + Mana regen, AGI -> ATK + AS)
+        d_str = agg.get("str_flat", 0.0) + agg.get("str", 0.0)
+        if d_str != 0.0:
+            hero.strength += d_str
+            hp_gain = d_str * float(getattr(hero, "str_mult", 5.0))
+            if hasattr(hero, "_str_derived_max_health"):
+                hero._str_derived_max_health = float(hero._str_derived_max_health) + hp_gain
+            else:
+                hero.max_health = max(1.0, hero.max_health + hp_gain)
+            if hasattr(hero, "calculate_regen"):
+                hero.health_regen += hero.calculate_regen(
+                    rate=float(getattr(hero, "hp_regen_per_str", 0.05)),
+                    stat=d_str,
+                )
+
+        d_int = agg.get("int_flat", 0.0) + agg.get("int", 0.0)
+        if d_int != 0.0:
+            hero.intelligence += d_int
+            mp_gain = d_int * float(getattr(hero, "int_mult", 5.0))
+            if hasattr(hero, "_int_derived_max_mana"):
+                hero._int_derived_max_mana = float(hero._int_derived_max_mana) + mp_gain
+            else:
+                hero.max_mana = max(1.0, hero.max_mana + mp_gain)
+            if hasattr(hero, "calculate_regen"):
+                hero.mana_regen += hero.calculate_regen(
+                    rate=float(getattr(hero, "mana_regen_per_int", 0.05)),
+                    stat=d_int,
+                )
+
+        d_agi = agg.get("agi_flat", 0.0) + agg.get("agi", 0.0)
+        if d_agi != 0.0:
+            hero.agility += d_agi
+            atk_gain = d_agi * float(getattr(hero, "agi_mult", 0.2))
+            if hasattr(hero, "_agi_derived_atk_dmg"):
+                hero._agi_derived_atk_dmg = float(hero._agi_derived_atk_dmg) + atk_gain
+            else:
+                hero.basic_attack_damage = max(0.0, hero.basic_attack_damage + atk_gain)
+
         # HP flat & % (additive with item % bonuses!)
         hp_flat = agg.get("hp_flat", 0.0)
         hp_per = agg.get("hp_per", 0.0)
-        if hp_flat != 0.0 or hp_per != 0.0:
+        if d_str != 0.0 or hp_flat != 0.0 or hp_per != 0.0:
             if hasattr(hero, "_str_derived_max_health"):
                 base_hp = float(hero._str_derived_max_health)
                 item_hp_flat = float(getattr(hero, "_item_hp_flat", 0.0))
@@ -652,7 +690,7 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
         # Basic attack flat & % (additive with item % bonuses!)
         atk_flat = agg.get("atk_flat", 0.0)
         atk_per = agg.get("atk_per", 0.0)
-        if atk_flat != 0.0 or atk_per != 0.0:
+        if d_agi != 0.0 or atk_flat != 0.0 or atk_per != 0.0:
             if hasattr(hero, "_agi_derived_atk_dmg"):
                 base_ad = float(hero._agi_derived_atk_dmg)
                 item_ad_flat = float(getattr(hero, "_item_atk_flat", 0.0))
@@ -674,7 +712,7 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
         # Mana & Regen (additive with item % mana)
         mp_flat = agg.get("mana_flat", 0.0)
         mp_per = agg.get("mana_per", 0.0)
-        if mp_flat != 0.0 or mp_per != 0.0:
+        if d_int != 0.0 or mp_flat != 0.0 or mp_per != 0.0:
             if hasattr(hero, "_int_derived_max_mana"):
                 base_mp = float(hero._int_derived_max_mana)
                 item_mp_flat = float(getattr(hero, "_item_mana_flat", 0.0))
@@ -688,6 +726,11 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
             hero.health_regen += hero.regen_per_second(agg["hp_regen_flat"])
 
         # Speed & Attack Speed
+        ms_flat = agg.get("move_speed_flat", 0.0)
+        if ms_flat != 0.0:
+            hero.move_speed_flat = float(getattr(hero, "move_speed_flat", 0.0)) + ms_flat
+            hero.speed = max(0.5, hero.speed + ms_flat)
+            hero.default_speed = hero.speed
         ms_per = agg.get("move_speed_per", 0.0)
         if ms_per != 0.0:
             hero.speed = max(0.5, hero.speed * max(0.1, 1.0 + ms_per))

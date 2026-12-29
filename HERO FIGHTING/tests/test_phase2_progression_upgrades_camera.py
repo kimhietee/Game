@@ -121,19 +121,23 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         upg_hero.is_campaign = True
         upg_hero.apply_item_bonuses()
         alloc = {
-            "max_hp": 2,
-            "attack_dmg": 2,
-            "spell_power": 3,
-            "mana_regen": 2,
-            "speed_as": 2,
-            "defense": 15,      # intentionally huge -> must clamp at 55% Campaign cap
-            "special_cdr": 15,  # intentionally huge -> must clamp at 50% CDR cap
+            "max_hp": 2,       # Strength +2 STR
+            "attack_dmg": 2,   # Agility +2 AGI
+            "spell_power": 3,  # Spell Power (+10%/pt -> +30%)
+            "mana_regen": 2,   # Intelligence +2 INT
+            "speed_as": 2,     # Attack +2 Basic ATK
+            "defense": 20,     # intentionally huge -> must clamp at 40% Campaign cap
+            "special_cdr": 2,  # Speed +0.30 Move Speed
         }
         campaign_upgrades.apply_campaign_hero_upgrades(upg_hero, alloc)
 
+        sp_step = float(next(s["effects"]["spell_power_per"] for s in campaign_upgrades.get_hero_stat_definitions() if s["id"] == "spell_power"))
+        self.assertAlmostEqual(upg_hero.strength, base_hero.strength + 2.0, places=4)
+        self.assertAlmostEqual(upg_hero.agility, base_hero.agility + 2.0, places=4)
+        self.assertAlmostEqual(upg_hero.intelligence, base_hero.intelligence + 2.0, places=4)
         self.assertGreater(upg_hero.max_health, base_hero.max_health)
         self.assertGreater(upg_hero.basic_attack_damage, base_hero.basic_attack_damage)
-        self.assertAlmostEqual(upg_hero.spell_power, 0.42, places=4)
+        self.assertAlmostEqual(upg_hero.spell_power, 3.0 * sp_step, places=4)
         self.assertGreater(upg_hero.attacks[0].damage, base_hero.attacks[0].damage)
         self.assertGreater(upg_hero.max_mana, base_hero.max_mana)
         self.assertGreater(upg_hero.mana_regen, base_hero.mana_regen)
@@ -142,12 +146,12 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         self.assertLessEqual(upg_hero.damage_reduce, 0.40 + 1e-6)
         self.assertLessEqual(upg_hero.cd_reduce_effective, 0.45 + 1e-6)
         self.assertLessEqual(upg_hero.attack_speed, 480.0 + 1e-6)
-        self.assertGreater(upg_hero.special_increase, 0.0)
 
         # Ensure standard PvP Fire_Wizard remains completely untouched
         pvp_check = heroes.Fire_Wizard(global_vars.PLAYER_1, [])
         pvp_check.apply_item_bonuses()
         self.assertEqual(pvp_check.max_health, base_hero.max_health)
+        self.assertEqual(pvp_check.strength, base_hero.strength)
         self.assertEqual(pvp_check.spell_power, base_hero.spell_power)
 
     def test_04_item_forge_scales_positive_only_and_never_worsens_drawbacks(self):
@@ -194,7 +198,10 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
 
         # Forged descriptions update numbers with {{forge_up|...}}, keep drawbacks/constants plain,
         # and Item tooltips render cleanly with hashable cache keys
-        self.assertIn("{{forge_up|34.2}}", bf_up.description)
+        core_step = float(campaign_upgrades.get_item_forge_config().get("bonus_scale_per_rank", 0.15))
+        bf_dmg = round(18.0 * (1.0 + 6 * core_step), 1)
+        wb_cap = round(18.0 * (1.0 + 4 * core_step), 1)
+        self.assertIn(f"{{{{forge_up|{bf_dmg:g}}}}}", bf_up.description)
         self.assertIn("{{forge_up|8.2s}}", bf_up.description)
         self.assertIn("4 flame pillars", bf_up.description)
         self.assertIn("{{forge_up|47%}}", ae_up.description)
@@ -219,7 +226,7 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
 
         self.assertIsInstance(mc_up.generate_tooltip_stats()["Critical Chance"], tuple)
         self.assertIsInstance(mc_up.generate_tooltip_stats()["Critical Chance"][0], tuple)
-        self.assertIn("{{forge_up|28.8}}", wb_up.description)
+        self.assertIn(f"{{{{forge_up|{wb_cap:g}}}}}", wb_up.description)
         self.assertIn("{{forge_up|5.3s}}", ub_up.description)
 
         # Centralized shared upgrade point pool between Hero Stats & Item Forge + hover helper
@@ -351,6 +358,43 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
             self.assertAlmostEqual(enemy_obj.arena_width, 2560.0, places=2)
         finally:
             wave_manager.unregister_temp_level(lid)
+
+    def test_08_slow_burn_vfx_cleanup_on_enemy_death(self):
+        import enemy
+        from unittest.mock import patch
+
+        global_vars.attack_display.empty()
+        hero = heroes.Fire_Wizard(global_vars.PLAYER_1, [])
+        hero.is_campaign = True
+        clock_ms = [50_000]
+
+        with patch("pygame.time.get_ticks", side_effect=lambda: clock_ms[0]):
+            # Case A: Enemy killed directly while burning -> Slow Burn VFX clears immediately
+            mob1 = enemy.ENEMY_REGISTRY["GreenSlime"](x=600, y=global_vars.DEFAULT_Y_POS, targets=[hero])
+            mob1.add_slow_burn_stack(12.0, hero, now_ms=clock_ms[0])
+            self.assertIsNotNone(mob1._slow_burn_vfx)
+            self.assertTrue(mob1._slow_burn_vfx.alive())
+            mob1.take_damage(9999.0, enemy=hero)
+            mob1.update()
+            self.assertTrue(mob1.is_dead())
+            self.assertIsNone(mob1._slow_burn_vfx)
+            self.assertEqual(mob1._slow_burn_stacks, [])
+            global_vars.attack_display.update()
+            self.assertEqual(len(global_vars.attack_display), 0)
+
+            # Case B: Enemy dies from a Slow Burn DoT tick -> VFX cleans up immediately on that tick
+            mob2 = enemy.ENEMY_REGISTRY["GreenSlime"](x=650, y=global_vars.DEFAULT_Y_POS, targets=[hero])
+            mob2.health = 2.0
+            mob2.add_slow_burn_stack(20.0, hero, now_ms=clock_ms[0])
+            self.assertIsNotNone(mob2._slow_burn_vfx)
+            self.assertTrue(mob2._slow_burn_vfx.alive())
+            clock_ms[0] += 400
+            mob2.update()
+            self.assertTrue(mob2.is_dead())
+            self.assertIsNone(mob2._slow_burn_vfx)
+            self.assertEqual(mob2._slow_burn_stacks, [])
+            global_vars.attack_display.update()
+            self.assertEqual(len(global_vars.attack_display), 0)
 
 
 if __name__ == "__main__":

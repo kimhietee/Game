@@ -1368,6 +1368,15 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         return colliding
 
     def update(self):
+        if getattr(self, '_kill_on_owner_dead', False) and self.who_attacks is not None:
+            owner = self.who_attacks
+            if (
+                (hasattr(owner, 'is_dead') and owner.is_dead())
+                or getattr(owner, 'reviving', False)
+                or (getattr(owner, 'is_enemy', False) and not owner.alive())
+            ):
+                self.kill_self()
+                return
         world_surf = getattr(global_vars, 'WORLD_SURFACE', None) or screen
         if global_vars.SHOW_HITBOX:
             

@@ -3,27 +3,27 @@
     {
       "id": "max_hp",
       "label": "Strength",
-      "short_desc": "+1 str",
-      "icon": "assets/icons/hp bonus.png",
+      "short_desc": "+1 STR / pt",
+      "icon": "assets/icons/Strength_attribute_symbol.webp",
       "max_rank": 10,
       "effects": {
-        "str": 1
+        "str_flat": 1.0
       }
     },
     {
       "id": "attack_dmg",
       "label": "Agility",
-      "short_desc": "+1",
-      "icon": "assets/icons/atk dmg icon.png",
+      "short_desc": "+1 AGI / pt",
+      "icon": "assets/icons/Agility_attribute_symbol.webp",
       "max_rank": 10,
       "effects": {
-        "agi": 1
+        "agi_flat": 1.0
       }
     },
     {
       "id": "spell_power",
       "label": "Spell Power",
-      "short_desc": "+10% Spell Power",
+      "short_desc": "+10% Spell Power / pt",
       "icon": "assets/item icons/new items/2 Icons with back/Icons_24.png",
       "max_rank": 10,
       "effects": {
@@ -33,28 +33,27 @@
     {
       "id": "mana_regen",
       "label": "Intelligence",
-      "short_desc": "+1 int",
-      "icon": "assets/icons/mana bonus.png",
+      "short_desc": "+1 INT / pt",
+      "icon": "assets/icons/Intelligence_attribute_symbol.webp",
       "max_rank": 10,
       "effects": {
-        "int": 1
+        "int_flat": 1.0
       }
     },
     {
       "id": "speed_as",
       "label": "Attack",
-      "short_desc": "+1 atk",
-      "icon": "assets/item icons/in use/Icons_11.png",
+      "short_desc": "+1 Basic ATK / pt",
+      "icon": "assets/icons/atk dmg icon.png",
       "max_rank": 10,
       "effects": {
-        "move_speed_per": 0.025,
-        "atk_speed_flat": 7.0
+        "atk_flat": 1.0
       }
     },
     {
       "id": "defense",
       "label": "Defense",
-      "short_desc": "+2.5% damage reduction",
+      "short_desc": "+2.5% DR (40% cap) / pt",
       "icon": "assets/item icons/2 Icons with back/Icons_21.png",
       "max_rank": 10,
       "effects": {
@@ -64,12 +63,11 @@
     {
       "id": "special_cdr",
       "label": "Speed",
-      "short_desc": "+0.15 move speed",
-      "icon": "assets/icons/special bonus.png",
+      "short_desc": "+0.15 Move Speed / pt",
+      "icon": "assets/item icons/in use/Icons_11.png",
       "max_rank": 10,
       "effects": {
-        "sp_increase_per": 0.08,
-        "cd_reduce_per": 0.025
+        "move_speed_flat": 0.15
       }
     }
   ],

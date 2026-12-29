@@ -193,6 +193,7 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50, dps=2
         sound=(False, None, None, None), kill_collide=False,
         follow=(False, True), follow_self=True, follow_offset=(0, 0)
     )
+    vfx._kill_on_owner_dead = True
     target._grievous_vfx = vfx
     attack_display.add(vfx)
 
@@ -200,6 +201,13 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50, dps=2
 def tick_grievous_wounds_dot(target):
     """Deal Venom Vial's 1-second poison damage ticks while Grievous Wounds is active."""
     if target is None or (hasattr(target, 'is_dead') and target.is_dead()) or getattr(target, 'reviving', False):
+        if target is not None:
+            vfx = getattr(target, '_grievous_vfx', None)
+            if vfx is not None and vfx.alive():
+                vfx.kill_self()
+            target._grievous_vfx = None
+            target.grievous_wounds_dps = 0.0
+            target.grievous_wounds_until = 0
         return
     if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2:
         return
@@ -225,8 +233,14 @@ def tick_grievous_wounds_dot(target):
                 pass
         next_tick += 1000
     target._grievous_next_tick_ms = next_tick
-    if now_ms >= until:
+    if (hasattr(target, 'is_dead') and target.is_dead()) or now_ms >= until:
         target.grievous_wounds_dps = 0.0
+        if hasattr(target, 'is_dead') and target.is_dead():
+            vfx = getattr(target, '_grievous_vfx', None)
+            if vfx is not None and vfx.alive():
+                vfx.kill_self()
+            target._grievous_vfx = None
+            target.grievous_wounds_until = 0
 
 
 def _get_slow_burn_vfx_frames():
@@ -302,6 +316,7 @@ def add_slow_burn_stack_effect(target, total_dmg, attacker=None, now_ms=None):
                 sound=(False, None, None, None), kill_collide=False,
                 follow=(False, True), follow_self=True, follow_offset=(0, 0),
             )
+            vfx._kill_on_owner_dead = True
             target._slow_burn_vfx = vfx
             attack_display.add(vfx)
 
@@ -309,9 +324,11 @@ def add_slow_burn_stack_effect(target, total_dmg, attacker=None, now_ms=None):
 def tick_slow_burn_dot(target):
     """Process all active Slow Burn stacks on 0.375s ticks (one summed popup/hit per attacker)."""
     if target is None or (hasattr(target, 'is_dead') and target.is_dead()) or getattr(target, 'reviving', False):
-        vfx = getattr(target, '_slow_burn_vfx', None) if target is not None else None
-        if vfx is not None and vfx.alive():
-            vfx.kill_self()
+        if target is not None:
+            target._slow_burn_stacks = []
+            vfx = getattr(target, '_slow_burn_vfx', None)
+            if vfx is not None and vfx.alive():
+                vfx.kill_self()
             target._slow_burn_vfx = None
         return
     if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2:
@@ -371,6 +388,13 @@ def tick_slow_burn_dot(target):
                         att.queue_mana_essence(qm, now_ms)
             except Exception:
                 pass
+
+    if hasattr(target, 'is_dead') and target.is_dead():
+        target._slow_burn_stacks = []
+        vfx = getattr(target, '_slow_burn_vfx', None)
+        if vfx is not None and vfx.alive():
+            vfx.kill_self()
+        target._slow_burn_vfx = None
 
 
 def compute_effective_slow_rate(sources, rate_map) -> float:

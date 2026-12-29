@@ -248,11 +248,20 @@ class Phase1EnemiesAndRegistriesTests(unittest.TestCase):
             self.assertGreater(boss.temp_hp, 0.0)
             self.assertGreater(boss.shield_until, clock_ms[0])
 
-            # 10. ally_heal
+            # 10. ally_heal (visible green AoE over time + immediate first pulse & subsequent pulse)
             healer = enemy.ENEMY_REGISTRY["TideAcolyte"](x=640, y=global_vars.DEFAULT_Y_POS, targets=[hero], allies_ref=[ally])
             ally_hp_before = ally.health
+            zones_before = len(enemy_abilities._ACTIVE_ZONES)
             self.assertTrue(healer.ability_runner._execute_slot(clock_ms[0], cld.ABILITY_CATALOG["ally_heal"], hero, [ally, healer]))
             self.assertGreater(ally.health, ally_hp_before)
+            self.assertEqual(len(enemy_abilities._ACTIVE_ZONES), zones_before + 1)
+            heal_zone = enemy_abilities._ACTIVE_ZONES[-1]
+            self.assertEqual(heal_zone.kind, "ally_heal")
+            ally_hp_after_pulse1 = ally.health
+            clock_ms[0] += 1100
+            enemy_abilities.update_enemy_zones([hero])
+            self.assertGreater(ally.health, ally_hp_after_pulse1)
+            enemy_abilities.draw_enemy_zones(surf)
 
             # 11. summon_minions + WaveManager integration + Boss HP bar
             custom_lvl = cld.make_blank_level(level_id=98)

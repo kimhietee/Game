@@ -301,6 +301,25 @@ class Phase1EnemiesAndRegistriesTests(unittest.TestCase):
             self.assertEqual(len(enemy_abilities._ACTIVE_ZONES), 0)
             self.assertEqual(before_shield, 0)
 
+    def test_06_blue_witch_death_frames_aligned_and_complete(self):
+        bw_cls = enemy.ENEMY_REGISTRY["BlueWitch"]
+        bw = bw_cls(x=750, y=global_vars.DEFAULT_Y_POS, targets=[])
+        idle_right, _ = bw.frames["idle"]
+        death_right, death_left = bw.frames["death"]
+        self.assertEqual(len(death_right), 12)
+        self.assertEqual(len(death_left), 12)
+        expected_size = idle_right[0].get_size()
+        idle_bottom = idle_right[0].get_bounding_rect().bottom
+        for idx, frame in enumerate(death_right):
+            self.assertEqual(frame.get_size(), expected_size, f"death frame {idx} size mismatch")
+            bb = frame.get_bounding_rect()
+            self.assertGreater(bb.width, 0, f"death frame {idx} empty")
+            self.assertGreater(bb.height, 0, f"death frame {idx} empty")
+            self.assertLessEqual(
+                abs(bb.bottom - idle_bottom), 3,
+                f"death frame {idx} foot offset shifted: {bb.bottom} vs {idle_bottom}",
+            )
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(Phase1EnemiesAndRegistriesTests)

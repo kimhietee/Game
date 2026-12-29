@@ -89,13 +89,22 @@ def _load_frames(folder: str, prefix: str, count: int, scale: float = 1.0, flip:
 
 
 def _load_frames_sheet(filepath: str, cols: int, rows: int, scale: float = 1.0,
-                       flip: bool = False, count: int = None) -> list:
-    """Slice a grid spritesheet (cols x rows) into individual frames (cached)."""
+                       flip: bool = False, count: int = None,
+                       frame_rects=None, frame_size=None) -> list:
+    """Slice a grid or variable-height spritesheet into normalized uniform frames (cached)."""
     abs_path = resource_path(filepath)
     cols = max(1, int(cols))
     rows = max(1, int(rows))
-    max_frames = int(count) if count is not None else (cols * rows)
-    key = ("sheet", abs_path, cols, rows, max_frames, round(float(scale), 4), bool(flip))
+    rects_key = (
+        tuple(tuple(int(v) for v in r[:4]) for r in frame_rects if isinstance(r, (list, tuple)) and len(r) >= 4)
+        if frame_rects else None
+    )
+    size_key = (
+        (max(1, int(frame_size[0])), max(1, int(frame_size[1])))
+        if isinstance(frame_size, (list, tuple)) and len(frame_size) >= 2 else None
+    )
+    max_frames = int(count) if count is not None else (len(rects_key) if rects_key else (cols * rows))
+    key = ("sheet", abs_path, cols, rows, max_frames, round(float(scale), 4), bool(flip), rects_key, size_key)
     cached = _FRAME_CACHE.get(key)
     if cached is not None:
         return cached
@@ -110,25 +119,46 @@ def _load_frames_sheet(filepath: str, cols: int, rows: int, scale: float = 1.0,
             _FRAME_CACHE[key] = []
             return []
 
-    fw = max(1, sheet.get_width() // cols)
-    fh = max(1, sheet.get_height() // rows)
     frames = []
-    for r in range(rows):
-        for c in range(cols):
-            if len(frames) >= max_frames:
-                break
-            rect = pygame.Rect(c * fw, r * fh, fw, fh)
+    if rects_key:
+        cw, ch = size_key if size_key else (max(r[2] for r in rects_key), max(r[3] for r in rects_key))
+        sheet_rect = sheet.get_rect()
+        for rx, ry, rw, rh in rects_key[:max_frames]:
+            rect = pygame.Rect(rx, ry, rw, rh).clip(sheet_rect)
+            if rect.width <= 0 or rect.height <= 0:
+                continue
             sub = sheet.subsurface(rect).copy()
+            if (rect.width, rect.height) != (cw, ch):
+                canvas = pygame.Surface((cw, ch), pygame.SRCALPHA)
+                canvas.blit(sub, ((cw - rect.width) // 2, ch - rect.height))
+                sub = canvas
             if scale != 1.0:
                 sub = pygame.transform.scale(
                     sub,
-                    (max(1, int(fw * scale)), max(1, int(fh * scale))),
+                    (max(1, int(cw * scale)), max(1, int(ch * scale))),
                 )
             if flip:
                 sub = pygame.transform.flip(sub, True, False)
             frames.append(sub)
-        if len(frames) >= max_frames:
-            break
+    else:
+        fw = max(1, sheet.get_width() // cols)
+        fh = max(1, sheet.get_height() // rows)
+        for r in range(rows):
+            for c in range(cols):
+                if len(frames) >= max_frames:
+                    break
+                rect = pygame.Rect(c * fw, r * fh, fw, fh)
+                sub = sheet.subsurface(rect).copy()
+                if scale != 1.0:
+                    sub = pygame.transform.scale(
+                        sub,
+                        (max(1, int(fw * scale)), max(1, int(fh * scale))),
+                    )
+                if flip:
+                    sub = pygame.transform.flip(sub, True, False)
+                frames.append(sub)
+            if len(frames) >= max_frames:
+                break
 
     _FRAME_CACHE[key] = frames
     return frames
@@ -386,6 +416,8 @@ class Enemy(pygame.sprite.Sprite):
                     scale=scale,
                     flip=do_flip,
                     count=spec_dict.get("count"),
+                    frame_rects=spec_dict.get("frame_rects"),
+                    frame_size=spec_dict.get("frame_size"),
                 )
             folder = spec_dict.get("folder") or os.path.join(cls.ASSET_ROOT, spec_dict.get("sub", ""))
             return _load_frames(

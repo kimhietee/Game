@@ -210,66 +210,66 @@ _FALLBACK_UPGRADES_CONFIG = {
         {
             "id": "max_hp",
             "label": "Strength",
-            "short_desc": "+3 STR / pt",
+            "short_desc": "+2 STR / pt",
             "icon": "assets/icons/Strength_attribute_symbol.webp",
-            "max_rank": 10,
-            "effects": {"str_flat": 3.0},
+            "max_rank": 15,
+            "effects": {"str_flat": 2.0},
         },
         {
             "id": "attack_dmg",
             "label": "Agility",
-            "short_desc": "+3 AGI / pt",
+            "short_desc": "+2 AGI / pt",
             "icon": "assets/icons/Agility_attribute_symbol.webp",
-            "max_rank": 10,
-            "effects": {"agi_flat": 3.0},
+            "max_rank": 15,
+            "effects": {"agi_flat": 2.0},
         },
         {
             "id": "spell_power",
             "label": "Spell Power",
-            "short_desc": "+10% Spell Power / pt",
+            "short_desc": "+6% Spell Power / pt",
             "icon": "assets/item icons/new items/2 Icons with back/Icons_24.png",
-            "max_rank": 10,
-            "effects": {"spell_power_per": 0.1},
+            "max_rank": 15,
+            "effects": {"spell_power_per": 0.06},
         },
         {
             "id": "mana_regen",
             "label": "Intelligence",
-            "short_desc": "+3 INT / pt",
+            "short_desc": "+2 INT / pt",
             "icon": "assets/icons/Intelligence_attribute_symbol.webp",
-            "max_rank": 10,
-            "effects": {"int_flat": 3.0},
+            "max_rank": 15,
+            "effects": {"int_flat": 2.0},
         },
         {
             "id": "speed_as",
             "label": "Attack",
-            "short_desc": "+0.8 Basic ATK / pt",
+            "short_desc": "+0.5 Basic ATK / pt",
             "icon": "assets/icons/atk dmg icon.png",
-            "max_rank": 10,
-            "effects": {"atk_flat": 0.8},
+            "max_rank": 15,
+            "effects": {"atk_flat": 0.5},
         },
         {
             "id": "defense",
             "label": "Defense",
-            "short_desc": "+2.5% DR (40% cap) / pt",
+            "short_desc": "+1.5% DR / pt",
             "icon": "assets/item icons/2 Icons with back/Icons_21.png",
-            "max_rank": 10,
-            "effects": {"dmg_reduce_per": 0.025},
+            "max_rank": 15,
+            "effects": {"dmg_reduce_per": 0.015},
         },
         {
             "id": "special_cdr",
             "label": "Speed",
-            "short_desc": "+0.10 Move Speed / pt",
+            "short_desc": "+0.06 Move Speed / pt",
             "icon": "assets/item icons/in use/Icons_11.png",
-            "max_rank": 10,
-            "effects": {"move_speed_flat": 0.1},
+            "max_rank": 15,
+            "effects": {"move_speed_flat": 0.06},
         },
     ],
     "item_forge": {
-        "bonus_scale_per_rank": 0.1,
-        "spell_scale_per_rank": 0.24,
-        "volatile_scale_per_rank": 0.08,
-        "cooldown_reduce_per_rank": 0.03,
-        "default_max_rank": 6,
+        "bonus_scale_per_rank": 0.06,
+        "spell_scale_per_rank": 0.15,
+        "volatile_scale_per_rank": 0.05,
+        "cooldown_reduce_per_rank": 0.02,
+        "default_max_rank": 10,
         "volatile_types": [
             "crit_chance_per", "crit_dmg_per", "lifesteal_per", "spell_lifesteal_per",
             "execute_basic_atk", "outgoing_damage_per", "cd_reduce_per", "mana_reduce_per",
@@ -280,14 +280,14 @@ _FALLBACK_UPGRADES_CONFIG = {
         "drawback_types": ["dmg_increase_per", "health_cost_per"],
         "non_scaling_types": ["immortality", "spawn_flame", "disable_guard", "unbound_shackle"],
         "campaign_caps": {
-            "dmg_reduce_per": 0.40,
-            "cd_reduce_per": 0.45,
-            "mana_reduce_per": 0.45,
-            "crit_chance_per": 0.65,
-            "crit_dmg_per": 2.00,
-            "lifesteal_per": 0.32,
-            "spell_lifesteal_per": 0.28,
-            "attack_speed": 480.0,
+            "dmg_reduce_per": 0.85,
+            "cd_reduce_per": 0.85,
+            "mana_reduce_per": 0.90,
+            "crit_chance_per": None,
+            "crit_dmg_per": None,
+            "lifesteal_per": None,
+            "spell_lifesteal_per": None,
+            "attack_speed": None,
         },
     },
 }
@@ -829,9 +829,9 @@ def normalize_level_data(raw: dict, normalize_anchor: bool = False) -> dict:
         shared_pts_gain = max(hero_pts_gain, item_pts_gain)
 
     try:
-        max_forge_rank = int(_clamp(int(round(float(d.get("max_item_upgrade_rank", 6)))), 1, 15))
+        max_forge_rank = int(_clamp(int(round(float(d.get("max_item_upgrade_rank", 10)))), 1, 15))
     except (TypeError, ValueError):
-        max_forge_rank = 6
+        max_forge_rank = 10
 
     raw_hsb = d.get("hero_stat_bonuses")
     hero_stat_bonuses = {}

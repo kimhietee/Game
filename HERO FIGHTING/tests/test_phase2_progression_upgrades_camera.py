@@ -121,13 +121,13 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         upg_hero.is_campaign = True
         upg_hero.apply_item_bonuses()
         alloc = {
-            "max_hp": 2,       # Strength +2 STR
-            "attack_dmg": 2,   # Agility +2 AGI
-            "spell_power": 3,  # Spell Power (+10%/pt -> +30%)
-            "mana_regen": 2,   # Intelligence +2 INT
-            "speed_as": 2,     # Attack +2 Basic ATK
-            "defense": 20,     # intentionally huge -> must clamp at 40% Campaign cap
-            "special_cdr": 2,  # Speed +0.30 Move Speed
+            "max_hp": 2,       # Strength
+            "attack_dmg": 2,   # Agility
+            "spell_power": 3,  # Spell Power (+6%/pt -> +18%)
+            "mana_regen": 2,   # Intelligence
+            "speed_as": 2,     # Attack
+            "defense": 10,     # Defense (+1.5%/pt -> +15%)
+            "special_cdr": 2,  # Speed
         }
         campaign_upgrades.apply_campaign_hero_upgrades(upg_hero, alloc)
 
@@ -147,9 +147,38 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         self.assertGreater(upg_hero.mana_regen, base_hero.mana_regen)
         self.assertGreater(upg_hero.speed, base_hero.speed)
         self.assertGreater(upg_hero.attack_speed, base_hero.attack_speed)
-        self.assertLessEqual(upg_hero.damage_reduce, 0.40 + 1e-6)
-        self.assertLessEqual(upg_hero.cd_reduce_effective, 0.45 + 1e-6)
-        self.assertLessEqual(upg_hero.attack_speed, 480.0 + 1e-6)
+
+        # Verify artificial Campaign caps are removed while anti-immortality DR guardrail (<= 85%) holds
+        by_name = {it.name: it for it in heroes.items}
+        tank_upg = heroes.Fire_Knight(global_vars.PLAYER_1, [])
+        tank_upg.is_campaign = True
+        tank_upg.items = [
+            campaign_upgrades.clone_and_upgrade_item(by_name[n], 10)
+            for n in ("Tough Stone", "Crimson Hearthstone", "Wrench of Protection")
+        ]
+        tank_upg.apply_item_bonuses()
+        campaign_upgrades.apply_campaign_hero_upgrades(tank_upg, {"defense": 15})
+        self.assertGreater(tank_upg.damage_reduce, 0.40)
+        self.assertAlmostEqual(tank_upg.damage_reduce, 0.525, places=4)
+        campaign_upgrades.apply_campaign_hero_upgrades(tank_upg, {}, level_bonuses={"dmg_reduce_per": 1.5})
+        self.assertLessEqual(tank_upg.damage_reduce, 0.85 + 1e-6)
+
+        pa_upg = heroes.Phantom_Assassin(global_vars.PLAYER_1, [])
+        pa_upg.is_campaign = True
+        pa_upg.items = [
+            campaign_upgrades.clone_and_upgrade_item(by_name[n], 10)
+            for n in ("Machete", "Undead Marrow", "Enchanted Bracelet", "Azure Myststone")
+        ]
+        pa_upg.apply_item_bonuses()
+        campaign_upgrades.apply_campaign_hero_upgrades(pa_upg, {}, level_bonuses={"atk_speed_flat": 400.0})
+        self.assertGreater(pa_upg.crit_damage, 2.00)
+        self.assertAlmostEqual(pa_upg.crit_damage, 2.275, places=4)
+        self.assertGreater(pa_upg.lifesteal, 0.32)
+        self.assertAlmostEqual(pa_upg.lifesteal, 0.33, places=4)
+        self.assertGreater(pa_upg.spell_lifesteal, 0.28)
+        self.assertAlmostEqual(pa_upg.spell_lifesteal, 0.345, places=4)
+        self.assertGreater(pa_upg.attack_speed, 480.0)
+        self.assertLessEqual(pa_upg.attack_speed, global_vars.MAX_ATTACK_SPEED)
 
         # Ensure standard PvP Fire_Wizard remains completely untouched
         pvp_check = heroes.Fire_Wizard(global_vars.PLAYER_1, [])
@@ -186,10 +215,14 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         self.assertLess(ae_up.cooldown, ae_base.cooldown)
         self.assertGreater(ae_up.forge_revive_hp_ratio, 0.35)
 
+        f_cfg = campaign_upgrades.get_item_forge_config()
+        core_step = float(f_cfg.get("bonus_scale_per_rank", 0.06))
+        cd_step = float(f_cfg.get("cooldown_reduce_per_rank", 0.02))
+
         bf_base = by_name["Burning Fury"]
         bf_up = campaign_upgrades.clone_and_upgrade_item(bf_base, rank=6)
         self.assertLess(bf_up.cooldown, bf_base.cooldown)
-        self.assertGreater(bf_up.forge_flame_dmg_mult, 1.5)
+        self.assertAlmostEqual(bf_up.forge_flame_dmg_mult, 1.0 + 6 * core_step, places=4)
 
         us_base = by_name["Unbound Shackle"]
         us_up = campaign_upgrades.clone_and_upgrade_item(us_base, rank=6)
@@ -202,20 +235,35 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
 
         # Forged descriptions update numbers with {{forge_up|...}}, keep drawbacks/constants plain,
         # and Item tooltips render cleanly with hashable cache keys
-        core_step = float(campaign_upgrades.get_item_forge_config().get("bonus_scale_per_rank", 0.15))
+        self.assertEqual(int(f_cfg.get("default_max_rank", 0)), 10)
+
         bf_dmg = round(18.0 * (1.0 + 6 * core_step), 1)
+        bf_cd = round(max(1.0, bf_base.cooldown * max(0.50, 1.0 - 6 * cd_step)), 1)
         wb_cap = round(18.0 * (1.0 + 4 * core_step), 1)
+        ae_rev = int(round(min(0.60, 0.35 + 4 * 0.02) * 100))
+        ae_cd = round(max(1.0, ae_base.cooldown * max(0.50, 1.0 - 4 * cd_step)), 1)
+        us_cd = round(max(1.0, us_base.cooldown * max(0.50, 1.0 - 6 * cd_step)), 1)
+        ub_del = round(max(3.0, 6.0 * max(0.50, 1.0 - 4 * cd_step)), 1)
+
         self.assertIn(f"{{{{forge_up|{bf_dmg:g}}}}}", bf_up.description)
-        self.assertIn("{{forge_up|8.2s}}", bf_up.description)
+        self.assertIn(f"{{{{forge_up|{bf_cd:g}s}}}}", bf_up.description)
         self.assertIn("4 flame pillars", bf_up.description)
-        self.assertIn("{{forge_up|47%}}", ae_up.description)
-        self.assertIn("{{forge_up|105.6s}}", ae_up.description)
+        self.assertIn(f"{{{{forge_up|{ae_rev}%}}}}", ae_up.description)
+        self.assertIn(f"{{{{forge_up|{ae_cd:g}s}}}}", ae_up.description)
         self.assertIn("1.5s while dealing 0% damage", us_up.description)
-        self.assertIn("{{forge_up|16.4s}}", us_up.description)
+        self.assertIn(f"{{{{forge_up|{us_cd:g}s}}}}", us_up.description)
         self.assertIn("lowers movement speed by 10%", ts_up.description)
         self.assertIn("damage taken by 14%", mm_up.description)
         self.assertNotIn("{{forge_up|", bf_base.description)
         self.assertNotIn("{{forge_up|", bf_base.base_description)
+
+        # Max +10 forge scaling checks
+        bf_10 = campaign_upgrades.clone_and_upgrade_item(bf_base, rank=10)
+        ae_10 = campaign_upgrades.clone_and_upgrade_item(ae_base, rank=10)
+        tf_10 = campaign_upgrades.clone_and_upgrade_item(tf_base, rank=10)
+        self.assertAlmostEqual(bf_10.forge_flame_dmg_mult, 1.6, places=4)
+        self.assertAlmostEqual(ae_10.forge_revive_hp_ratio, 0.55, places=4)
+        self.assertAlmostEqual(tf_10.forge_titans_boss_cap, 14.0, places=2)
 
         wb_up = campaign_upgrades.clone_and_upgrade_item(by_name["Wrench of Protection"], rank=4)
         ub_up = campaign_upgrades.clone_and_upgrade_item(by_name["Unwavering Banner"], rank=4)
@@ -231,7 +279,7 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         self.assertIsInstance(mc_up.generate_tooltip_stats()["Critical Chance"], tuple)
         self.assertIsInstance(mc_up.generate_tooltip_stats()["Critical Chance"][0], tuple)
         self.assertIn(f"{{{{forge_up|{wb_cap:g}}}}}", wb_up.description)
-        self.assertIn("{{forge_up|5.3s}}", ub_up.description)
+        self.assertIn(f"{{{{forge_up|{ub_del:g}s}}}}", ub_up.description)
 
         # Centralized shared upgrade point pool between Hero Stats & Item Forge + hover helper
         panel = campaign_upgrades.CampaignUpgradesPanel(
@@ -399,6 +447,99 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
             self.assertEqual(mob2._slow_burn_stacks, [])
             global_vars.attack_display.update()
             self.assertEqual(len(global_vars.attack_display), 0)
+
+    def test_09_star_economy_and_persistent_cleared_level_progression(self):
+        import campaign
+
+        orig_unlock_all = global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS
+        orig_logged = global_vars.logged_in
+        orig_user = global_vars.username
+        orig_stars = dict(getattr(global_vars, "campaign_level_stars", {}) or {})
+        try:
+            global_vars.logged_in = False
+            global_vars.username = None
+            global_vars.campaign_level_stars = {}
+            levels_map = wave_manager.CAMPAIGN_LEVELS
+
+            # 1 & 2: Fresh profile (Unlock All = False) + Star point upgrades on re-clear
+            with tempfile.TemporaryDirectory() as td:
+                pfile = os.path.join(td, "campaign_progress.json")
+                global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = False
+                b1 = campaign_progress.get_effective_progression_budget(1, levels_map, progress_path=pfile)
+                self.assertEqual(b1["total_points"], 0)
+                self.assertEqual(b1["max_item_slots"], 4)
+                self.assertEqual(b1["max_ability_items"], 2)
+                self.assertEqual(b1["max_item_upgrade_rank"], 2)
+                self.assertEqual(b1["remaining_star_points"], 3)
+
+                campaign_progress.record_level_clear(1, "EASY", next_level_id=2, progress_path=pfile)
+                self.assertEqual(
+                    campaign_progress.get_effective_progression_budget(1, levels_map, progress_path=pfile)["total_points"],
+                    1,
+                )
+                campaign_progress.record_level_clear(1, "NORMAL", next_level_id=2, progress_path=pfile)
+                self.assertEqual(
+                    campaign_progress.get_effective_progression_budget(1, levels_map, progress_path=pfile)["total_points"],
+                    2,
+                )
+                campaign_progress.record_level_clear(1, "HARD", next_level_id=2, progress_path=pfile)
+                self.assertEqual(
+                    campaign_progress.get_effective_progression_budget(1, levels_map, progress_path=pfile)["total_points"],
+                    3,
+                )
+
+            # 3: Clear Levels 1..8 on Normal -> keep all 4 caps (L9) & 16 pts when replaying Level 1
+            with tempfile.TemporaryDirectory() as td2:
+                pfile2 = os.path.join(td2, "campaign_progress.json")
+                global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = False
+                global_vars.campaign_level_stars = {}
+                for lid in range(1, 9):
+                    campaign_progress.record_level_clear(lid, "NORMAL", next_level_id=lid + 1, progress_path=pfile2)
+
+                rep1 = campaign_progress.get_effective_progression_budget(1, levels_map, progress_path=pfile2)
+                self.assertEqual(rep1["total_points"], 16)
+                self.assertEqual(rep1["max_item_slots"], 5)
+                self.assertEqual(rep1["max_ability_items"], 2)
+                self.assertEqual(rep1["max_item_upgrade_rank"], 3)
+                self.assertEqual(rep1["remaining_star_points"], 1)
+                self.assertTrue(rep1["cleared"])
+
+                # Clearing Level 1 on Hard adds only the +1 star delta (16 -> 17)
+                campaign_progress.record_level_clear(1, "HARD", next_level_id=2, progress_path=pfile2)
+                rep1_h = campaign_progress.get_effective_progression_budget(1, levels_map, progress_path=pfile2)
+                self.assertEqual(rep1_h["total_points"], 17)
+                self.assertEqual(rep1_h["remaining_star_points"], 0)
+
+            # 4: Unlock All = True respects earned Easy pts for already-unlocked L1..L6 while allowing dev jump to L40
+            with tempfile.TemporaryDirectory() as td3:
+                pfile3 = os.path.join(td3, "campaign_progress.json")
+                global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = True
+                global_vars.campaign_level_stars = {}
+                for lid in range(1, 6):
+                    campaign_progress.record_level_clear(lid, "EASY", next_level_id=lid + 1, progress_path=pfile3)
+
+                b6 = campaign_progress.get_effective_progression_budget(6, levels_map, progress_path=pfile3)
+                self.assertEqual(b6["total_points"], 5)
+                b40 = campaign_progress.get_effective_progression_budget(40, levels_map, progress_path=pfile3)
+                self.assertEqual(b40["total_points"], 78)
+                self.assertEqual(b40["max_item_slots"], 8)
+                self.assertEqual(b40["max_ability_items"], 3)
+                self.assertEqual(b40["max_item_upgrade_rank"], 10)
+                b1_after = campaign_progress.get_effective_progression_budget(1, levels_map, progress_path=pfile3)
+                self.assertEqual(b1_after["total_points"], 5)
+
+            # 5: CampaignLevelTile + CampaignLevelTooltip headless render with progression_budget
+            tile = campaign.CampaignLevelTile(1, levels_map[1], (200, 160), unlocked=True, levels_dict=levels_map)
+            surf = pygame.Surface((1280, 720))
+            tile.draw(surf, hovered=True)
+            tile.tooltip.draw(surf, tile.union_rect)
+            self.assertGreater(tile.tooltip.surface.get_width(), 200)
+            self.assertGreater(tile.tooltip.surface.get_height(), 150)
+        finally:
+            global_vars.CAMPAIGN_UNLOCK_ALL_LEVELS = orig_unlock_all
+            global_vars.logged_in = orig_logged
+            global_vars.username = orig_user
+            global_vars.campaign_level_stars = orig_stars
 
 
 if __name__ == "__main__":

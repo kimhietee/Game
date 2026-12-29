@@ -37,7 +37,7 @@
   "upgrade_points_gain": 1,
   "hero_upgrade_points_gain": 1,
   "item_upgrade_points_gain": 1,
-  "max_item_upgrade_rank": 2,
+  "max_item_upgrade_rank": 3,
   "hero_stat_bonuses": {},
   "level_enemy_mults": {
     "hp": 1.31,

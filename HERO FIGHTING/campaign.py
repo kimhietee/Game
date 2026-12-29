@@ -376,7 +376,8 @@ class CampaignLevelTooltip:
     """
 
     def __init__(self, level_id: int, cfg: dict, base_enemies: int, wave_counts: list, stars: int,
-                 is_boss: bool, unlocked: bool = True, cumulative_points: dict = None, max_slots: int = 4):
+                 is_boss: bool, unlocked: bool = True, cumulative_points: dict = None, max_slots: int = 4,
+                 progression_budget: dict = None):
         self.level_id = level_id
         self.cfg = cfg
         self.base_enemies = base_enemies
@@ -386,6 +387,7 @@ class CampaignLevelTooltip:
         self.unlocked = bool(unlocked)
         self.cumulative_points = cumulative_points or {"hero_points": 0, "item_points": 0}
         self.max_slots = int(max_slots or 4)
+        self.progression_budget = dict(progression_budget) if isinstance(progression_budget, dict) else None
         self.surface = self._build_surface()
 
     def _build_surface(self) -> pygame.Surface:
@@ -411,13 +413,38 @@ class CampaignLevelTooltip:
         meta_surf = note_font.render(f"{env_str}  |  {wave_num} Waves", TEXT_ANTI_ALIASING, (182, 206, 228))
 
         tot_pts = int(self.cumulative_points.get('total_points', self.cumulative_points.get('hero_points', 0)) or 0)
-        prog_surf = None
-        if tot_pts > 0 or self.max_slots != 4:
-            prog_surf = note_font.render(
-                f"Slots: {self.max_slots}  |  Upgrade Pts: {tot_pts}",
-                TEXT_ANTI_ALIASING,
-                (145, 232, 255),
-            )
+        pb = self.progression_budget or {}
+        eff_slots = int(pb.get('max_item_slots', self.max_slots) or self.max_slots)
+        raw_ab = pb.get('max_ability_items', self.cfg.get('max_ability_items', 2))
+        eff_ab = int(2 if raw_ab is None else raw_ab)
+        eff_pts = int(pb.get('total_points', tot_pts) or 0)
+        eff_forge = int(pb.get('max_item_upgrade_rank', self.cfg.get('max_item_upgrade_rank', 2)) or 2)
+        prog_surf = note_font.render(
+            f"Loadout: {eff_slots} Slots ({eff_ab} Ab)  |  {eff_pts} Pts  |  Forge +{eff_forge}",
+            TEXT_ANTI_ALIASING,
+            (145, 232, 255),
+        )
+        unlock_surf = None
+        if self.progression_budget is not None:
+            cur_stars = int(pb.get('stars', self.stars) or 0)
+            rem_pts = int(pb.get('remaining_star_points', 0) or 0)
+            cap_un = pb.get('first_clear_cap_unlocks') or {}
+            d_slots = int(cap_un.get('slots', 0) or 0)
+            new_ab = int(cap_un.get('ability_items', 0) or 0)
+            new_frg = int(cap_un.get('forge_rank', 0) or 0)
+            if cur_stars == 0 and (rem_pts > 0 or d_slots > 0 or new_ab > 0 or new_frg > 0):
+                parts = ["+1..3 Pts (1-3 Stars)"]
+                if d_slots > 0:
+                    parts.append(f"+{d_slots} Slot{'s' if d_slots > 1 else ''}")
+                if new_ab > 0:
+                    parts.append(f"{new_ab} Ab Cap")
+                if new_frg > 0:
+                    parts.append(f"Forge +{new_frg}")
+                unlock_surf = note_font.render("Clear: " + " | ".join(parts), TEXT_ANTI_ALIASING, (135, 245, 165))
+            elif cur_stars == 1:
+                unlock_surf = note_font.render("Normal/Hard: +1/+2 Pts (2-3 Stars)", TEXT_ANTI_ALIASING, (135, 245, 165))
+            elif cur_stars == 2:
+                unlock_surf = note_font.render("Hard (3 Stars): +1 Upgrade Pt", TEXT_ANTI_ALIASING, (135, 245, 165))
 
         if self.wave_counts:
             wave_split = " / ".join(str(c) for c in self.wave_counts)
@@ -459,6 +486,7 @@ class CampaignLevelTooltip:
             lock_surf.get_width() if lock_surf else 0,
             meta_surf.get_width(),
             prog_surf.get_width() if prog_surf else 0,
+            unlock_surf.get_width() if unlock_surf else 0,
             enemy_surf.get_width(),
             tier_hdr_w,
             baseline_note.get_width(),
@@ -473,6 +501,7 @@ class CampaignLevelTooltip:
             + (lock_surf.get_height() + 4 if lock_surf else 0)
             + meta_surf.get_height() + 6
             + (prog_surf.get_height() + 5 if prog_surf else 0)
+            + (unlock_surf.get_height() + 5 if unlock_surf else 0)
             + enemy_surf.get_height() + 10
             + 2 + 8  # divider 1
             + tier_header.get_height() + 4
@@ -508,6 +537,10 @@ class CampaignLevelTooltip:
         if prog_surf:
             panel.blit(prog_surf, (pad_x, y))
             y += prog_surf.get_height() + 5
+
+        if unlock_surf:
+            panel.blit(unlock_surf, (pad_x, y))
+            y += unlock_surf.get_height() + 5
 
         panel.blit(enemy_surf, (pad_x, y))
         y += enemy_surf.get_height() + 10
@@ -582,8 +615,12 @@ class CampaignLevelTile:
         self.is_boss = is_boss_level(level_id, {level_id: cfg})
         self.base_enemies = get_level_base_enemy_count(level_id, {level_id: cfg})
         self.wave_counts = get_level_wave_counts(level_id)
-        self.cumulative_points = compute_cumulative_upgrade_points(level_id, levels_dict or CAMPAIGN_LEVELS)
-        self.max_slots = int(cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)
+        self.progression_budget = campaign_progress.get_effective_progression_budget(
+            level_id, levels_dict or CAMPAIGN_LEVELS
+        )
+        pts_val = self.progression_budget['total_points']
+        self.cumulative_points = {"total_points": pts_val, "hero_points": pts_val, "item_points": pts_val}
+        self.max_slots = self.progression_budget['max_item_slots']
 
         self.box_center = box_center
         self.box_surf = _build_level_box_surface(level_id, boss=self.is_boss).copy()
@@ -635,6 +672,7 @@ class CampaignLevelTile:
             unlocked=self.unlocked,
             cumulative_points=self.cumulative_points,
             max_slots=self.max_slots,
+            progression_budget=self.progression_budget,
         )
 
     def contains(self, pos: tuple) -> bool:
@@ -844,7 +882,7 @@ def _unpack_hero_select_result(res):
 def campaign_hero_select(level: int, difficulty: str = None,
                          initial_hero_class=None, initial_equipped_names: list = None,
                          initial_hero_upgrades: dict = None, initial_item_upgrades: dict = None,
-                         prev_level: int = None):
+                         prev_level: int = None, gained_unlocks: dict = None):
     """
     Player 1 hero, difficulty, dynamic item tray, and Hero/Item upgrade selection screen.
     Persists hero, equipped items, and upgrade allocations across next-level progression.
@@ -858,29 +896,35 @@ def campaign_hero_select(level: int, difficulty: str = None,
     default_size = (((width * 0.2) * DEFAULT_HEIGHT) / ((height * 0.2) * DEFAULT_WIDTH))
 
     level_cfg = get_level_info(level)
-    max_slots = max(1, min(10, int(level_cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)))
-    max_ability = max(0, min(10, int(level_cfg.get('max_ability_items', getattr(global_vars, 'MAX_ABILITY_ITEMS', 2)))))
-    max_forge_rank = max(1, int(level_cfg.get('max_item_upgrade_rank', 5) or 5))
-    cum_pts = compute_cumulative_upgrade_points(level, CAMPAIGN_LEVELS)
+    prog_budget = campaign_progress.get_effective_progression_budget(level, CAMPAIGN_LEVELS)
+    max_slots = prog_budget['max_item_slots']
+    max_ability = prog_budget['max_ability_items']
+    max_forge_rank = prog_budget['max_item_upgrade_rank']
+    total_upgrade_pts = prog_budget['total_points']
 
     new_points_earned = 0
     level_reward_note = ""
     if prev_level is not None:
-        prev_pts = compute_cumulative_upgrade_points(prev_level, CAMPAIGN_LEVELS)['total_points']
-        new_points_earned = max(0, cum_pts['total_points'] - prev_pts)
-        prev_cfg = get_level_info(prev_level)
-        prev_slots = int(prev_cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)
-        prev_ab = int(prev_cfg.get('max_ability_items', getattr(global_vars, 'MAX_ABILITY_ITEMS', 2)) or 2)
-        prev_forge = int(prev_cfg.get('max_item_upgrade_rank', 1) or 1)
+        if isinstance(gained_unlocks, dict):
+            new_points_earned = max(0, int(gained_unlocks.get('points', 0) or 0))
+            d_slots = max(0, int(gained_unlocks.get('slots', 0) or 0))
+            new_ab = int(gained_unlocks.get('ability_items', 0) or 0)
+            new_forge = int(gained_unlocks.get('forge_rank', 0) or 0)
+        else:
+            prev_budget = campaign_progress.get_effective_progression_budget(prev_level, CAMPAIGN_LEVELS)
+            new_points_earned = max(0, total_upgrade_pts - prev_budget['total_points'])
+            d_slots = max(0, max_slots - prev_budget['max_item_slots'])
+            new_ab = max_ability if max_ability > prev_budget['max_ability_items'] else 0
+            new_forge = max_forge_rank if max_forge_rank > prev_budget['max_item_upgrade_rank'] else 0
         gained_parts = []
         if new_points_earned > 0:
             gained_parts.append(f"+{new_points_earned} PT{'S' if new_points_earned > 1 else ''}")
-        if max_slots > prev_slots:
-            gained_parts.append(f"+{max_slots - prev_slots} SLOT{'S' if max_slots - prev_slots > 1 else ''}")
-        if max_ability > prev_ab:
-            gained_parts.append(f"{max_ability} ABILITY")
-        if max_forge_rank > prev_forge:
-            gained_parts.append(f"FORGE +{max_forge_rank}")
+        if d_slots > 0:
+            gained_parts.append(f"+{d_slots} SLOT{'S' if d_slots > 1 else ''}")
+        if new_ab > 0:
+            gained_parts.append(f"{new_ab} ABILITY")
+        if new_forge > 0:
+            gained_parts.append(f"FORGE +{new_forge}")
         if gained_parts:
             level_reward_note = f"LVL {prev_level} CLEAR: " + " | ".join(gained_parts)
         else:
@@ -897,7 +941,7 @@ def campaign_hero_select(level: int, difficulty: str = None,
     init_eq_names = list(saved_loadout.get('equipped_items') or ()) if initial_equipped_names is None else list(initial_equipped_names)
 
     upgrades_panel = CampaignUpgradesPanel(
-        total_points=cum_pts['total_points'],
+        total_points=total_upgrade_pts,
         max_item_rank=max_forge_rank,
         max_slots=max_slots,
         initial_hero_alloc=init_h,
@@ -1410,31 +1454,8 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
     default_size = ((width * DEFAULT_HEIGHT) / (height * DEFAULT_WIDTH))
 
     next_level_id = get_next_campaign_level(level)
+    earned_before = campaign_progress.get_earned_progression_budget(CAMPAIGN_LEVELS)
     next_level_reward_hint = ""
-    if next_level_id is not None:
-        cur_pts_tot = compute_cumulative_upgrade_points(level, CAMPAIGN_LEVELS)['total_points']
-        nxt_pts_tot = compute_cumulative_upgrade_points(next_level_id, CAMPAIGN_LEVELS)['total_points']
-        nxt_cfg = get_level_info(next_level_id)
-        cur_slots = int(level_cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)
-        nxt_slots = int(nxt_cfg.get('max_item_slots', MAX_ITEM) or MAX_ITEM)
-        cur_ab = int(level_cfg.get('max_ability_items', 2) or 2)
-        nxt_ab = int(nxt_cfg.get('max_ability_items', 2) or 2)
-        cur_frg = int(level_cfg.get('max_item_upgrade_rank', 1) or 1)
-        nxt_frg = int(nxt_cfg.get('max_item_upgrade_rank', 1) or 1)
-        hints = []
-        if nxt_pts_tot > cur_pts_tot:
-            d_p = nxt_pts_tot - cur_pts_tot
-            hints.append(f"+{d_p} UPGRADE PT{'S' if d_p > 1 else ''}")
-        if nxt_slots > cur_slots:
-            hints.append(f"+{nxt_slots - cur_slots} ITEM SLOT")
-        if nxt_ab > cur_ab:
-            hints.append(f"{nxt_ab} ABILITY ITEMS")
-        if nxt_frg > cur_frg:
-            hints.append(f"FORGE +{nxt_frg}")
-        if hints:
-            next_level_reward_hint = f"LVL {next_level_id} UNLOCKS: " + "  |  ".join(hints)
-        else:
-            next_level_reward_hint = f"NEXT: PREPARE LOADOUT FOR LEVEL {next_level_id}"
 
     # Overlay buttons
     pause_buttons = _build_overlay_buttons([
@@ -1667,6 +1688,32 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                     final_elapsed_sec = elapsed_sec
                     outcome = 'victory'
                     record_campaign_level_clear(level, active_diff)
+                    earned_after = campaign_progress.get_earned_progression_budget(CAMPAIGN_LEVELS)
+                    d_pts = max(0, earned_after['total_points'] - earned_before['total_points'])
+                    d_slots = max(0, earned_after['max_item_slots'] - earned_before['max_item_slots'])
+                    d_ab = (
+                        earned_after['max_ability_items']
+                        if earned_after['max_ability_items'] > earned_before['max_ability_items']
+                        else 0
+                    )
+                    d_frg = (
+                        earned_after['max_item_upgrade_rank']
+                        if earned_after['max_item_upgrade_rank'] > earned_before['max_item_upgrade_rank']
+                        else 0
+                    )
+                    hints = []
+                    if d_pts > 0:
+                        hints.append(f"+{d_pts} UPGRADE PT{'S' if d_pts > 1 else ''}")
+                    if d_slots > 0:
+                        hints.append(f"+{d_slots} ITEM SLOT{'S' if d_slots > 1 else ''}")
+                    if d_ab > 0:
+                        hints.append(f"{d_ab} ABILITY ITEMS")
+                    if d_frg > 0:
+                        hints.append(f"FORGE +{d_frg}")
+                    if hints:
+                        next_level_reward_hint = "UNLOCKED: " + "  |  ".join(hints)
+                    elif next_level_id is not None:
+                        next_level_reward_hint = f"NEXT: PREPARE LOADOUT FOR LEVEL {next_level_id}"
                     frozen_frame = screen.copy()
                 elif hero1.is_dead():
                     if hero_death_time is None:
@@ -1759,6 +1806,7 @@ def start_campaign():
         carry_hero_upgrades = None
         carry_item_upgrades = None
         prev_cleared_level = None
+        carry_gained_unlocks = None
 
         while True:
             hero_res = campaign_hero_select(
@@ -1769,6 +1817,7 @@ def start_campaign():
                 initial_hero_upgrades=carry_hero_upgrades,
                 initial_item_upgrades=carry_item_upgrades,
                 prev_level=prev_cleared_level,
+                gained_unlocks=carry_gained_unlocks,
             )
             if hero_res == 'back_to_levels':
                 break
@@ -1780,8 +1829,10 @@ def start_campaign():
             carry_hero_upgrades = dict(hero_upgrades)
             carry_item_upgrades = dict(item_upgrades)
             prev_cleared_level = None
+            carry_gained_unlocks = None
 
             while True:
+                earned_before_run = campaign_progress.get_earned_progression_budget(CAMPAIGN_LEVELS)
                 game_res = campaign_game(
                     level,
                     selected_hero_class,
@@ -1801,6 +1852,21 @@ def start_campaign():
                         _gl.stop_ingame_audio(restore_menu_music=True)
                     except Exception:
                         pass
+                    earned_after_run = campaign_progress.get_earned_progression_budget(CAMPAIGN_LEVELS)
+                    carry_gained_unlocks = {
+                        "points": max(0, earned_after_run["total_points"] - earned_before_run["total_points"]),
+                        "slots": max(0, earned_after_run["max_item_slots"] - earned_before_run["max_item_slots"]),
+                        "ability_items": (
+                            earned_after_run["max_ability_items"]
+                            if earned_after_run["max_ability_items"] > earned_before_run["max_ability_items"]
+                            else 0
+                        ),
+                        "forge_rank": (
+                            earned_after_run["max_item_upgrade_rank"]
+                            if earned_after_run["max_item_upgrade_rank"] > earned_before_run["max_item_upgrade_rank"]
+                            else 0
+                        ),
+                    }
                     prev_cleared_level = level
                     level = next_lvl
                     break

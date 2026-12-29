@@ -159,6 +159,190 @@ def get_earned_stars(level_id: int, progress_path: str = None) -> int:
     return max(0, min(3, max(saved, session_stars)))
 
 
+def get_all_earned_stars(progress_path: str = None) -> dict:
+    """Return best earned stars {level_id: stars} (1..3) for the active profile."""
+    data = load_progress(progress_path)
+    prof = _ensure_profile(data)
+    stars_map = {}
+    for k, v in (prof.get("stars") or {}).items():
+        try:
+            lid = int(k)
+            st = max(0, min(3, int(v or 0)))
+            if lid >= 1 and st > 0:
+                stars_map[lid] = st
+        except (TypeError, ValueError):
+            pass
+
+    gv = _get_global_vars()
+    if gv is not None and isinstance(getattr(gv, "campaign_level_stars", None), dict):
+        for k, v in gv.campaign_level_stars.items():
+            try:
+                lid = int(k)
+                st = max(0, min(3, int(v or 0)))
+                if lid >= 1 and st > 0:
+                    stars_map[lid] = max(stars_map.get(lid, 0), st)
+            except (TypeError, ValueError):
+                pass
+    return stars_map
+
+
+def _compute_caps_from_level_set(level_ids_set: set, levels_by_int: dict) -> dict:
+    valid_ids = sorted(lid for lid in level_ids_set if lid in levels_by_int)
+    if not valid_ids and levels_by_int:
+        valid_ids = [min(levels_by_int)]
+    if not valid_ids:
+        return {
+            "max_item_slots": 4,
+            "max_ability_items": 2,
+            "max_item_upgrade_rank": 2,
+        }
+    max_slots = 1
+    max_ab = 0
+    max_forge = 1
+    for lid in valid_ids:
+        cfg = levels_by_int[lid]
+        max_slots = max(max_slots, max(1, min(10, int(cfg.get("max_item_slots", 4) or 4))))
+        raw_ab = cfg.get("max_ability_items", 2)
+        max_ab = max(max_ab, max(0, min(10, int(2 if raw_ab is None else raw_ab))))
+        max_forge = max(max_forge, max(1, int(cfg.get("max_item_upgrade_rank", 2) or 2)))
+    return {
+        "max_item_slots": max_slots,
+        "max_ability_items": max_ab,
+        "max_item_upgrade_rank": max_forge,
+    }
+
+
+def get_earned_progression_budget(levels_map: dict, progress_path: str = None) -> dict:
+    """
+    Compute cumulative star-based upgrade points (1/2/3 pts per cleared level)
+    and unlocked loadout caps strictly from levels actually cleared (stars >= 1).
+    """
+    levels_by_int = {
+        int(k): v for k, v in (levels_map or {}).items()
+        if isinstance(v, dict)
+    }
+    sorted_ids = sorted(levels_by_int)
+    stars_map = get_all_earned_stars(progress_path=progress_path)
+    cleared_stars = {
+        lid: st for lid, st in stars_map.items()
+        if (not sorted_ids or lid in levels_by_int) and st >= 1
+    }
+    total_points = sum(cleared_stars.values())
+
+    earned_unlocked = {sorted_ids[0]} if sorted_ids else set()
+    for cid in cleared_stars:
+        earned_unlocked.add(cid)
+        for nid in sorted_ids:
+            if nid > cid:
+                earned_unlocked.add(nid)
+                break
+
+    caps = _compute_caps_from_level_set(earned_unlocked, levels_by_int)
+    return {
+        "total_points": total_points,
+        "max_item_slots": caps["max_item_slots"],
+        "max_ability_items": caps["max_ability_items"],
+        "max_item_upgrade_rank": caps["max_item_upgrade_rank"],
+        "earned_levels": sorted(earned_unlocked),
+        "cleared_levels": sorted(cleared_stars.keys()),
+        "stars_map": dict(cleared_stars),
+    }
+
+
+def get_effective_progression_budget(
+    level_id: int,
+    levels_map: dict,
+    progress_path: str = None,
+    respect_unlock_all: bool = True,
+) -> dict:
+    """
+    Return effective loadout caps & upgrade points when entering `level_id`.
+    Replaying any previously cleared/unlocked level keeps all higher earned caps
+    and star points; `CAMPAIGN_UNLOCK_ALL_LEVELS` only supplies a stage baseline
+    floor when dev-testing locked future levels.
+    """
+    levels_by_int = {
+        int(k): v for k, v in (levels_map or {}).items()
+        if isinstance(v, dict)
+    }
+    sorted_ids = sorted(levels_by_int)
+    lid = int(level_id)
+    earned = get_earned_progression_budget(levels_by_int, progress_path=progress_path)
+
+    cfg = levels_by_int.get(lid) or (levels_by_int[sorted_ids[0]] if sorted_ids else {})
+    lvl_idx = sorted_ids.index(lid) if lid in sorted_ids else 0
+    lvl_pts = lvl_idx * 2
+    lvl_slots = max(1, min(10, int(cfg.get("max_item_slots", 4) or 4)))
+    raw_lvl_ab = cfg.get("max_ability_items", 2)
+    lvl_ab = max(0, min(10, int(2 if raw_lvl_ab is None else raw_lvl_ab)))
+    lvl_forge = max(1, int(cfg.get("max_item_upgrade_rank", 2) or 2))
+
+    gv = _get_global_vars()
+    if gv is None:
+        try:
+            import global_vars as _gv
+            gv = _gv
+        except Exception:
+            gv = None
+    unlock_all_on = bool(getattr(gv, "CAMPAIGN_UNLOCK_ALL_LEVELS", True)) if gv is not None else False
+
+    if lid in set(earned["earned_levels"]) or not (respect_unlock_all and unlock_all_on):
+        eff_pts = earned["total_points"]
+        eff_slots = earned["max_item_slots"]
+        eff_ab = earned["max_ability_items"]
+        eff_forge = earned["max_item_upgrade_rank"]
+    else:
+        eff_pts = max(earned["total_points"], lvl_pts)
+        eff_slots = max(earned["max_item_slots"], lvl_slots)
+        eff_ab = max(earned["max_ability_items"], lvl_ab)
+        eff_forge = max(earned["max_item_upgrade_rank"], lvl_forge)
+
+    cur_stars = int(earned["stars_map"].get(lid, 0))
+    remaining_star_points = max(0, 3 - cur_stars)
+
+    if cur_stars == 0 and lid in levels_by_int:
+        sim_unlocked = set(earned["earned_levels"]) | {lid}
+        for nid in sorted_ids:
+            if nid > lid:
+                sim_unlocked.add(nid)
+                break
+        sim_caps = _compute_caps_from_level_set(sim_unlocked, levels_by_int)
+        first_clear_cap_unlocks = {
+            "slots": max(0, sim_caps["max_item_slots"] - earned["max_item_slots"]),
+            "ability_items": (
+                sim_caps["max_ability_items"]
+                if sim_caps["max_ability_items"] > earned["max_ability_items"]
+                else 0
+            ),
+            "forge_rank": (
+                sim_caps["max_item_upgrade_rank"]
+                if sim_caps["max_item_upgrade_rank"] > earned["max_item_upgrade_rank"]
+                else 0
+            ),
+        }
+    else:
+        first_clear_cap_unlocks = {"slots": 0, "ability_items": 0, "forge_rank": 0}
+
+    return {
+        "total_points": eff_pts,
+        "max_item_slots": eff_slots,
+        "max_ability_items": eff_ab,
+        "max_item_upgrade_rank": eff_forge,
+        "earned_points": earned["total_points"],
+        "earned_slots": earned["max_item_slots"],
+        "earned_ability_items": earned["max_ability_items"],
+        "earned_forge_rank": earned["max_item_upgrade_rank"],
+        "level_points": lvl_pts,
+        "level_slots": lvl_slots,
+        "level_ability_items": lvl_ab,
+        "level_forge_rank": lvl_forge,
+        "stars": cur_stars,
+        "remaining_star_points": remaining_star_points,
+        "cleared": cur_stars >= 1,
+        "first_clear_cap_unlocks": first_clear_cap_unlocks,
+    }
+
+
 def is_level_unlocked(level_id: int, all_level_ids=None, progress_path: str = None) -> bool:
     """
     Return True if `level_id` is playable.

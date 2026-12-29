@@ -233,11 +233,11 @@ def get_item_forge_config() -> dict:
     """Return item forge scaling rules & Campaign caps from UPGRADES_CONFIG."""
     cfg = cld.UPGRADES_CONFIG or {}
     forge = dict(cfg.get("item_forge") or {})
-    forge.setdefault("bonus_scale_per_rank", 0.15)
-    forge.setdefault("spell_scale_per_rank", 0.24)
-    forge.setdefault("volatile_scale_per_rank", 0.08)
-    forge.setdefault("cooldown_reduce_per_rank", 0.03)
-    forge.setdefault("default_max_rank", 6)
+    forge.setdefault("bonus_scale_per_rank", 0.06)
+    forge.setdefault("spell_scale_per_rank", 0.15)
+    forge.setdefault("volatile_scale_per_rank", 0.05)
+    forge.setdefault("cooldown_reduce_per_rank", 0.02)
+    forge.setdefault("default_max_rank", 10)
     forge.setdefault("volatile_types", [
         "crit_chance_per", "crit_dmg_per", "lifesteal_per", "spell_lifesteal_per",
         "execute_basic_atk", "outgoing_damage_per", "cd_reduce_per", "mana_reduce_per",
@@ -454,11 +454,11 @@ def build_forged_item_description(item) -> str:
 def clone_and_upgrade_item(base_item, rank: int):
     """
     Clone `base_item` without mutating it and apply Item Forge `rank` (+0..+N).
-    - Core/flat stats scale by +15%/rank.
-    - Spell power bonuses scale by +24%/rank (keeping caster forging competitive).
-    - Volatile multipliers (crit, lifesteal, Flintlock, CDR, DR, etc.) scale by +8%/rank.
+    - Core/flat stats scale by +6%/rank.
+    - Spell power bonuses scale by +15%/rank (keeping caster forging competitive).
+    - Volatile multipliers (crit, lifesteal, Flintlock, CDR, DR, etc.) scale by +5%/rank.
     - Drawbacks and pure flags are never worsened/amplified.
-    - Passive ability items also gain -3% cooldown per rank and tailored passive scaling
+    - Passive ability items also gain -2% cooldown per rank and tailored passive scaling
       (Burning Fury flame dmg, Ancient Elixir revive HP %, Wrench/Orb shield caps,
       Unwavering Banner regen & delay, Titan's Fang non-hero cap, while keeping
       Unbound Shackle's self-lock duration fixed at 1.5s).
@@ -491,10 +491,10 @@ def clone_and_upgrade_item(base_item, rank: int):
     bset = set(cloned.bonus_type)
     if r > 0:
         f_cfg = get_item_forge_config()
-        core_per = float(f_cfg.get("bonus_scale_per_rank", 0.15))
-        spell_per = float(f_cfg.get("spell_scale_per_rank", 0.24))
-        vol_per = float(f_cfg.get("volatile_scale_per_rank", 0.08))
-        cd_per = float(f_cfg.get("cooldown_reduce_per_rank", 0.03))
+        core_per = float(f_cfg.get("bonus_scale_per_rank", 0.06))
+        spell_per = float(f_cfg.get("spell_scale_per_rank", 0.15))
+        vol_per = float(f_cfg.get("volatile_scale_per_rank", 0.05))
+        cd_per = float(f_cfg.get("cooldown_reduce_per_rank", 0.02))
         volatile = set(f_cfg.get("volatile_types") or ())
         spell_types = set(f_cfg.get("spell_types") or ())
         drawbacks = set(f_cfg.get("drawback_types") or ())
@@ -525,7 +525,7 @@ def clone_and_upgrade_item(base_item, rank: int):
         if "spawn_flame" in bset:
             cloned.forge_flame_dmg_mult = core_mult
         if "immortality" in bset:
-            cloned.forge_revive_hp_ratio = round(min(0.60, 0.35 + r * 0.03), 4)
+            cloned.forge_revive_hp_ratio = round(min(0.60, 0.35 + r * 0.02), 4)
         if "temp_hp_increase" in bset:
             cloned.forge_shield_cap_mult = core_mult
         if "physical_barrier_increase" in bset or "spell_barrier_increase" in bset:
@@ -534,7 +534,7 @@ def clone_and_upgrade_item(base_item, rank: int):
             cloned.forge_banner_regen_mult = core_mult
             cloned.forge_banner_delay = round(max(3.0, 6.0 * max(0.50, 1.0 - r * cd_per)), 1)
         if "max_hp_on_hit" in bset:
-            cloned.forge_titans_boss_cap = round(5.0 + r * 1.5, 2)
+            cloned.forge_titans_boss_cap = round(5.0 + r * 0.9, 2)
     else:
         cloned.name = base_name
 
@@ -549,10 +549,10 @@ def summarize_item_forge_delta(base_item, rank: int) -> str:
     """Short preview text for the Item Forge card (reflects passive CD & ability gains)."""
     r = max(0, int(rank or 0))
     f_cfg = get_item_forge_config()
-    core_pct = int(round(float(f_cfg.get("bonus_scale_per_rank", 0.15)) * 100))
-    vol_pct = int(round(float(f_cfg.get("volatile_scale_per_rank", 0.08)) * 100))
-    spell_pct = int(round(float(f_cfg.get("spell_scale_per_rank", 0.24)) * 100))
-    cd_per = float(f_cfg.get("cooldown_reduce_per_rank", 0.03))
+    core_pct = int(round(float(f_cfg.get("bonus_scale_per_rank", 0.06)) * 100))
+    vol_pct = int(round(float(f_cfg.get("volatile_scale_per_rank", 0.05)) * 100))
+    spell_pct = int(round(float(f_cfg.get("spell_scale_per_rank", 0.15)) * 100))
+    cd_per = float(f_cfg.get("cooldown_reduce_per_rank", 0.02))
 
     btypes = set(getattr(base_item, "bonus_type", ()) or ())
     base_cd = float(getattr(base_item, "base_cooldown", getattr(base_item, "cooldown", 0)) or 0)
@@ -560,19 +560,19 @@ def summarize_item_forge_delta(base_item, rank: int) -> str:
     cd_val = round(max(1.0, base_cd * max(0.50, 1.0 - next_r * cd_per)), 1) if base_cd > 0 else 0.0
 
     if "spawn_flame" in btypes:
-        dmg = round(18.0 * (1.0 + next_r * float(f_cfg.get("bonus_scale_per_rank", 0.15))), 1)
+        dmg = round(18.0 * (1.0 + next_r * float(f_cfg.get("bonus_scale_per_rank", 0.06))), 1)
         return f"Next: {dmg:g} Dmg, {cd_val:g}s CD" if r == 0 else f"{dmg:g} Flame Dmg | {cd_val:g}s CD"
     if "immortality" in btypes:
-        rev = int(round(min(0.60, 0.35 + next_r * 0.03) * 100))
+        rev = int(round(min(0.60, 0.35 + next_r * 0.02) * 100))
         return f"Next: {rev}% Revive, {cd_val:g}s CD" if r == 0 else f"{rev}% Revive HP | {cd_val:g}s CD"
     if "temp_hp_increase" in btypes:
-        cap = round(18.0 * (1.0 + next_r * float(f_cfg.get("bonus_scale_per_rank", 0.15))), 1)
+        cap = round(18.0 * (1.0 + next_r * float(f_cfg.get("bonus_scale_per_rank", 0.06))), 1)
         return f"Next: {cap:g} Cap, {cd_val:g}s CD" if r == 0 else f"Cap {cap:g} | {cd_val:g}s CD"
     if "physical_barrier_increase" in btypes or "spell_barrier_increase" in btypes:
-        cap = round(20.0 * (1.0 + next_r * float(f_cfg.get("bonus_scale_per_rank", 0.15))), 1)
+        cap = round(20.0 * (1.0 + next_r * float(f_cfg.get("bonus_scale_per_rank", 0.06))), 1)
         return f"Next: {cap:g} Cap, {cd_val:g}s CD" if r == 0 else f"Cap {cap:g} | {cd_val:g}s CD"
     if "banner_temp_hp" in btypes:
-        reg = round(1.2 * (1.0 + next_r * float(f_cfg.get("bonus_scale_per_rank", 0.15))), 2)
+        reg = round(1.2 * (1.0 + next_r * float(f_cfg.get("bonus_scale_per_rank", 0.06))), 2)
         return f"Next: +{core_pct}% Shield, {cd_val:g}s" if r == 0 else f"+{r*core_pct}% Shd | {reg:g}/s"
     if "unbound_shackle" in btypes:
         return f"Next: +{core_pct}% HP/MS, {cd_val:g}s CD" if r == 0 else f"+{r*core_pct}% Stats | {cd_val:g}s CD"
@@ -581,7 +581,7 @@ def summarize_item_forge_delta(base_item, rank: int) -> str:
     if "elixir_restore_hp" in btypes:
         return f"Next: +{core_pct}% Rest, {cd_val:g}s CD" if r == 0 else f"+{r*core_pct}% Rest | {cd_val:g}s CD"
     if "max_hp_on_hit" in btypes:
-        bcap = round(5.0 + next_r * 1.5, 1)
+        bcap = round(5.0 + next_r * 0.9, 1)
         return f"Next: Cap {bcap:g}, +{core_pct}% AS" if r == 0 else f"Cap {bcap:g} | +{r*vol_pct}% %HP"
     if btypes & set(f_cfg.get("spell_types") or ()):
         return f"Next: +{spell_pct}% Spell Power" if r == 0 else f"+{r*spell_pct}% Spell Power"
@@ -831,7 +831,7 @@ class CampaignUpgradesPanel:
         self.new_points_earned = max(0, int(new_points_earned or 0))
 
         forge_cfg = get_item_forge_config()
-        self.max_item_rank = max(1, int(max_item_rank or forge_cfg.get("default_max_rank", 6)))
+        self.max_item_rank = max(1, int(max_item_rank or forge_cfg.get("default_max_rank", 10)))
         self.max_slots = max(1, min(10, int(max_slots or 4)))
         self.active_tab = "hero"  # "hero" | "item"
 

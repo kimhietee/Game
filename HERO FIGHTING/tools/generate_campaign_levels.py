@@ -63,26 +63,26 @@ def compute_point_gain(lid: int) -> int:
 def compute_slot_and_forge_caps(lid: int) -> tuple[int, int, int]:
     """Return (max_item_slots, max_ability_items, max_item_upgrade_rank) for level `lid`."""
     if lid <= 4:
-        return 4, 2, 1
-    if lid <= 6:
         return 4, 2, 2
+    if lid <= 6:
+        return 4, 2, 3
     if lid <= 10:
-        return 5, 2, 2
-    if lid <= 14:
         return 5, 2, 3
+    if lid <= 14:
+        return 5, 2, 4
     if lid <= 18:
-        return 6, 2, 3
+        return 6, 2, 5
     if lid <= 20:
-        return 6, 2, 4
+        return 6, 2, 6
     if lid <= 22:
-        return 6, 3, 4
+        return 6, 3, 6
     if lid <= 26:
-        return 7, 3, 4
+        return 7, 3, 7
     if lid <= 30:
-        return 7, 3, 5
+        return 7, 3, 8
     if lid <= 34:
-        return 8, 3, 5
-    return 8, 3, 6
+        return 8, 3, 9
+    return 8, 3, 10
 
 
 def compute_parallax_speed(arena_w: int, bg_attr: str) -> float:

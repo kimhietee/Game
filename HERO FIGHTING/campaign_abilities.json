@@ -62,7 +62,7 @@
       "description": "Launches a blazing orb that deals fire damage and burns on hit.",
       "kind": "projectile",
       "cooldown_ms": 7500,
-      "damage": 6.0,
+      "damage": 5.0,
       "range": 580,
       "trigger": "cooldown",
       "color": [
@@ -72,7 +72,12 @@
       ],
       "projectile_speed": 9.5,
       "burn_dmg": 3.0,
-      "radius": 18
+      "radius": 18,
+      "duration_ms": 0,
+      "summon_count": 1,
+      "slow_rate": 0.5,
+      "heal_amount": 0.0,
+      "shield_amount": 0.0
     },
     "frost_bolt": {
       "id": "frost_bolt",
@@ -80,7 +85,7 @@
       "description": "Fires an icy bolt that chills and slows the target briefly.",
       "kind": "projectile",
       "cooldown_ms": 7500,
-      "damage": 4.0,
+      "damage": 3.0,
       "range": 560,
       "trigger": "cooldown",
       "color": [
@@ -91,7 +96,11 @@
       "projectile_speed": 9.0,
       "slow_rate": 0.65,
       "slow_duration_ms": 2000,
-      "radius": 16
+      "radius": 16,
+      "duration_ms": 0,
+      "summon_count": 1,
+      "heal_amount": 0.0,
+      "shield_amount": 0.0
     },
     "shadow_orb": {
       "id": "shadow_orb",
@@ -99,7 +108,7 @@
       "description": "Releases a piercing dark energy orb toward the hero.",
       "kind": "projectile",
       "cooldown_ms": 8000,
-      "damage": 10.0,
+      "damage": 6.0,
       "range": 600,
       "trigger": "cooldown",
       "color": [

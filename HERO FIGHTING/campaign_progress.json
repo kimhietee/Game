@@ -8,29 +8,38 @@
         4,
         5,
         6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        20,
+        21,
         40
       ],
       "stars": {
         "40": 3,
-        "1": 2,
+        "1": 3,
         "2": 2,
         "3": 2,
         "4": 2,
-        "5": 2
+        "5": 2,
+        "6": 2,
+        "7": 2,
+        "8": 2,
+        "9": 2,
+        "10": 3,
+        "20": 2
       },
-      "last_hero_name": "Fire_Wizard",
+      "last_hero_name": "Forest_Ranger",
       "last_equipped_items": [
-        "Crimson Crystal",
-        "Mana Essence",
-        "War Helmet",
-        "Burning Fury"
+        "Machete",
+        "Titan's Fang",
+        "Mercy Flintlock",
+        "Old Axe"
       ],
       "last_hero_upgrades": {},
-      "last_item_upgrades": {
-        "Crimson Crystal": 1,
-        "Burning Fury": 2,
-        "Mana Essence": 2
-      }
+      "last_item_upgrades": {}
     }
   }
 }

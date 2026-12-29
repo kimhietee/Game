@@ -278,6 +278,17 @@ class Phase1EnemiesAndRegistriesTests(unittest.TestCase):
             )
             live_boss.ability_runner._execute_slot(clock_ms[0], sum_cfg, hero, wm.enemy_group)
             self.assertGreater(len(wm.enemy_group), 1)
+
+            # Verify per-type summon pools never let GreenSlimes block MagmaSlime spawning
+            green_cfg = cld.ABILITY_CATALOG.get("summon_green_minions75")
+            magma_cfg = cld.ABILITY_CATALOG.get("summon_magma_minions75")
+            if green_cfg and magma_cfg:
+                live_boss.ability_runner._summoned_by_type.clear()
+                live_boss.ability_runner._summoned_refs.clear()
+                for _ in range(3):
+                    live_boss.ability_runner._execute_slot(clock_ms[0], green_cfg, hero, wm.enemy_group)
+                self.assertTrue(live_boss.ability_runner._execute_slot(clock_ms[0], magma_cfg, hero, wm.enemy_group))
+
             wm.draw(surf)
             wm.draw_hud(surf)
 

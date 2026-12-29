@@ -353,6 +353,7 @@ class EnemyAbilityRunner:
         self.owner = owner
         self.slots = []
         self._summoned_refs = []
+        self._summoned_by_type = {}
         self.set_abilities(ability_specs or [])
 
     def set_abilities(self, ability_specs):
@@ -567,21 +568,25 @@ class EnemyAbilityRunner:
             cb = getattr(self.owner, "spawn_callback", None)
             if not callable(cb):
                 return False
-            self._summoned_refs = [m for m in self._summoned_refs if m is not None and not m.is_dead()]
+            stype = str(cfg.get("summon_type", "GreenSlime"))
+            type_refs = [m for m in self._summoned_by_type.get(stype, ()) if m is not None and not m.is_dead()]
+            self._summoned_by_type[stype] = type_refs
             max_sum = int(cfg.get("max_summons", 4))
-            avail = max_sum - len(self._summoned_refs)
+            avail = max_sum - len(type_refs)
             if avail <= 0:
                 return False
             count = min(avail, max(1, int(cfg.get("summon_count", 2))))
-            stype = str(cfg.get("summon_type", "GreenSlime"))
             max_x = float(getattr(self.owner, "arena_width", global_vars.width)) - 40.0
+            spawned = 0
             for i in range(count):
                 offset = -75 if i % 2 == 0 else 75
                 sx = max(40.0, min(max_x, self.owner.x_pos + offset * (1 + i // 2)))
                 minion = cb(stype, sx, self.owner.y_pos, hp_mult=0.75, dmg_mult=0.80)
                 if minion is not None:
-                    self._summoned_refs.append(minion)
-            return count > 0
+                    type_refs.append(minion)
+                    spawned += 1
+            self._summoned_refs = [m for lst in self._summoned_by_type.values() for m in lst if m is not None and not m.is_dead()]
+            return spawned > 0
 
         return False
 

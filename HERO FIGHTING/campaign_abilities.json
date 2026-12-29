@@ -61,9 +61,9 @@
       "name": "Fireball",
       "description": "Launches a blazing orb that deals fire damage and burns on hit.",
       "kind": "projectile",
-      "cooldown_ms": 10000,
+      "cooldown_ms": 7500,
       "damage": 6.0,
-      "range": 800,
+      "range": 580,
       "trigger": "cooldown",
       "color": [
         255,
@@ -79,9 +79,9 @@
       "name": "Frost Bolt",
       "description": "Fires an icy bolt that chills and slows the target briefly.",
       "kind": "projectile",
-      "cooldown_ms": 10000,
+      "cooldown_ms": 7500,
       "damage": 4.0,
-      "range": 800,
+      "range": 560,
       "trigger": "cooldown",
       "color": [
         110,
@@ -98,9 +98,9 @@
       "name": "Shadow Orb",
       "description": "Releases a piercing dark energy orb toward the hero.",
       "kind": "projectile",
-      "cooldown_ms": 10000,
+      "cooldown_ms": 8000,
       "damage": 10.0,
-      "range": 800,
+      "range": 600,
       "trigger": "cooldown",
       "color": [
         185,
@@ -120,7 +120,7 @@
       "name": "Venom Bolt",
       "description": "Fires a toxic dart that inflicts Grievous Wounds (cuts healing by 50%).",
       "kind": "projectile",
-      "cooldown_ms": 10000,
+      "cooldown_ms": 8000,
       "damage": 4.0,
       "range": 400,
       "trigger": "cooldown",
@@ -209,8 +209,8 @@
         130
       ],
       "summon_type": "GreenSlime",
-      "summon_count": 3,
-      "max_summons": 6
+      "summon_count": 2,
+      "max_summons": 4
     },
     "summon_green_minions50": {
       "id": "summon_minions",
@@ -227,8 +227,8 @@
         130
       ],
       "summon_type": "GreenSlime",
-      "summon_count": 4,
-      "max_summons": 8
+      "summon_count": 3,
+      "max_summons": 5
     },
     "summon_green_minions30": {
       "id": "summon_minions",
@@ -245,8 +245,8 @@
         130
       ],
       "summon_type": "GreenSlime",
-      "summon_count": 5,
-      "max_summons": 10
+      "summon_count": 3,
+      "max_summons": 6
     },
     "summon_magma_minions75": {
       "id": "summon_minions",
@@ -264,7 +264,7 @@
       ],
       "summon_type": "MagmaSlime",
       "summon_count": 2,
-      "max_summons": 4
+      "max_summons": 2
     },
     "summon_magma_minions50": {
       "id": "summon_minions",
@@ -281,8 +281,8 @@
         130
       ],
       "summon_type": "MagmaSlime",
-      "summon_count": 3,
-      "max_summons": 6
+      "summon_count": 2,
+      "max_summons": 3
     },
     "summon_magma_minions30": {
       "id": "summon_minions",
@@ -299,8 +299,8 @@
         130
       ],
       "summon_type": "MagmaSlime",
-      "summon_count": 4,
-      "max_summons": 8
+      "summon_count": 3,
+      "max_summons": 4
     }
   }
 }

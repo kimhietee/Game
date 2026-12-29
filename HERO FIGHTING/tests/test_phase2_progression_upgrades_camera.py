@@ -131,10 +131,14 @@ class TestPhase2ProgressionUpgradesCamera(unittest.TestCase):
         }
         campaign_upgrades.apply_campaign_hero_upgrades(upg_hero, alloc)
 
-        sp_step = float(next(s["effects"]["spell_power_per"] for s in campaign_upgrades.get_hero_stat_definitions() if s["id"] == "spell_power"))
-        self.assertAlmostEqual(upg_hero.strength, base_hero.strength + 2.0, places=4)
-        self.assertAlmostEqual(upg_hero.agility, base_hero.agility + 2.0, places=4)
-        self.assertAlmostEqual(upg_hero.intelligence, base_hero.intelligence + 2.0, places=4)
+        by_id = {s["id"]: s["effects"] for s in campaign_upgrades.get_hero_stat_definitions()}
+        str_step = float(by_id["max_hp"].get("str_flat", by_id["max_hp"].get("str", 0.0)))
+        agi_step = float(by_id["attack_dmg"].get("agi_flat", by_id["attack_dmg"].get("agi", 0.0)))
+        int_step = float(by_id["mana_regen"].get("int_flat", by_id["mana_regen"].get("int", 0.0)))
+        sp_step = float(by_id["spell_power"].get("spell_power_per", 0.0))
+        self.assertAlmostEqual(upg_hero.strength, base_hero.strength + 2.0 * str_step, places=4)
+        self.assertAlmostEqual(upg_hero.agility, base_hero.agility + 2.0 * agi_step, places=4)
+        self.assertAlmostEqual(upg_hero.intelligence, base_hero.intelligence + 2.0 * int_step, places=4)
         self.assertGreater(upg_hero.max_health, base_hero.max_health)
         self.assertGreater(upg_hero.basic_attack_damage, base_hero.basic_attack_damage)
         self.assertAlmostEqual(upg_hero.spell_power, 3.0 * sp_step, places=4)

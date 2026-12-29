@@ -210,18 +210,18 @@ _FALLBACK_UPGRADES_CONFIG = {
         {
             "id": "max_hp",
             "label": "Strength",
-            "short_desc": "+1 STR / pt",
+            "short_desc": "+3 STR / pt",
             "icon": "assets/icons/Strength_attribute_symbol.webp",
             "max_rank": 10,
-            "effects": {"str_flat": 1.0},
+            "effects": {"str_flat": 3.0},
         },
         {
             "id": "attack_dmg",
             "label": "Agility",
-            "short_desc": "+1 AGI / pt",
+            "short_desc": "+3 AGI / pt",
             "icon": "assets/icons/Agility_attribute_symbol.webp",
             "max_rank": 10,
-            "effects": {"agi_flat": 1.0},
+            "effects": {"agi_flat": 3.0},
         },
         {
             "id": "spell_power",
@@ -234,18 +234,18 @@ _FALLBACK_UPGRADES_CONFIG = {
         {
             "id": "mana_regen",
             "label": "Intelligence",
-            "short_desc": "+1 INT / pt",
+            "short_desc": "+3 INT / pt",
             "icon": "assets/icons/Intelligence_attribute_symbol.webp",
             "max_rank": 10,
-            "effects": {"int_flat": 1.0},
+            "effects": {"int_flat": 3.0},
         },
         {
             "id": "speed_as",
             "label": "Attack",
-            "short_desc": "+1 Basic ATK / pt",
+            "short_desc": "+0.8 Basic ATK / pt",
             "icon": "assets/icons/atk dmg icon.png",
             "max_rank": 10,
-            "effects": {"atk_flat": 1.0},
+            "effects": {"atk_flat": 0.8},
         },
         {
             "id": "defense",
@@ -258,10 +258,10 @@ _FALLBACK_UPGRADES_CONFIG = {
         {
             "id": "special_cdr",
             "label": "Speed",
-            "short_desc": "+0.15 Move Speed / pt",
+            "short_desc": "+0.10 Move Speed / pt",
             "icon": "assets/item icons/in use/Icons_11.png",
             "max_rank": 10,
-            "effects": {"move_speed_flat": 0.15},
+            "effects": {"move_speed_flat": 0.1},
         },
     ],
     "item_forge": {
@@ -269,7 +269,7 @@ _FALLBACK_UPGRADES_CONFIG = {
         "spell_scale_per_rank": 0.24,
         "volatile_scale_per_rank": 0.08,
         "cooldown_reduce_per_rank": 0.03,
-        "default_max_rank": 10,
+        "default_max_rank": 6,
         "volatile_types": [
             "crit_chance_per", "crit_dmg_per", "lifesteal_per", "spell_lifesteal_per",
             "execute_basic_atk", "outgoing_damage_per", "cd_reduce_per", "mana_reduce_per",

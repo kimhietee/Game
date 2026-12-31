@@ -549,13 +549,13 @@ class Water_Princess(Player):
                     'Lv': [2, 'magenta'],
                     'Damage': [0, 'red'],
                     'Type': ['Freeze / Stun', 'white'],
-                    'Duration': ['2.0s', 'white'],
+                    'Duration': ['2.5s', 'white'],
                 },
                 skill_desc=(
                     f'Launches a freezing water surge and burst@'
                     f'slash in front, stunning and freezing enemies.@'
                     f'Drains mana over time (25% reduced cost).@'
-                    f'- Surge DoT: {self.sp_atk1_damage * len(self.sp_atk1):.0f} | Burst: {int(self.atk1_damage_2nd)} | Freeze: 2.0s'
+                    f'- Surge DoT: {self.sp_atk1_damage * len(self.sp_atk1):.0f} | Burst: {int(self.atk1_damage_2nd)} | Freeze: 2.5s'
                 ),
             ),
             Attacks(
@@ -630,7 +630,7 @@ class Water_Princess(Player):
                 skill_desc=(
                     'Unleashes twin non-stacking freezing surges,@'
                     'an advancing spiral, a distant crash, and@'
-                    '5 water-shot volleys (~2.0s Freeze & Stun).@'
+                    '5 water-shot volleys that freeze and stun enemies.@'
                     '- Grants invulnerability during cast@'
                     '- Drains mana over time (25% reduced cost)'
                 ),
@@ -742,8 +742,8 @@ class Water_Princess(Player):
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 0):
                     for i in [
-                        (80, 40, 80, self.sp_atk1_damage, 0, self.atk1_sound, False, 0.2, 0.4, False, False, True, True, (self.sp_atk1, self.sp_atk1)),
-                        (70, 80, 80, self.atk1_damage_2nd, 0, self.sp_sound, True, 0.7, 1.2, False, False, False, False, (self.basic_slash, self.basic_slash_flipped)),
+                        (80, 40, 100, self.sp_atk1_damage, 0, self.atk1_sound, False, 0.2, 0.4, False, False, True, True, (self.sp_atk1, self.sp_atk1)),
+                        (70, 80, 100, self.atk1_damage_2nd, 0, self.sp_sound, True, 0.7, 1.2, False, False, False, False, (self.basic_slash, self.basic_slash_flipped)),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i[0], True),
@@ -1055,9 +1055,9 @@ class Water_Princess(Player):
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 3):
                     for i in [
-                        (self.sp, 58, (130, -100), (False, 0), (True, 150), (0.55, 0.5), True, self.sp_damage),
-                        (self.sp1, 36, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd),
-                        (self.sp2, 60, (120, 60), (True, 5), (True, 1050), (0.3, 0.5), False, self.sp_damage_3rd),
+                        (self.sp, 100, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage),
+                        (self.sp1, 40, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd),
+                        (self.sp2, 80, (120, 60), (True, 5), (True, 1500), (0.3, 0.5), False, self.sp_damage_3rd),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i[2][0], True),
@@ -1087,11 +1087,11 @@ class Water_Princess(Player):
                     sp_s4_bubble_dg = f"wp_sp_s4_bubble_{id(self)}_{current_time}"
                     sp_s4_shot_dg = f"wp_sp_s4_shot_{id(self)}_{current_time}"
                     for i in [
-                        (self.sp, 58, (130, -100), (False, 0), (True, 150), (0.55, 0.5), True, self.sp_damage, (False, 0), True),
-                        (self.sp_atk4, 58, (130, -100), (False, 0), (True, 150), (0.55, 0.5), True, self.sp_damage, (False, 0), True),
-                        (self.sp_atk4, 58, (550, -100), (False, 0), (True, 1050), (0.55, 0.5), False, self.sp_damage, (False, 0), True),
-                        (self.sp1, 36, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd, (True, 4.5), False),
-                        (self.sp2, 60, (550, 60), (True, 5), (True, 1050), (0.3, 0.5), False, self.sp_damage_3rd, (False, 0), False),
+                        (self.sp, 100, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage, (False, 0), True),
+                        (self.sp_atk4, 50, (130, -100), (False, 0), (True, 200), (0.55, 0.5), True, self.sp_damage, (False, 0), True),
+                        (self.sp_atk4, 50, (550, -100), (False, 0), (True, 1600), (0.55, 0.5), False, self.sp_damage, (False, 0), True),
+                        (self.sp1, 40, (120, 60), (True, 25), (True, 50), (0.3, 0.5), False, self.sp_damage_2nd, (True, 4.5), False),
+                        (self.sp2, 80, (550, 60), (True, 5), (True, 1500), (0.3, 0.5), False, self.sp_damage_3rd, (False, 0), False),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', i[2][0], True),

@@ -539,12 +539,15 @@ class MLBotTests(unittest.TestCase):
         )
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            # 1. Persistent AI settings save/load round-trip
+            # 1. Persistent AI settings save/load round-trip (default bot_online_learning=True)
             cfg_dir = os.path.join(tmpdir, "settings_test")
+            default_loaded = load_ai_settings(models_dir=cfg_dir)
+            self.assertTrue(default_loaded["bot_online_learning"])
+            self.assertTrue(default_loaded["auto_update_ai"])
             save_ai_settings(
                 {
                     "bot_ai_mode": "legacy",
-                    "bot_online_learning": True,
+                    "bot_online_learning": False,
                     "auto_update_ai": False,
                     "update_base_url": "https://example.invalid/ai_models/",
                 },
@@ -552,7 +555,7 @@ class MLBotTests(unittest.TestCase):
             )
             loaded = load_ai_settings(models_dir=cfg_dir)
             self.assertEqual(loaded["bot_ai_mode"], "legacy")
-            self.assertTrue(loaded["bot_online_learning"])
+            self.assertFalse(loaded["bot_online_learning"])
             self.assertFalse(loaded["auto_update_ai"])
             self.assertEqual(loaded["update_base_url"], "https://example.invalid/ai_models")
 
@@ -599,6 +602,16 @@ class MLBotTests(unittest.TestCase):
 
             p1_zip = os.path.join(tmpdir, "patch1.zip")
             p2_zip = os.path.join(tmpdir, "patch2.zip")
+            # Put trainer 2's Fire_Wizard inside gitignored `local/` overlay to verify export_trainer_patch prefers local/
+            os.makedirs(os.path.join(t2_dir, "local", "combat"), exist_ok=True)
+            shutil.move(
+                os.path.join(t2_dir, "combat", "Fire_Wizard.npz"),
+                os.path.join(t2_dir, "local", "combat", "Fire_Wizard.npz"),
+            )
+            shutil.copy2(
+                os.path.join(local_dir, "combat", "Fire_Wizard.npz"),
+                os.path.join(t2_dir, "combat", "Fire_Wizard.npz"),
+            )
             export_trainer_patch(p1_zip, trainer_name="PC", models_dir=t1_dir)
             export_trainer_patch(p2_zip, trainer_name="Friend", models_dir=t2_dir)
 
@@ -623,6 +636,10 @@ class MLBotTests(unittest.TestCase):
 
             client_dir = os.path.join(tmpdir, "client_models")
             shutil.copytree(t1_dir, client_dir)  # client is at v1 with older weights
+            # Place a stale local overlay to verify Official AI update clears it cleanly
+            stale_local_fw = os.path.join(client_dir, "local", "combat", "Fire_Wizard.npz")
+            os.makedirs(os.path.dirname(stale_local_fw), exist_ok=True)
+            shutil.copy2(os.path.join(client_dir, "combat", "Fire_Wizard.npz"), stale_local_fw)
 
             handler_cls = functools.partial(http.server.SimpleHTTPRequestHandler, directory=remote_dir)
             class _QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -642,6 +659,7 @@ class MLBotTests(unittest.TestCase):
                 self.assertEqual(st["local_version"], 2)
                 self.assertEqual(st["files_updated"], 2)  # Fire_Wizard.npz + itemizer_stats.json (itemizer_model unchanged!)
                 self.assertEqual(read_local_manifest(client_dir)["version"], 2)
+                self.assertFalse(os.path.isfile(stale_local_fw))
 
                 # Re-running check is immediately up-to-date with 0 downloads
                 st2 = check_and_update_official_ai(base_url=url, models_dir=client_dir, reload_caches=False)

@@ -47,14 +47,24 @@ _COMBAT_MODEL_CACHE: Dict[str, ActorCriticNet] = {}
 _COMBAT_TRAINER_CACHE: Dict[str, PPOTrainer] = {}
 
 
-def combat_model_path(hero_name: str) -> str:
+def combat_model_path(hero_name: str, local: bool = False) -> str:
     hname = get_hero_name(hero_name)
-    return os.path.join(resource_path("ai_models"), "combat", f"{hname}.npz")
+    root = resource_path("ai_models")
+    if local:
+        return os.path.join(root, "local", "combat", f"{hname}.npz")
+    return os.path.join(root, "combat", f"{hname}.npz")
 
 
-def get_combat_model(hero_name: str, force_reload: bool = False) -> Tuple[ActorCriticNet, bool]:
+def get_combat_model(
+    hero_name: str,
+    force_reload: bool = False,
+    prefer_local: bool = True,
+) -> Tuple[ActorCriticNet, bool]:
     """
     Load (or return cached) ActorCriticNet for `hero_name`.
+    When `prefer_local=True` (live gameplay), loads the player's gitignored
+    `ai_models/local/combat/<Hero>.npz` overlay first if present, falling back to
+    the official `ai_models/combat/<Hero>.npz` checkpoint.
     Returns `(net, loaded_from_disk)`.
     """
     if not force_reload:
@@ -64,12 +74,14 @@ def get_combat_model(hero_name: str, force_reload: bool = False) -> Tuple[ActorC
         except Exception:
             pass
     hname = get_hero_name(hero_name)
-    if not force_reload and hname in _COMBAT_MODEL_CACHE:
+    if not force_reload and prefer_local and hname in _COMBAT_MODEL_CACHE:
         net = _COMBAT_MODEL_CACHE[hname]
         loaded = int(net.metadata.get("bc_updates", 0)) + int(net.metadata.get("ppo_updates", 0)) > 0
         return net, loaded
 
-    path = combat_model_path(hname)
+    local_path = combat_model_path(hname, local=True)
+    official_path = combat_model_path(hname, local=False)
+    path = local_path if (prefer_local and os.path.isfile(local_path)) else official_path
     loaded = False
     if os.path.isfile(path):
         try:
@@ -81,8 +93,9 @@ def get_combat_model(hero_name: str, force_reload: bool = False) -> Tuple[ActorC
     else:
         net = ActorCriticNet(OBS_DIM, ACTION_DIM, hidden1=128, hidden2=128)
 
-    _COMBAT_MODEL_CACHE[hname] = net
-    _COMBAT_TRAINER_CACHE.pop(hname, None)
+    if prefer_local:
+        _COMBAT_MODEL_CACHE[hname] = net
+        _COMBAT_TRAINER_CACHE.pop(hname, None)
     return net, loaded
 
 
@@ -464,7 +477,7 @@ class MLBotController:
 
             if save:
                 try:
-                    self.net.save(combat_model_path(self.hero_name))
+                    self.net.save(combat_model_path(self.hero_name, local=True))
                 except Exception as exc:
                     print(f"[MLBot] Warning: failed to save online model for {self.hero_name}: {exc}")
 
@@ -523,7 +536,7 @@ class MLBotController:
                     opp_net.metadata["human_imitation_matches"] = int(opp_net.metadata.get("human_imitation_matches", 0)) + 1
                     opp_net.metadata["human_imitation_steps"] = int(opp_net.metadata.get("human_imitation_steps", 0)) + int(len(human_ds["actions"]))
                     if save:
-                        opp_net.save(combat_model_path(opp_hero_name))
+                        opp_net.save(combat_model_path(opp_hero_name, local=True))
                     metrics["human_bc_loss"] = float(bc_stats["bc_loss"])
                     metrics["human_bc_steps"] = float(len(human_ds["actions"]))
                 except Exception as exc:

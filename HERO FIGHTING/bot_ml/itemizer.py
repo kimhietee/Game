@@ -69,8 +69,9 @@ NON_STACKABLE_ITEMS = {
 }
 
 
-def _default_itemizer_paths() -> Tuple[str, str]:
-    base_dir = os.path.join(resource_path("ai_models"), "itemizer")
+def _default_itemizer_paths(local: bool = False) -> Tuple[str, str]:
+    root = resource_path("ai_models")
+    base_dir = os.path.join(root, "local", "itemizer") if local else os.path.join(root, "itemizer")
     return (
         os.path.join(base_dir, "itemizer_model.npz"),
         os.path.join(base_dir, "itemizer_stats.json"),
@@ -340,10 +341,36 @@ class MLItemizer:
     tracking and UCB exploration during training.
     """
 
-    def __init__(self, model_path: Optional[str] = None, stats_path: Optional[str] = None):
-        default_m, default_s = _default_itemizer_paths()
-        self.model_path = model_path or default_m
-        self.stats_path = stats_path or default_s
+    def __init__(
+        self,
+        model_path: Optional[str] = None,
+        stats_path: Optional[str] = None,
+        official_mode: bool = False,
+    ):
+        official_m, official_s = _default_itemizer_paths(local=False)
+        local_m, local_s = _default_itemizer_paths(local=True)
+        self.official_mode = bool(official_mode)
+        if model_path is not None:
+            self.model_path = model_path
+            self._fallback_model_path = None
+        elif self.official_mode:
+            self.model_path = official_m
+            self._fallback_model_path = None
+        else:
+            # Live gameplay: read local overlay if present else official base; always save to gitignored local overlay
+            self.model_path = local_m
+            self._fallback_model_path = official_m
+
+        if stats_path is not None:
+            self.stats_path = stats_path
+            self._fallback_stats_path = None
+        elif self.official_mode:
+            self.stats_path = official_s
+            self._fallback_stats_path = None
+        else:
+            self.stats_path = local_s
+            self._fallback_stats_path = official_s
+
         self.catalog = load_item_catalog()
         self.item_features = get_item_feature_map()
         self.item_names: List[str] = [entry["name"] for entry in self.catalog]
@@ -359,9 +386,12 @@ class MLItemizer:
         self._load_stats()
 
     def _load_or_bootstrap(self) -> ItemScorerNet:
-        if os.path.isfile(self.model_path):
+        load_path = self.model_path
+        if not os.path.isfile(load_path) and self._fallback_model_path and os.path.isfile(self._fallback_model_path):
+            load_path = self._fallback_model_path
+        if os.path.isfile(load_path):
             try:
-                return ItemScorerNet.load(self.model_path, expected_feat_dim=ITEMIZER_FEAT_DIM)
+                return ItemScorerNet.load(load_path, expected_feat_dim=ITEMIZER_FEAT_DIM)
             except Exception as exc:
                 print(f"[MLItemizer] Could not load saved model ({exc}); bootstrapping fresh model.")
         net = ItemScorerNet(feat_dim=ITEMIZER_FEAT_DIM, hidden1=96, hidden2=64, lr=2.0e-3, seed=1337)
@@ -373,9 +403,12 @@ class MLItemizer:
         return net
 
     def _load_stats(self) -> None:
-        if os.path.isfile(self.stats_path):
+        load_path = self.stats_path
+        if not os.path.isfile(load_path) and self._fallback_stats_path and os.path.isfile(self._fallback_stats_path):
+            load_path = self._fallback_stats_path
+        if os.path.isfile(load_path):
             try:
-                with open(self.stats_path, "r", encoding="utf-8") as fh:
+                with open(load_path, "r", encoding="utf-8") as fh:
                     data = json.load(fh)
                 if isinstance(data, dict):
                     self.matchup_stats = data
@@ -750,8 +783,10 @@ def select_counter_hero(
 _GLOBAL_ITEMIZER: Optional[MLItemizer] = None
 
 
-def get_itemizer(force_reload: bool = False) -> MLItemizer:
+def get_itemizer(force_reload: bool = False, official_mode: bool = False) -> MLItemizer:
     global _GLOBAL_ITEMIZER
+    if official_mode:
+        return MLItemizer(official_mode=True)
     if _GLOBAL_ITEMIZER is None or force_reload:
-        _GLOBAL_ITEMIZER = MLItemizer()
+        _GLOBAL_ITEMIZER = MLItemizer(official_mode=False)
     return _GLOBAL_ITEMIZER

@@ -107,7 +107,7 @@ def _atomic_write_json(path: str, payload: Dict) -> None:
 def default_ai_settings() -> Dict:
     return {
         "bot_ai_mode": "ml",
-        "bot_online_learning": False,
+        "bot_online_learning": True,
         "auto_update_ai": True,
         "update_base_url": getattr(global_vars, "BOT_AI_UPDATE_URL", DEFAULT_UPDATE_BASE_URL),
     }
@@ -173,7 +173,7 @@ def save_globals_to_ai_settings(models_dir: Optional[str] = None) -> Dict:
     """Persist current `global_vars` AI toggles immediately."""
     cfg = {
         "bot_ai_mode": getattr(global_vars, "BOT_AI_MODE", "ml"),
-        "bot_online_learning": bool(getattr(global_vars, "BOT_ONLINE_LEARNING", False)),
+        "bot_online_learning": bool(getattr(global_vars, "BOT_ONLINE_LEARNING", True)),
         "auto_update_ai": bool(getattr(global_vars, "BOT_AI_AUTO_UPDATE", True)),
         "update_base_url": getattr(global_vars, "BOT_AI_UPDATE_URL", DEFAULT_UPDATE_BASE_URL),
     }
@@ -452,10 +452,16 @@ def check_and_update_official_ai(
             dst_f = os.path.join(base, rel.replace("/", os.sep))
             staged_pairs.append((rel, tmp_f, dst_f))
 
-        # All files verified — swap atomically!
-        for _rel, tmp_f, dst_f in staged_pairs:
+        # All files verified — swap atomically and clear stale local overlays for updated files!
+        for rel, tmp_f, dst_f in staged_pairs:
             os.makedirs(os.path.dirname(dst_f), exist_ok=True)
             os.replace(tmp_f, dst_f)
+            stale_local = os.path.join(base, "local", rel.replace("/", os.sep))
+            if os.path.isfile(stale_local):
+                try:
+                    os.remove(stale_local)
+                except OSError:
+                    pass
 
         _atomic_write_json(manifest_path(base), remote)
 
@@ -561,7 +567,9 @@ def export_trainer_patch(
     included = 0
     with zipfile.ZipFile(out_abs, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for rel in TRACKED_MODEL_FILES:
-            src = os.path.join(base, rel.replace("/", os.sep))
+            local_src = os.path.join(base, "local", rel.replace("/", os.sep))
+            official_src = os.path.join(base, rel.replace("/", os.sep))
+            src = local_src if os.path.isfile(local_src) else official_src
             if not os.path.isfile(src):
                 continue
             validate_model_file(rel, src)

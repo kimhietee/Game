@@ -29,7 +29,7 @@ This document explains the real Machine Learning Bot AI and Counter-Itemization 
   - Selecting P2 items manually, or toggling `Random Item` / `All Items`, automatically yields control to your manual choice.
 - **In-Game Settings (`Settings` menu)** *(all AI toggles persist in `ai_models/ai_settings.json` across restarts)*:
   - **`ML Bot AI`**: toggle live between the trained Neural PPO Bot (`ml`) and the original rule-based bot (`legacy`).
-  - **`Bot Live Learn`** *(OFF by default for consistent Official AI)*: enable when you or a selected trainer want local post-match continual online learning (PPO self-improvement, Player Habit Profile updates in `ai_models/player_profile.json`, gentle Human Gameplay Imitation, and Counter-Itemizer updates). Automatically paused when `Developer Mode` cheats or `All Items` are active.
+  - **`Bot Live Learn`** *(ON by default)*: continually learns locally after every Single Player match (PPO combat adaptation, Player Habit Profile updates in `ai_models/player_profile.json`, gentle Human Gameplay Imitation, and Counter-Itemizer + Counter-Hero matchup stats). All live-learned weights & stats are saved exclusively to the gitignored **`ai_models/local/`** overlay folder so playtesting never pollutes Git or overwrites official base checkpoints. Automatically paused when `Developer Mode` cheats or `All Items` are active.
   - **`Auto Update AI`** *(ON by default)*: automatically checks & downloads Official AI updates on game startup in a non-blocking background thread (zero gameplay lag; updates apply cleanly on the next match if downloaded mid-fight, and fail quietly if offline).
   - **`Update AI Now`**: manually check and download the latest Official AI manifest (`ai_models/manifest.json`) with live status feedback.
 
@@ -98,4 +98,4 @@ git commit -m "Publish Official AI v2"
 git push origin feat/item-rebalance
 ```
 
-Personal files (`ai_models/ai_settings.json`, `ai_models/player_profile.json`, `ai_models/.backups/`) are ignored by `ai_models/.gitignore` and always remain strictly local.
+Personal files (`ai_models/local/`, `ai_models/ai_settings.json`, `ai_models/player_profile.json`, `ai_models/.backups/`) are ignored by `ai_models/.gitignore` and always remain strictly local (they are never pushed when you `git push` code/balance changes between PC and laptop). `--export-patch` automatically reads from `ai_models/local/` first when present.

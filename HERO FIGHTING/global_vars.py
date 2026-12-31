@@ -67,7 +67,7 @@ random_map_pick = False
 
 # ML Bot AI & Counter-Itemization (Single Player)
 BOT_AI_MODE = 'ml'          # 'ml' (Neural PPO Bot) or 'legacy' (rule-based Bot)
-BOT_ONLINE_LEARNING = False # Off by default for consistent Official AI; trainers can toggle ON in Settings
+BOT_ONLINE_LEARNING = True  # Live continual learning ON by default (writes to gitignored ai_models/local/)
 BOT_AI_AUTO_UPDATE = True   # Auto-check & download Official AI updates in background on launch (persisted)
 BOT_AI_BALANCE_VERSION = "1.2-rebalance"  # Official AI compatibility tag
 BOT_AI_UPDATE_URL = "https://raw.githubusercontent.com/kimhietee/Game/feat/item-rebalance/HERO%20FIGHTING/ai_models"

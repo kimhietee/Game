@@ -4834,7 +4834,7 @@ def settings(in_game=False):
                     _ai_sync.save_globals_to_ai_settings()
 
                 if bot_learn_button.is_clicked(event.pos):
-                    global_vars.BOT_ONLINE_LEARNING = bot_learn_button.toggle(getattr(global_vars, 'BOT_ONLINE_LEARNING', False))
+                    global_vars.BOT_ONLINE_LEARNING = bot_learn_button.toggle(getattr(global_vars, 'BOT_ONLINE_LEARNING', True))
                     _ai_sync.save_globals_to_ai_settings()
 
                 if auto_update_ai_button.is_clicked(event.pos):
@@ -4912,7 +4912,7 @@ def settings(in_game=False):
         short_dash_button.update(mouse_pos, global_vars.ENABLE_UNIVERSAL_DASH)
         active_items_button.update(mouse_pos, global_vars.ENABLE_ACTIVE_ITEMS)
         ml_bot_ai_button.update(mouse_pos, getattr(global_vars, 'BOT_AI_MODE', 'ml') == 'ml')
-        bot_learn_button.update(mouse_pos, getattr(global_vars, 'BOT_ONLINE_LEARNING', False))
+        bot_learn_button.update(mouse_pos, getattr(global_vars, 'BOT_ONLINE_LEARNING', True))
         _sync_st = _ai_sync.get_sync_status()
         auto_update_ai_button.update(mouse_pos, getattr(global_vars, 'BOT_AI_AUTO_UPDATE', True))
         update_ai_now_button.update(mouse_pos, bool(_sync_st.get('in_progress', False)))

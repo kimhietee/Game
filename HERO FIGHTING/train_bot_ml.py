@@ -86,12 +86,12 @@ def train_hero_combat(
     """Train one hero's ActorCriticNet with BC warm-start + PPO RL curriculum."""
     hname = get_hero_name(hero_name)
     rng = np.random.default_rng(seed + HERO_NAMES.index(hname) * 101)
-    itemizer = get_itemizer()
+    itemizer = get_itemizer(official_mode=True)
 
     if fresh:
         net = ActorCriticNet(OBS_DIM, ACTION_DIM, hidden1=128, hidden2=128, seed=seed)
     else:
-        net, _ = get_combat_model(hname, force_reload=True)
+        net, _ = get_combat_model(hname, force_reload=True, prefer_local=False)
 
     trainer = PPOTrainer(net, lr=1.8e-3, clip_eps=0.20, vf_coef=0.5, ent_coef=0.015)
     t_start = time.perf_counter()
@@ -170,7 +170,7 @@ def train_hero_combat(
             if opp_hero == hname:
                 opp_net = self_play_snapshot
             else:
-                opp_net, _ = get_combat_model(opp_hero)
+                opp_net, _ = get_combat_model(opp_hero, prefer_local=False)
 
         res = run_simulated_match(
             hero1_name=hname,
@@ -266,8 +266,8 @@ def _worker_run_item_match(cfg: Dict) -> Dict:
     player_hero = cfg["player_hero"]
     p_items = cfg["p_items"]
     bot_items = cfg["bot_items"]
-    bot_net, bot_trained = get_combat_model(bot_hero)
-    plr_net, plr_trained = get_combat_model(player_hero)
+    bot_net, bot_trained = get_combat_model(bot_hero, prefer_local=False)
+    plr_net, plr_trained = get_combat_model(player_hero, prefer_local=False)
     res = run_simulated_match(
         hero1_name=player_hero,
         hero2_name=bot_hero,
@@ -300,8 +300,8 @@ def _worker_eval_hero(cfg: Dict) -> Dict:
     matches_per_hero = cfg["matches_per_hero"]
     max_frames = cfg["max_frames"]
     rng = np.random.default_rng(cfg["seed"])
-    itemizer = get_itemizer(force_reload=True)
-    net, loaded = get_combat_model(hname, force_reload=True)
+    itemizer = get_itemizer(force_reload=True, official_mode=True)
+    net, loaded = get_combat_model(hname, force_reload=True, prefer_local=False)
 
     wins = 0
     draws = 0
@@ -353,7 +353,7 @@ def train_itemizer_matches(
     REAL headless combat matches across all heroes and diverse player item builds.
     """
     rng = np.random.default_rng(seed)
-    itemizer = get_itemizer(force_reload=True)
+    itemizer = get_itemizer(force_reload=True, official_mode=True)
     t_start = time.perf_counter()
 
     wins = 0
@@ -438,8 +438,8 @@ def train_itemizer_matches(
             )
 
             # Fight using trained ML models (or teacher if not yet trained)
-            bot_net, bot_trained = get_combat_model(bot_hero)
-            plr_net, plr_trained = get_combat_model(player_hero)
+            bot_net, bot_trained = get_combat_model(bot_hero, prefer_local=False)
+            plr_net, plr_trained = get_combat_model(player_hero, prefer_local=False)
             res = run_simulated_match(
                 hero1_name=player_hero,
                 hero2_name=bot_hero,

@@ -152,10 +152,10 @@ class Phantom_Assassin(Player):
         sound2 = [resource_path(r'assets\sound effects\wanderer_magician\wind-chimes-2-199848 2.mp3'), 0.8]
         sound3 = [resource_path(r'assets\sound effects\wanderer_magician\elemental-magic-spell-impact-outgoing-228342 3.mp3'), 0.8]
         sound4 = [resource_path(r'assets\sound effects\wanderer_magician\Rasengan Sound Effect 4.mp3'), 0.8]
-        self.sound1 = self.load_sound(sound1[0])
-        self.sound2 = self.load_sound(sound2[0])
-        self.sound3 = self.load_sound(sound3[0])
-        self.sound4 = self.load_sound(sound4[0])
+        self.sound1 = self.load_sound(sound1[0], sound1[1])
+        self.sound2 = self.load_sound(sound2[0], sound2[1])
+        self.sound3 = self.load_sound(sound3[0], sound3[1])
+        self.sound4 = self.load_sound(sound4[0], sound4[1])
 
 
         # Character Frame Source (remove the counting number)
@@ -221,11 +221,7 @@ class Phantom_Assassin(Player):
         # For projectile damage
         # self.sample = self.base_damage['atk4dmg'][0]
 
-        # apply Sound Effect Volume
-        self.sound1.set_volume(sound1[1])
-        self.sound2.set_volume(sound2[1])
-        self.sound3.set_volume(sound3[1])
-        self.sound4.set_volume(sound4[1])
+        # Sound volumes are dynamically synced by load_sound() via _DynamicVolumeSound
 
         # basic slash animation frames
         basic_slash = [resource_path(r'assets\attacks\Basic Attack\1'), BASIC_SLASH_ANIMATION, 1, BASIC_SLASH_SIZE, 0]

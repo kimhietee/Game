@@ -16,6 +16,7 @@ from global_vars import (
 from sprite_loader import SpriteSheet, SpriteSheet_Flipped
 # from attack import Attacks, Attack_Display
 import random
+import weakref
 import global_vars
 import key
 
@@ -415,24 +416,61 @@ def compute_effective_slow_rate(sources, rate_map) -> float:
     return max(0.1, min(2.5, eff_rate))
 
 
+_DYNAMIC_SOUNDS = weakref.WeakSet()
+
+
+def _effective_sfx_volume(scale: float = 1.0) -> float:
+    """Compute live SFX volume respecting global_vars.MUTE and global_vars.MAIN_VOLUME."""
+    if getattr(global_vars, 'MUTE', False):
+        return 0.0
+    try:
+        main_vol = float(getattr(global_vars, 'MAIN_VOLUME', 0.85))
+    except (TypeError, ValueError):
+        main_vol = 0.85
+    return max(0.0, min(1.0, main_vol * float(scale)))
+
+
 class _DynamicVolumeSound:
     """Proxy around pygame.mixer.Sound that reads live global_vars.MAIN_VOLUME & MUTE on play."""
     def __init__(self, sound, scale: float = 1.0):
         self._sound = sound
         self._scale = float(scale)
+        _DYNAMIC_SOUNDS.add(self)
+        self.sync_volume()
+
+    def sync_volume(self) -> float:
+        vol = _effective_sfx_volume(self._scale)
+        self._sound.set_volume(vol)
+        return vol
 
     def play(self, *args, **kwargs):
-        vol = 0.0 if getattr(global_vars, 'MUTE', False) else max(0.0, min(1.0, float(global_vars.MAIN_VOLUME) * self._scale))
-        self._sound.set_volume(vol)
+        vol = self.sync_volume()
+        if getattr(global_vars, 'MUTE', False) or vol <= 0.0:
+            return None
         return self._sound.play(*args, **kwargs)
 
     def set_volume(self, value: float):
         self._scale = float(value)
-        vol = 0.0 if getattr(global_vars, 'MUTE', False) else max(0.0, min(1.0, float(global_vars.MAIN_VOLUME) * self._scale))
-        return self._sound.set_volume(vol)
+        return self.sync_volume()
 
     def __getattr__(self, name):
         return getattr(self._sound, name)
+
+
+def sync_all_sfx_volumes():
+    """Apply live MAIN_VOLUME and MUTE immediately to every loaded SFX and active mixer channels."""
+    muted = bool(getattr(global_vars, 'MUTE', False))
+    for snd in list(_DYNAMIC_SOUNDS):
+        try:
+            snd.sync_volume()
+        except Exception:
+            pass
+    if muted:
+        try:
+            if pygame.mixer.get_init():
+                pygame.mixer.stop()
+        except Exception:
+            pass
 
 '''SPECIAL LASTS 16-17 SECONDS
  if you don't do anything :))'''
@@ -978,8 +1016,10 @@ class Player(pygame.sprite.Sprite):
         self.basic_icon2 = pygame.transform.scale(pygame.image.load(resource_path('assets/icons/aghanims-scepter-from-dota-2-made-in-blender-v0-ew9qzvl10s2d1.webp')).convert_alpha(), (ICON_WIDTH / 1.5, ICON_HEIGHT / 1.5))  
         self.basic_icon3 = pygame.transform.scale(pygame.image.load(resource_path('assets/icons/arrow image ICON.jpg')).convert_alpha(), (ICON_WIDTH / 1.5, ICON_HEIGHT / 1.5))  
         
-        self.basic_sound = pygame.mixer.Sound(resource_path('assets/sound effects/jump.swing-whoosh-110410.mp3'))
-        self.basic_sound.set_volume(0.0 if getattr(global_vars, 'MUTE', False) else 0.5 * global_vars.MAIN_VOLUME)
+        self.basic_sound = _DynamicVolumeSound(
+            pygame.mixer.Sound(resource_path('assets/sound effects/jump.swing-whoosh-110410.mp3')),
+            scale=0.5
+        )
         
         # modify in hero
         if self.player_type == 1:
@@ -1971,9 +2011,7 @@ class Player(pygame.sprite.Sprite):
     '''
 
     def load_sound(self, path, max_volume=1.0):
-        sound = pygame.mixer.Sound(path)
-        sound.set_volume(max_volume * global_vars.MAIN_VOLUME) 
-        return sound
+        return _DynamicVolumeSound(pygame.mixer.Sound(path), scale=max_volume)
     
     def load_img_scaled(self, path, size=75):
         image = pygame.image.load(path).convert_alpha()

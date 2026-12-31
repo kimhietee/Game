@@ -991,22 +991,47 @@ class BaselineVerificationTests(unittest.TestCase):
         self.assertEqual(vial.category, "normal")
         self.assertEqual(vial.get_border_color(), global_vars.gold)
         self.assertEqual(vial.generate_tooltip_stats()["Type"], ("Item", "gold"))
-        # Max special bar = 200 & live heartbeat volume proxy
+        # Max special bar = 200 & live SFX/mute volume sync across heroes
         self.assertEqual(global_vars.MAX_SPECIAL, 200)
         fw_vol = heroes.Fire_Wizard(1, [])
+        wp_vol = heroes.Water_Princess(1, [])
+        pa_vol = heroes.Phantom_Assassin(1, [])
         self.assertEqual(fw_vol.max_special, 200)
         old_vol, old_mute = global_vars.MAIN_VOLUME, global_vars.MUTE
         try:
+            import player as _player_mod
+            for _h in (fw_vol, wp_vol, pa_vol):
+                for _k, _v in _h.__dict__.items():
+                    if _k.endswith("sound") or _k.startswith("sound"):
+                        if hasattr(_v, "play") and hasattr(_v, "set_volume"):
+                            self.assertIsInstance(
+                                _v, _player_mod._DynamicVolumeSound,
+                                f"{type(_h).__name__}.{_k} must use _DynamicVolumeSound"
+                            )
+
             global_vars.MUTE = False
             global_vars.MAIN_VOLUME = 0.25
             fw_vol.special_sound.play()
             self.assertAlmostEqual(fw_vol.special_sound._sound.get_volume(), 0.25, places=2)
+            _player_mod.sync_all_sfx_volumes()
+            self.assertAlmostEqual(fw_vol.basic_sound._sound.get_volume(), 0.125, places=2)
+            self.assertAlmostEqual(fw_vol.atk1_sound._sound.get_volume(), 0.20, places=2)
+            self.assertAlmostEqual(wp_vol.atk1_sound._sound.get_volume(), 0.20, places=2)
+            self.assertAlmostEqual(pa_vol.sound1._sound.get_volume(), 0.20, places=2)
+
             global_vars.MUTE = True
-            fw_vol.special_sound.play()
+            _player_mod.sync_all_sfx_volumes()
+            self.assertAlmostEqual(fw_vol.basic_sound._sound.get_volume(), 0.0, places=2)
+            self.assertAlmostEqual(fw_vol.atk1_sound._sound.get_volume(), 0.0, places=2)
+            self.assertAlmostEqual(wp_vol.atk1_sound._sound.get_volume(), 0.0, places=2)
+            self.assertAlmostEqual(pa_vol.sound1._sound.get_volume(), 0.0, places=2)
+            self.assertIsNone(fw_vol.special_sound.play())
+            self.assertIsNone(fw_vol.atk1_sound.play())
             self.assertAlmostEqual(fw_vol.special_sound._sound.get_volume(), 0.0, places=2)
             fw_vol.special_sound.stop()
         finally:
             global_vars.MAIN_VOLUME, global_vars.MUTE = old_vol, old_mute
+            _player_mod.sync_all_sfx_volumes()
 
         clock_ms = [20000]
         dummy_frame = pygame.Surface((40, 40), pygame.SRCALPHA)

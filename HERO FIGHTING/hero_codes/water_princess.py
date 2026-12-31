@@ -160,21 +160,13 @@ class Water_Princess(Player):
         sound_2 = [resource_path('assets/sound effects/water princess/water-stream.mp3'), 0.8]
         sound_3 = [resource_path('assets/sound effects/water princess/water-splash-02-352021.mp3'), 0.8]
 
-        self.atk1_sound = self.load_sound(sound1[0])
-        self.atk2_sound = self.load_sound(sound2[0])
-        self.atk3_sound = self.load_sound(sound3[0])
-        self.sp_sound = self.load_sound(sound4[0])
-        self.sound_1 = self.load_sound(sound_1[0])
-        self.sound_2 = self.load_sound(sound_2[0])
-        self.sound_3 = self.load_sound(sound_3[0])
-
-        self.atk1_sound.set_volume(sound1[1] * global_vars.MAIN_VOLUME)
-        self.atk2_sound.set_volume(sound2[1] * global_vars.MAIN_VOLUME)
-        self.atk3_sound.set_volume(sound3[1] * global_vars.MAIN_VOLUME)
-        self.sp_sound.set_volume(sound4[1] * global_vars.MAIN_VOLUME)
-        self.sound_1.set_volume(sound_1[1] * global_vars.MAIN_VOLUME)
-        self.sound_2.set_volume(sound_2[1] * global_vars.MAIN_VOLUME)
-        self.sound_3.set_volume(sound_3[1] * global_vars.MAIN_VOLUME)
+        self.atk1_sound = self.load_sound(sound1[0], sound1[1])
+        self.atk2_sound = self.load_sound(sound2[0], sound2[1])
+        self.atk3_sound = self.load_sound(sound3[0], sound3[1])
+        self.sp_sound = self.load_sound(sound4[0], sound4[1])
+        self.sound_1 = self.load_sound(sound_1[0], sound_1[1])
+        self.sound_2 = self.load_sound(sound_2[0], sound_2[1])
+        self.sound_3 = self.load_sound(sound_3[0], sound_3[1])
 
         # Skill Icons
         skill_1_icon = self.load_img_scaled(resource_path(r'assets\skill icons\water_princess\472234276_8613137162147060_446401069957588690_n.jpeg'), (ICON_WIDTH, ICON_HEIGHT))

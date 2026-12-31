@@ -130,15 +130,10 @@ class Fire_Wizard(Player):
         sound3 = [resource_path(r'assets\sound effects\fire_wizard\fire-sound-310285-[AudioTrimmer.com].mp3'), 0.8]
         sound4 = [resource_path(r'assets\sound effects\fire_wizard\052168_huge-explosion-85199.mp3'), 0.7]
         
-        self.atk1_sound = self.load_sound(sound1[0])
-        self.atk2_sound = self.load_sound(sound2[0])
-        self.atk3_sound = self.load_sound(sound3[0])
-        self.sp_sound = self.load_sound(sound4[0])
-        
-        self.atk1_sound.set_volume(sound1[1] * global_vars.MAIN_VOLUME)
-        self.atk2_sound.set_volume(sound2[1] * global_vars.MAIN_VOLUME)
-        self.atk3_sound.set_volume(sound3[1] * global_vars.MAIN_VOLUME)
-        self.sp_sound.set_volume(sound4[1] * global_vars.MAIN_VOLUME)
+        self.atk1_sound = self.load_sound(sound1[0], sound1[1])
+        self.atk2_sound = self.load_sound(sound2[0], sound2[1])
+        self.atk3_sound = self.load_sound(sound3[0], sound3[1])
+        self.sp_sound = self.load_sound(sound4[0], sound4[1])
 
         # Character Frame Source
         basic_ani = [resource_path(r'assets\characters\Fire wizard\slash pngs\Attack_1_'), 10, 1]

@@ -45,7 +45,7 @@ import global_vars
 import Animate_BG
 
 import key
-from player import display_inputs
+from player import display_inputs, _DynamicVolumeSound, sync_all_sfx_volumes
 import loader as Save
 import dev_mode
 
@@ -353,12 +353,16 @@ _CURRENT_MUSIC_TRACK = None  # None | 'menu' | 'battle_1' | 'battle_2'
 
 
 def sync_music_volume():
-    """Apply live MAIN_VOLUME and MUTE cleanly to the active music track."""
-    if global_vars.MUTE:
-        pygame.mixer.music.set_volume(0.0)
-    else:
-        scale = 0.5 if _CURRENT_MUSIC_TRACK in ('battle_1', 'battle_2') else 1.0
-        pygame.mixer.music.set_volume(max(0.0, min(1.0, float(global_vars.MAIN_VOLUME) * scale)))
+    """Apply live MAIN_VOLUME and MUTE cleanly to the active music track and all live SFX."""
+    try:
+        if global_vars.MUTE:
+            pygame.mixer.music.set_volume(0.0)
+        else:
+            scale = 0.5 if _CURRENT_MUSIC_TRACK in ('battle_1', 'battle_2') else 1.0
+            pygame.mixer.music.set_volume(max(0.0, min(1.0, float(global_vars.MAIN_VOLUME) * scale)))
+    except Exception:
+        pass
+    sync_all_sfx_volumes()
 
 
 def ensure_menu_music(fade_ms=1200):
@@ -375,7 +379,8 @@ def ensure_menu_music(fade_ms=1200):
         pygame.mixer.music.load(MENU_MUSIC)
         _CURRENT_MUSIC_TRACK = 'menu'
         sync_music_volume()
-        pygame.mixer.music.play(loops=-1, fade_ms=fade_ms)
+        pygame.mixer.music.play(loops=-1, fade_ms=0 if global_vars.MUTE else fade_ms)
+        sync_music_volume()
     except Exception:
         pass
 
@@ -395,7 +400,8 @@ def start_battle_music(force_restart=False):
         _CURRENT_MUSIC_TRACK = 'battle_1'
         sync_music_volume()
         pygame.mixer.music.set_endevent(pygame.USEREVENT)
-        pygame.mixer.music.play(loops=0, fade_ms=GAME_FADE_IN)
+        pygame.mixer.music.play(loops=0, fade_ms=0 if global_vars.MUTE else GAME_FADE_IN)
+        sync_music_volume()
     except Exception:
         pass
 
@@ -409,7 +415,8 @@ def advance_battle_music_if_needed():
             pygame.mixer.music.load(GAME_MUSIC_2)
             _CURRENT_MUSIC_TRACK = 'battle_2'
             sync_music_volume()
-            pygame.mixer.music.play(loops=-1, fade_ms=GAME_FADE_IN)
+            pygame.mixer.music.play(loops=-1, fade_ms=0 if global_vars.MUTE else GAME_FADE_IN)
+            sync_music_volume()
         except Exception:
             pass
 
@@ -2017,8 +2024,10 @@ def game(bg=None, net_client=None):
     start_time = pygame.time.get_ticks()
     timer_font = global_vars.get_font(50)  # Timer font
 
-    cube_sound = pygame.mixer.Sound(resource_path('assets/sound effects/wanderer_magician/shine-8-268901 1.mp3'))
-    cube_sound.set_volume(0.8 * global_vars.MAIN_VOLUME) 
+    cube_sound = _DynamicVolumeSound(
+        pygame.mixer.Sound(resource_path('assets/sound effects/wanderer_magician/shine-8-268901 1.mp3')),
+        scale=0.8
+    )
 
     cubes = [
         {'fall': -500, 'x': random.randint(20, int(main.width - 20)), 'color': 'Green', 'image': pygame.image.load(resource_path('assets/icons/hp bonus.png')).convert_alpha(), 'bonus_type': 'health', 'bonus_amount': 10, 'sound': cube_sound},
@@ -2956,7 +2965,7 @@ def pause(mouse_pos, mouse_press, font=None, default_size = ((width * DEFAULT_HE
 
             
 
-pygame.mixer.music.set_volume(0.8 * global_vars.MAIN_VOLUME)
+sync_music_volume()
 
 
 
@@ -4702,8 +4711,8 @@ def settings(in_game=False):
     # ORGANIZED LAYOUT (matches the image perfectly)
     # ================================================================
     # 1. LEFT: MUTE + Volume slider (exactly where it appears in the image)
-    volume_bar_x = width * 0.08          # left side
-    volume_bar_y = height * 0.35
+    volume_bar_x = int(round(width * 0.08))  # left side
+    volume_bar_y = int(round(height * 0.35))
 
     volume_limit = {'min': 100, 'max': 300}
     volume_span = volume_limit['max'] - volume_limit['min']
@@ -4714,6 +4723,7 @@ def settings(in_game=False):
     # Mute button (small square + label above, just like image)
     mute_rect = pygame.Rect(volume_bar_x - 65, volume_bar_y - 10, 40, 40)
     mute_clicked = global_vars.MUTE
+    sync_music_volume()
 
     # Volume bar decor (black background bar)
     volume_bar_decor_rect = pygame.Rect(volume_bar_x - 5, volume_bar_y - 5,
@@ -4847,14 +4857,14 @@ def settings(in_game=False):
             volume_button_rect.x = mouse_pos[0]
             # Clamp volume slider
             if volume_button_rect.x >= volume_bar_x + volume_span:
-                volume_button_rect.x = int(round(volume_bar_x + volume_span))
+                volume_button_rect.x = volume_bar_x + volume_span
             elif volume_button_rect.x <= volume_bar_x:
-                volume_button_rect.x = int(round(volume_bar_x))
+                volume_button_rect.x = volume_bar_x
             # Calculate and apply volume only when dragged so opening Settings never alters volume
             global_vars.MAIN_VOLUME = max(0.0, min(1.0, (volume_button_rect.x - volume_bar_x) / volume_span))
+            sync_music_volume()
 
         volume_bar_rect = pygame.Rect(volume_bar_x, volume_bar_y, max(0, volume_button_rect.x - volume_bar_x), 20)
-        sync_music_volume()
 
         # ====================== BACKGROUND ======================
         Animate_BG.waterfall_rainy_bg.display(screen, speed=50) if not global_vars.SMOOTH_BG else Animate_BG.smooth_waterfall_rainy_bg.display(screen, speed=50)
@@ -4881,7 +4891,7 @@ def settings(in_game=False):
         # Volume percentage
         vol_num_rect = pygame.Rect(volume_bar_x + (volume_limit['max'] - volume_limit['min']) + 30, volume_bar_y - 5, 60, 30)
         pygame.draw.rect(screen, black, vol_num_rect)
-        vol_num = int(global_vars.MAIN_VOLUME * 100) if not mute_clicked else 0
+        vol_num = int(round(global_vars.MAIN_VOLUME * 100)) if not mute_clicked else 0
         vol_num_font = global_vars.get_font(int(height * 0.025))
         vol_num_text = vol_num_font.render(f'{vol_num}%', global_vars.TEXT_ANTI_ALIASING, white)
         vol_num_text_rect = vol_num_text.get_rect(center=vol_num_rect.center)

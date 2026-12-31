@@ -1257,13 +1257,23 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
             enemy._pending_crit_popup = True
             from player import emit_lan_vfx_event
             emit_lan_vfx_event('crit_popup', target_hero=enemy, source_hero=attacker)
+        eff_mana_mult = self.mana_mult
+        if (
+            self.add_mana
+            and is_non_hero_target
+            and attacker is not None
+            and getattr(self, '_source_item_key', None) is None
+        ):
+            nh_mana_scale = getattr(attacker, 'non_hero_mana_refund_scale', None)
+            if nh_mana_scale is not None:
+                eff_mana_mult = self.mana_mult * float(nh_mana_scale)
         try:
             enemy.take_damage(
                 damage_amount,
                 add_mana_to_self=True if self.add_mana else False,
                 enemy=attacker,
                 add_mana_to_enemy=self.add_mana_to_enemy,
-                mana_multiplier=self.mana_mult,
+                mana_multiplier=eff_mana_mult,
                 is_basic_attack=self.is_basic_attack,
             )
         except TypeError:
@@ -1272,7 +1282,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 add_mana_to_self=True if self.add_mana else False,
                 enemy=attacker,
                 add_mana_to_enemy=self.add_mana_to_enemy,
-                mana_multiplier=self.mana_mult,
+                mana_multiplier=eff_mana_mult,
             )
 
         if attacker is not None:
@@ -3019,7 +3029,7 @@ HERO_INFO = { # Agility on display based on total damage around 5-6 seconds, com
     "Fire Knight": f"Strength: 35, Intelligence: 36, Agility: 33, , Trait: 15% Base Health Regen",
     "Wind Hashashin": f"Strength: 36, Intelligence: 40, Agility: 32, , Trait: 15% Mana@Reduction",
     "Water Princess": f"Strength: 37, Intelligence: 48, Agility: 20, , Trait: 20%/25% Delayed Mana@Cost & Reduction",
-    "Forest Ranger": f"Strength: 34, Intelligence: 52, Agility: 30, , Trait: 10% Lifesteal@20% Base Attack Speed@200% Mana as Damage",
+    "Forest Ranger": f"Strength: 34, Intelligence: 52, Agility: 30, , Trait: 10% Lifesteal@20% Base Attack Speed@200% Mana as Damage (25% vs non-heroes)",
     "Yurei": f"Strength: 37, Intelligence: 40, Agility: 33, , Trait: 15% Cooldown Reduction",
     "Chthulu": f"Strength: 37, Intelligence: 40, Agility: 25, , Trait: +10% Str/Int & +5% Agi Scaling",
     "Phantom Assassin": f"Strength: 37, Intelligence: 40, Agility: 34, , Trait: 18% Critical Chance@+85% Critical Damage",

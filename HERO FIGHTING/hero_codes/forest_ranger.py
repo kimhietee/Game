@@ -107,6 +107,7 @@ class Forest_Ranger(Player):
 
         self.mana_refund_multiplier = 2
         self.attack_mana_refund_reduction = 0.5
+        self.non_hero_mana_refund_scale = 0.25  # 25% effectiveness vs non-hero units (50% skills / 25% basic)
 
         # Damage Setup
         self.raw_atk1_dmg = 0

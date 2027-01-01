@@ -420,7 +420,7 @@
             "name": "Slow Burn",
             "is_buff": false,
             "border_mode": "drain",
-            "desc": "Taking 20% of spell damage over 1.5s from independently stacking burns."
+            "desc": "Taking +20% bonus spell damage over 5.0s (ticks every 0.5s; stacks independently)."
           }
         }
       },

@@ -687,10 +687,10 @@ class Enemy(pygame.sprite.Sprite):
         self._stun_source = None
         self.clear_dot_effects()
 
-    def add_slow_burn_stack(self, total_dmg, attacker, now_ms=None):
+    def add_slow_burn_stack(self, total_dmg, attacker, now_ms=None, duration_ms=None, tick_interval_ms=None):
         """Queue an independent non-refreshing Slow Burn stack."""
         from player import add_slow_burn_stack_effect
-        add_slow_burn_stack_effect(self, total_dmg, attacker, now_ms=now_ms)
+        add_slow_burn_stack_effect(self, total_dmg, attacker, now_ms=now_ms, duration_ms=duration_ms, tick_interval_ms=tick_interval_ms)
 
     def stun(self, stunned, x_pos=None, y_pos=None, adjust_y_pos=0, *args, source=None, **kwargs):
         """Knock-up stun until landing again."""

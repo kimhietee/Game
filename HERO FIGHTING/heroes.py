@@ -1239,7 +1239,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         if damage_amount <= 0:
             return 0.0
 
-        # Fire Wizard trait: Slow Burn splits 20% of spell damage into an independent 1.5s DoT
+        # Fire Wizard trait: Slow Burn deals full instant spell damage + 20% bonus DoT over 5.0s (ticks every 0.5s)
         if (
             attacker is not None
             and not is_summon_attacker
@@ -1250,9 +1250,20 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
             and enemy is not attacker
             and hasattr(enemy, 'add_slow_burn_stack')
         ):
-            burn_total = damage_amount * 0.20
-            damage_amount *= 0.80
-            enemy.add_slow_burn_stack(burn_total, attacker, now_ms=now_ms)
+            burn_pct = float(getattr(attacker, 'slow_burn_damage_pct', 0.20))
+            instant_pct = float(getattr(attacker, 'slow_burn_instant_pct', 1.00))
+            burn_dur = int(getattr(attacker, 'slow_burn_duration_ms', 5000))
+            burn_tick = int(getattr(attacker, 'slow_burn_tick_interval_ms', 500))
+            burn_total = damage_amount * burn_pct
+            if instant_pct != 1.0:
+                damage_amount *= instant_pct
+            try:
+                enemy.add_slow_burn_stack(
+                    burn_total, attacker, now_ms=now_ms,
+                    duration_ms=burn_dur, tick_interval_ms=burn_tick,
+                )
+            except TypeError:
+                enemy.add_slow_burn_stack(burn_total, attacker, now_ms=now_ms)
 
         if is_crit:
             enemy._pending_crit_popup = True
@@ -3062,7 +3073,7 @@ def get_hero_display_info(hero_class):
 
 
 HERO_INFO = { # Agility on display based on total damage around 5-6 seconds, compared with data is above forest ranger class
-    "Fire Wizard": f"Strength: 36, Intelligence: 46, Agility: 22, , Trait: 14% Spell Power &@Slow Burn (20% over 1.5s)",
+    "Fire Wizard": f"Strength: 36, Intelligence: 46, Agility: 22, , Trait: +10% Spell Power &@Slow Burn (+20% dmg over 5s)",
     "Wanderer Magician": f"Strength: 37, Intelligence: 36, Agility: 35, , Trait: 20%->30% Mana Regen",
     "Fire Knight": f"Strength: 35, Intelligence: 36, Agility: 33, , Trait: 15% Base Health Regen",
     "Wind Hashashin": f"Strength: 36, Intelligence: 40, Agility: 32, , Trait: 15% Mana@Reduction",

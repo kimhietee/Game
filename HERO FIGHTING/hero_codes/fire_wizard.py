@@ -44,7 +44,13 @@ class Fire_Wizard(Player):
         self.strength = 36
         self.intelligence = 46
         self.agility = 22
+        # Trait: Spell Power + Slow Burn config (edit these directly to rebalance!)
         self.has_slow_burn_trait = True
+        self.spell_power_trait = 0.10             # +10% Spell Power on all spells
+        self.slow_burn_instant_pct = 1.00         # 1.00 = full 100% instant spell damage (set 0.80 to split 80/20)
+        self.slow_burn_damage_pct = 0.20          # +20% bonus Slow Burn damage over slow_burn_duration_ms
+        self.slow_burn_duration_ms = 5000         # Slow Burn duration in ms (5.0s)
+        self.slow_burn_tick_interval_ms = 500     # Slow Burn tick interval in ms (0.5s -> 10 ticks)
         self.cast_animation_speed = 88
 
         self.base_health_regen = 0.0
@@ -109,8 +115,8 @@ class Fire_Wizard(Player):
         self.fire_blast_count = [360, 720, 1080, 1440]  # 4 trailing Fireblast delays (ms after fireball launch)
         self.fire_blast_damage_mult = 0.9
 
-        # Damage Setup (Trait: +14% Spell Power; 80% instant + 20% Slow Burn over 1.5s)
-        dmg_mult = 0.14
+        # Damage Setup (Trait: +10% Spell Power; 100% instant + 20% bonus Slow Burn over 5.0s)
+        dmg_mult = self.spell_power_trait
         self.base_damage = {
             'atk1dmg': (11 * (1 + dmg_mult), 0),
             'atk2dmg': (16 * (1 + dmg_mult), 0),
@@ -306,7 +312,12 @@ class Fire_Wizard(Player):
                 skill_rect=self.special_rect, skill_img=special_icon, mana=0, mana_cost=0, special_skill=True, cooldown=0,
                 skill_name='Activate Special',
                 skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS-1)*100,1)}%', 'green'], 'Move Speed': ['+ 10%', 'green'], 'Duration': ['20s', 'white']},
-                skill_desc='Provides unique buffs and empowered spells.@Trait: +14% Spell Power; spells split 20%@damage into a stacking Slow Burn (1.5s).'
+                skill_desc=(
+                    f'Provides unique buffs and empowered spells.@'
+                    f'Trait: +{int(round(self.spell_power_trait * 100))}% Spell Power; spells deal full damage@'
+                    f'plus +{int(round(self.slow_burn_damage_pct * 100))}% stacking Slow Burn over '
+                    f'{self.slow_burn_duration_ms / 1000:.1f}s (every {self.slow_burn_tick_interval_ms / 1000:.1f}s).'
+                )
             )
         ]
 
@@ -340,7 +351,12 @@ class Fire_Wizard(Player):
                 damage=[self.base_damage['sp_atk4dmg_2nd'][0] + self.base_damage['sp_atk4dmg'][0], self.base_damage['sp_atk4dmg'][1]],
                 skill_name='Fireblast',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red'], 'Distance': ['~620 units', 'green']},
-                skill_desc=f'Launches a massive forward fireball with a burning aura,@leaving {len(self.fire_blast_count)} trailing non-stacking Fireblasts behind it.@Every spell applies +14% Spell Power & Slow Burn.'
+                skill_desc=(
+                    f'Launches a massive forward fireball with a burning aura,@'
+                    f'leaving {len(self.fire_blast_count)} trailing non-stacking Fireblasts behind it.@'
+                    f'Every spell applies +{int(round(self.spell_power_trait * 100))}% Spell Power & '
+                    f'+{int(round(self.slow_burn_damage_pct * 100))}% Slow Burn ({self.slow_burn_duration_ms / 1000:.1f}s).'
+                )
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,

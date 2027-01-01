@@ -272,14 +272,18 @@ def _get_slow_burn_vfx_frames():
     return frames
 
 
-def add_slow_burn_stack_effect(target, total_dmg, attacker=None, now_ms=None):
-    """Apply an independent non-refreshing 1.5s Slow Burn stack (ticks every 0.375s) with 1 shared flame VFX."""
+def add_slow_burn_stack_effect(target, total_dmg, attacker=None, now_ms=None, duration_ms=None, tick_interval_ms=None):
+    """Apply an independent non-refreshing Slow Burn stack (default 5.0s, ticks every 0.5s) with 1 shared flame VFX."""
     if target is None or total_dmg is None or total_dmg <= 0 or (hasattr(target, 'is_dead') and target.is_dead()):
         return
     if hasattr(target, 'is_invulnerable') and target.is_invulnerable():
         return
     if now_ms is None:
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+
+    dur_ms = int(duration_ms if duration_ms is not None else getattr(attacker, 'slow_burn_duration_ms', 5000))
+    tick_ms = max(50, int(tick_interval_ms if tick_interval_ms is not None else getattr(attacker, 'slow_burn_tick_interval_ms', 500)))
+    total_ticks = max(1, int(round(dur_ms / float(tick_ms))))
 
     stacks = getattr(target, '_slow_burn_stacks', None)
     if stacks is None:
@@ -298,9 +302,11 @@ def add_slow_burn_stack_effect(target, total_dmg, attacker=None, now_ms=None):
             'attacker': attacker,
             'attacker_id': att_id,
             'created_ms': int(now_ms),
-            'expires_at': int(now_ms) + 1500,
-            'next_tick': int(now_ms) + 375,
-            'ticks_left': 4,
+            'expires_at': int(now_ms) + dur_ms,
+            'next_tick': int(now_ms) + tick_ms,
+            'tick_interval_ms': tick_ms,
+            'duration_ms': dur_ms,
+            'ticks_left': total_ticks,
             'remaining_dmg': float(total_dmg),
         })
 
@@ -334,7 +340,7 @@ def add_slow_burn_stack_effect(target, total_dmg, attacker=None, now_ms=None):
 
 
 def tick_slow_burn_dot(target):
-    """Process all active Slow Burn stacks on 0.375s ticks (one summed popup/hit per attacker)."""
+    """Process all active Slow Burn stacks on their configured tick interval (default 0.5s; one summed hit per attacker)."""
     if target is None or (hasattr(target, 'is_dead') and target.is_dead()) or getattr(target, 'reviving', False):
         if target is not None:
             target._slow_burn_stacks = []
@@ -358,6 +364,7 @@ def tick_slow_burn_dot(target):
     due_by_attacker = {}
     kept = []
     for st in stacks:
+        tick_step = max(50, int(st.get('tick_interval_ms', 500)))
         while st['ticks_left'] > 0 and st['next_tick'] <= now_ms:
             chunk = st['remaining_dmg'] / st['ticks_left']
             att = st['attacker']
@@ -367,7 +374,7 @@ def tick_slow_burn_dot(target):
             due_by_attacker[aid][1] += chunk
             st['remaining_dmg'] = max(0.0, st['remaining_dmg'] - chunk)
             st['ticks_left'] -= 1
-            st['next_tick'] += 375
+            st['next_tick'] += tick_step
         if st['ticks_left'] > 0 and st['remaining_dmg'] > 1e-6 and now_ms < st['expires_at'] + 100:
             kept.append(st)
 
@@ -3861,9 +3868,12 @@ class Player(pygame.sprite.Sprite):
         """Inflict or refresh Grievous Wounds (+ poison DoT) with a single non-duplicating VFX overlay."""
         apply_grievous_wounds_effect(self, duration_ms=duration_ms, reduction=reduction, dps=dps, attacker=source)
 
-    def add_slow_burn_stack(self, total_dmg, attacker, now_ms=None):
+    def add_slow_burn_stack(self, total_dmg, attacker, now_ms=None, duration_ms=None, tick_interval_ms=None):
         """Queue an independent non-refreshing Slow Burn stack from Fire Wizard spells."""
-        add_slow_burn_stack_effect(self, total_dmg, attacker, now_ms=now_ms)
+        add_slow_burn_stack_effect(
+            self, total_dmg, attacker, now_ms=now_ms,
+            duration_ms=duration_ms, tick_interval_ms=tick_interval_ms,
+        )
 
     def get_trait_mana_regen_mult(self) -> float:
         """Override on heroes with trait multipliers on mana regen (e.g. Wanderer Magician)."""
@@ -5345,9 +5355,10 @@ class Player(pygame.sprite.Sprite):
         if sb_stacks:
             max_exp = max(st['expires_at'] for st in sb_stacks)
             rem_s = max(0.0, (max_exp - now_ms) / 1000.0)
+            sb_max_s = max(0.1, max(float(st.get('duration_ms', 5000)) for st in sb_stacks) / 1000.0)
             sb_name, sb_buff, sb_bmode, sb_desc = get_skill_status_meta(
                 'Fire Wizard', False, 'Slow Burn', 'debuff',
-                'Slow Burn', 'Burning for 20% of spell damage over 1.5s (stacks independently).',
+                'Slow Burn', f'Taking +20% bonus spell damage over {sb_max_s:.1f}s (stacks independently).',
                 fallback_is_buff=False, fallback_border_mode='drain',
             )
             if len(sb_stacks) > 1:
@@ -5357,7 +5368,7 @@ class Player(pygame.sprite.Sprite):
                 'is_buff': sb_buff,
                 'icon': getattr(self, '_slow_burn_icon', None),
                 'remaining_s': None if sb_bmode == 'solid' else rem_s,
-                'max_s': None if sb_bmode == 'solid' else 1.5,
+                'max_s': None if sb_bmode == 'solid' else sb_max_s,
                 'border_mode': sb_bmode,
                 'desc': sb_desc,
             })

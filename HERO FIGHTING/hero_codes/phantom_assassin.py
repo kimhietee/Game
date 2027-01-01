@@ -498,7 +498,7 @@ class Phantom_Assassin(Player):
                 cooldown = self.special_atk1_cooldown, damage=[self.base_damage['atk1dmg'][0] + self.base_damage['atk5dmg'][0], self.base_damage['atk1dmg'][1] + self.base_damage['atk5dmg'][1]],
                 skill_name='Void Slash',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0 , 'red'], 'Distance': [f'{self.void_slash_distance}' + ' units', 'green']},
-                skill_desc=f'Slashes through fabric space, damages@enemies hit in its vicinity. Secondary@slash at {self.secondary_void_slash_raw_delay/1000}s after the first slash.@- Secondary slash damage: {int(self.secondary_void_slash_damage_multiplier*100)}%@- Secondary slash speed: {round(self.secondary_void_slash_speed_multiplier*100, 2)}%'
+                skill_desc=f'Slashes through fabric space, damages@enemies hit in its vicinity. Secondary@slash at {self.secondary_void_slash_raw_delay/1000:.1f}s after the first slash.@- Secondary slash damage: {int(self.secondary_void_slash_damage_multiplier*100)}%@- Secondary slash speed: {round(self.secondary_void_slash_speed_multiplier*100, 1):g}%'
             ),
             Attacks(
                 skill_rect = self.special_skill_2_rect,

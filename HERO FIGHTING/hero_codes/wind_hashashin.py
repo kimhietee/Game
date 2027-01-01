@@ -485,7 +485,7 @@ class Wind_Hashashin(Player):
                     'Damage': [0, 'red'],
                     'Distance': [f'{self.tornado_distance}' + ' units', 'green'],
                 },
-                skill_desc=f'Violently slashes the wind, summoning@a tornado that damages and slows@enemies caught in it.@- Slow: {int(self.tornado_slow*100)}%@- Slow Max Duration: {round(self.tornado_slow_duration/1000, 2)}s'
+                skill_desc=f'Violently slashes the wind, summoning@a tornado that damages and slows@enemies caught in it.@- Slow: {int(self.tornado_slow*100)}%@- Slow Max Duration: {self.tornado_slow_duration/1000:.1f}s'
             ),
             Attacks(
                 skill_rect=self.skill_3_rect,

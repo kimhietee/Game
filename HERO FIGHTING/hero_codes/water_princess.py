@@ -413,7 +413,7 @@ class Water_Princess(Player):
                     'Lv': [1, 'blueviolet'],
                     'Damage': [0, 'red'],
                     'Heal': [round(self.atk1_damage[0] * len(self.atk1), 1), 'green'],
-                    'Delay': [f'{self.calculate_attack_delay(300) / 1000:.2f}s', 'white'],
+                    'Delay': [f'{self.calculate_attack_delay(300) / 1000:.1f}s', 'white'],
                     'Type': ['Burst / Self-Heal', 'white'],
                 },
                 skill_desc=(

@@ -1648,8 +1648,9 @@ def campaign_game(level: int, hero_class, equipped_items_list, selector_ref=None
                 if selector_ref is not None:
                     selector_ref.draw_icon(center_pos=(75, 75), hero_sp=hero1.is_special_active())
                 item_centers = compute_ingame_item_centers(len(hero1.items))
+                _tight_hud = len(hero1.items) > 4
                 for it, cpos in zip(hero1.items, item_centers):
-                    it.draw_icon(cpos, small='smallest', cooldown_y_offset=23)
+                    it.draw_icon(cpos, small='smallest', cooldown_y_offset=23, compact=_tight_hud)
                 screen.blit(main.hp_icon, main.hp_icon_p1_rect)
                 screen.blit(main.mana_icon, main.mana_icon_p1_rect)
                 # Draw status effect badges BEFORE hover tooltips so tooltips never get occluded!

@@ -618,21 +618,21 @@ class Attacks:
             if is_basic and self.hero is not None:
                 self.cooldown = self.hero.calculate_basic_attack_interval()
                 dmg_mult_val = DEFAULT_BASIC_ATK_DMG_BONUS if getattr(self.hero, 'special_active', False) else 1.0
-                self.skill_stats['Damage'] = [round(self.hero.basic_attack_damage * dmg_mult_val * out_mult, 2), 'red']
+                self.skill_stats['Damage'] = [round(self.hero.basic_attack_damage * dmg_mult_val * out_mult, 1), 'red']
                 self.skill_stats['Attack Speed'] = [int(self.hero.calculate_effective_as()), 'white']
 
             for name, value in self.skill_stats.items():
                 if name == 'Damage' and not is_basic:
                     if type(self.skill_stats['Damage']) == list:
-                        self.skill_stats['Damage'][0] = round(self.damage * out_mult, 2)
+                        self.skill_stats['Damage'][0] = round(self.damage * out_mult, 1)
                 elif name == 'Heal':
                     if type(self.skill_stats['Heal']) == list:
-                        self.skill_stats['Heal'][0] = round(self.damage * heal_mult, 2)
+                        self.skill_stats['Heal'][0] = round(self.damage * heal_mult, 1)
                 elif name == 'Mana as Damage':
                     if type(self.skill_stats['Mana as Damage']) == list:
                         if type(self.skill_stats['Mana as Damage'][0]) == str:
                             break
-                        self.skill_stats['Mana as Damage'][0] = round(self.damage * out_mult * self.mana_refund, 2)
+                        self.skill_stats['Mana as Damage'][0] = round(self.damage * out_mult * self.mana_refund, 1)
 
             if self.special_skill:
                 self.skill_stats['Special Cost'] = [f'{MAX_SPECIAL}', 'gold']
@@ -2600,12 +2600,15 @@ class Item:
             if forged_changed:
                 diff = float(val) - float(base_val)
                 dsign = "+" if diff > 0 else ""
+                prec_types = {"hp_regen_flat", "mana_regen_flat", "move_speed_flat"}
                 if is_pct:
                     delta_str = f"{dsign}{round(diff * 100, 1):g}%"
                 elif typ == "venom_dps":
-                    delta_str = f"{dsign}{round(diff, 2):g}/s"
-                else:
+                    delta_str = f"{dsign}{round(diff, 1):g}/s"
+                elif typ in prec_types:
                     delta_str = f"{dsign}{round(diff, 2):g}"
+                else:
+                    delta_str = f"{dsign}{round(diff, 1):g}"
                 entry_val = ((formatted_val, 'forge_up'), (f"({delta_str})", 'forge_gold'))
             else:
                 entry_val = (formatted_val, self._stat_color(typ, val))
@@ -2648,37 +2651,43 @@ class Item:
 
         # Surface tailored Item Forge passive upgrades directly in item tooltips
         if upgrade_rank > 0:
+            rd = getattr(self, 'raw_data', None) or {}
             fm = float(getattr(self, 'forge_flame_dmg_mult', 1.0) or 1.0)
             if fm > 1.001:
                 new_d = round(18.0 * fm, 1)
                 stats['Flame Base Damage'] = ((f"{new_d:g}", 'forge_up'), (f"(+{round(new_d - 18.0, 1):g})", 'forge_gold'))
             rev = getattr(self, 'forge_revive_hp_ratio', None)
             if rev is not None:
+                base_rev_pct = int(round(float(rd.get('revive_hp_ratio', 0.45)) * 100))
                 rev_pct = int(round(float(rev) * 100))
-                if rev_pct > 35:
-                    stats['Revive Health'] = ((f"{rev_pct}%", 'forge_up'), (f"(+{rev_pct - 35}%)", 'forge_gold'))
+                if rev_pct > base_rev_pct:
+                    stats['Revive Health'] = ((f"{rev_pct}%", 'forge_up'), (f"(+{rev_pct - base_rev_pct}%)", 'forge_gold'))
             scm = float(getattr(self, 'forge_shield_cap_mult', 1.0) or 1.0)
             if scm > 1.001:
-                new_cap = round(18.0 * scm, 1)
-                stats['Shield Cap'] = ((f"{new_cap:g}", 'forge_up'), (f"(+{round(new_cap - 18.0, 1):g})", 'forge_gold'))
+                base_scap = float(rd.get('shield_cap', 30.0))
+                new_cap = round(base_scap * scm, 1)
+                stats['Shield Cap'] = ((f"{new_cap:g}", 'forge_up'), (f"(+{round(new_cap - base_scap, 1):g})", 'forge_gold'))
             bcm = float(getattr(self, 'forge_barrier_cap_mult', 1.0) or 1.0)
             if bcm > 1.001:
-                new_bcap = round(20.0 * bcm, 1)
-                stats['Barrier Cap'] = ((f"{new_bcap:g}", 'forge_up'), (f"(+{round(new_bcap - 20.0, 1):g})", 'forge_gold'))
+                base_bcap = float(rd.get('barrier_cap', 30.0))
+                new_bcap = round(base_bcap * bcm, 1)
+                stats['Barrier Cap'] = ((f"{new_bcap:g}", 'forge_up'), (f"(+{round(new_bcap - base_bcap, 1):g})", 'forge_gold'))
             brm = float(getattr(self, 'forge_banner_regen_mult', 1.0) or 1.0)
             if brm > 1.001:
-                new_reg = round(1.2 * brm, 2)
-                stats['Banner Regen'] = ((f"{new_reg:g}/s", 'forge_up'), (f"(+{round(new_reg - 1.2, 2):g}/s)", 'forge_gold'))
+                base_reg = float(rd.get('banner_regen_rate', 2.0))
+                new_reg = round(base_reg * brm, 1)
+                stats['Banner Regen'] = ((f"{new_reg:g}/s", 'forge_up'), (f"(+{round(new_reg - base_reg, 1):g}/s)", 'forge_gold'))
             bdel = getattr(self, 'forge_banner_delay', None)
-            if bdel is not None and float(bdel) < 5.99:
-                stats['Banner Delay'] = ((f"{float(bdel):g}s", 'forge_up'), (f"(-{round(6.0 - float(bdel), 1):g}s)", 'forge_gold'))
+            base_del = float(rd.get('banner_ooc_delay', 5.0))
+            if bdel is not None and float(bdel) < base_del - 0.01:
+                stats['Banner Delay'] = ((f"{float(bdel):g}s", 'forge_up'), (f"(-{round(base_del - float(bdel), 1):g}s)", 'forge_gold'))
             tfc = getattr(self, 'forge_titans_boss_cap', None)
             if tfc is not None and float(tfc) > 5.01:
-                stats['Non-Hero Dmg Cap'] = ((f"{float(tfc):g}", 'forge_up'), (f"(+{round(float(tfc) - 5.0, 1):g})", 'forge_gold'))
+                stats['Non-Hero Dmg Cap'] = ((f"{round(float(tfc), 1):g}", 'forge_up'), (f"(+{round(float(tfc) - 5.0, 1):g})", 'forge_gold'))
 
         return stats
 
-    def draw_icon(self, center_pos, small=False, hero_sp=False, cooldown_y_offset=30):
+    def draw_icon(self, center_pos, small=False, hero_sp=False, cooldown_y_offset=30, compact=False):
         """
         Draw item icon with cooldown display for equipped items.
         """
@@ -2700,14 +2709,13 @@ class Item:
             pygame.draw.rect(screen, (18, 16, 22), br)
             screen.blit(rs, (br.x + 2, br.y + 1))
 
-        # Display cooldown if applicable
+        # Display cooldown if applicable (plain number without 's', full font size 15 unless crowded Campaign >4 slots)
         if hasattr(self, 'cooldown') and self.cooldown > 0 and not global_vars.PAUSED:
             current_time = pygame.time.get_ticks() / 1000 - global_vars.PAUSED_TOTAL_DURATION / 1000
             remaining = self.cooldown - (current_time - self.last_used)
-            compact = (small == 'smallest')
-            font = global_vars.get_font(10 if compact else 15)
+            font = global_vars.get_font(12 if compact else 15)
             if remaining > 0:
-                lbl = f"{math.ceil(remaining)}s" if compact else f"{math.ceil(remaining)}"
+                lbl = f"{math.ceil(remaining)}"
                 text = font.render(lbl, global_vars.TEXT_ANTI_ALIASING, red)
             else:
                 lbl = "RDY" if compact else "ready"
@@ -3008,7 +3016,7 @@ def build_hero_display_cache():
             'Mana Regeneration': (round(mana_regen + int_val * 0.05, 2), 'cyan'),
             'Attack Speed': (atk_spd, 'white'),
             'Base Attack Time': (f"{atk_time // 100 / 10}s", 'white'),
-            'Attack Damage': (round(basic_damage, 2), 'red'),
+            'Attack Damage': (round(basic_damage, 1), 'red'),
         }
 
         HERO_DISPLAY_CACHE[hero_name] = (stats, "Trait:@" + trait_text, hero_icon)

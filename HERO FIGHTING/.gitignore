@@ -7,3 +7,4 @@ dist/
 *.toc
 server_logs*.txt
 archive/
+ai_models/

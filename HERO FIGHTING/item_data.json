@@ -5,91 +5,91 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_15.png",
       "bonus_type": ["dmg_return_per", "hp_flat"],
-      "bonus_value": [0.16, 12.0],
-      "description": "Returns 16% of damage taken to the attacker."
+      "bonus_value": [0.20, 12.0],
+      "description": "Returns 20% of damage taken to the attacker."
     },
     {
       "name": "War Helmet",
       "category": "normal",
       "image_path": "assets/item icons/in use/Icons_40.png",
       "bonus_type": ["str_per", "str_flat", "hp_regen_per"],
-      "bonus_value": [0.10, 5.0, 0.10]
+      "bonus_value": [0.1, 4.0, 0.08]
     },
     {
       "name": "Tough Stone",
       "category": "normal",
       "image_path": "assets/item icons/in use/Icons_14.png",
       "bonus_type": ["dmg_reduce_per", "hp_flat", "move_speed_per"],
-      "bonus_value": [0.12, 6.0, -0.10],
-      "description": "Reduces incoming damage by 12%@(total DR soft-capped above 12%, max 25%@in PvP) and lowers movement speed by 10%."
+      "bonus_value": [0.20, 10.0, -0.10],
+      "description": "Reduces incoming damage by 20%@(total DR soft-capped above 20%, max 40%@in PvP) but lowers movement speed."
     },
     {
       "name": "Undead Marrow",
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_40.png",
-      "bonus_type": ["lifesteal_per", "atk_flat", "atk_speed_flat"],
-      "bonus_value": [0.22, 1.0, 10.0],
-      "description": "Heals for 22% of basic attack damage dealt@(20% effective vs non-heroes)."
+      "bonus_type": ["lifesteal_per", "atk_flat"],
+      "bonus_value": [0.25, 0.6],
+      "description": "Heals for 25% of basic attack damage dealt@(20% effective vs non-heroes)."
     },
     {
       "name": "Enchanted Bracelet",
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_39.png",
-      "bonus_type": ["spell_lifesteal_per", "int_flat", "spell_power_per"],
-      "bonus_value": [0.15, 4.0, 0.06],
-      "description": "Heals for 15% of spell damage dealt@(20% effective vs non-heroes)."
+      "bonus_type": ["spell_lifesteal_per", "int_flat"],
+      "bonus_value": [0.20, 4.0],
+      "description": "Heals for 20% of spell damage dealt@(20% effective vs non-heroes)."
     },
     {
       "name": "Vitality Booster",
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_23.png",
       "bonus_type": ["hp_per", "hp_flat", "hp_regen_flat"],
-      "bonus_value": [0.22, 8.0, 0.2]
+      "bonus_value": [0.20, 5.0, 0.3]
     },
     {
       "name": "Mysterious Mushroom",
       "category": "normal",
       "image_path": "assets/item icons/in use/Icons_08.png",
       "bonus_type": ["outgoing_damage_per", "dmg_increase_per"],
-      "bonus_value": [0.25, 0.14],
-      "description": "Amplifies all hero damage dealt by 25%,@but increases damage taken by 14%."
+      "bonus_value": [0.25, 0.20],
+      "description": "Amplifies all hero damage dealt by 25%,@but increases damage taken by 20%."
     },
     {
       "name": "Cheese",
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_12.png",
-      "bonus_type": ["sp_increase_per", "sp_duration_per", "outgoing_damage_per"],
-      "bonus_value": [0.80, 0.25, 0.05],
-      "description": "Special meter fills 80% faster,@drains 25% slower, and grants +5% outgoing damage."
+      "bonus_type": ["sp_increase_per", "sp_duration_per"],
+      "bonus_value": [0.60, 0.20],
+      "description": "Special meter fills 60% faster@and drains 20% slower."
     },
     {
       "name": "Crimson Hearthstone",
       "category": "normal",
       "image_path": "assets/item icons/gems/Icons_15.png",
       "bonus_type": ["hp_flat", "dmg_reduce_per", "hp_regen_per"],
-      "bonus_value": [12.0, 0.05, 0.05]
+      "bonus_value": [15.0, 0.07, 0.07]
     },
     {
       "name": "Azure Myststone",
       "category": "normal",
       "image_path": "assets/item icons/gems/Icons_11.png",
       "bonus_type": ["mana_flat", "spell_lifesteal_per", "spell_power_per"],
-      "bonus_value": [30.0, 0.08, 0.12]
+      "bonus_value": [35.0, 0.10, 0.10]
     },
     {
       "name": "Verdant Fury",
       "category": "normal",
       "image_path": "assets/item icons/gems/Icons_03.png",
       "bonus_type": ["atk_speed_per", "move_speed_per", "agi_flat"],
-      "bonus_value": [0.18, 0.10, 5.0]
+      "bonus_value": [0.15, 0.08, 4.0]
     },
     {
       "name": "Venom Vial",
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
       "bonus_type": ["grievous_wounds", "venom_dps"],
-      "bonus_value": [0.50, 2.5],
-      "description": "Basic attacks inflict Grievous Wounds for 4s,@cutting enemy healing & regen by 50% and@dealing 2.5 damage/sec (10 total; refreshes on hit)."
+      "bonus_value": [0.50, 2.0],
+      "description": "Basic attacks inflict Grievous Wounds for 4s,@cutting enemy healing & regen by 50% and@dealing 2 damage/sec (8 total; refreshes on hit)."
     },
     {
       "name": "Energy Booster",
@@ -111,8 +111,8 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_21.png",
       "bonus_type": ["mana_burn_flat", "mana_burn_flat_dmg_per", "atk_speed_flat"],
-      "bonus_value": [7, 0.35, 14.0],
-      "description": "Burns 7 mana per basic attack hit@and deals 35% of actual mana burned@as bonus damage.",
+      "bonus_value": [6, 0.30, 10.0],
+      "description": "Burns 6 mana per basic attack hit@and deals 30% of actual mana burned@as bonus damage.",
       "attack_frames": "assets\\attacks\\phantom assassin\\cool x slash.png",
       "attack_count": "mana_leech_count",
       "attack_frame_duration": 28,
@@ -126,8 +126,8 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_24.png",
       "bonus_type": ["spell_power_per"],
-      "bonus_value": [0.22],
-      "description": "Increases skill damage, healing,@and Burning Fury damage by 22%."
+      "bonus_value": [0.20],
+      "description": "Increases skill damage, healing,@and Burning Fury damage by 20%."
     },
     {
       "name": "Red Crystal",
@@ -157,8 +157,8 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_35.png",
       "bonus_type": ["hp_per", "heal_received_per", "outgoing_damage_per"],
-      "bonus_value": [-0.12, 0.10, 0.16],
-      "description": "Sacrifices 12% Max HP for +10% Healing@Received and +16% Outgoing Damage."
+      "bonus_value": [-0.15, 0.12, 0.12],
+      "description": "Sacrifices 15% Max HP for +12% Healing@Received and +12% Outgoing Damage."
     },
     {
       "name": "Emblem Amulet",
@@ -172,14 +172,14 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_41.png",
       "bonus_type": ["hp_regen_flat", "mana_regen_flat", "hp_regen_per", "mana_regen_per"],
-      "bonus_value": [0.3, 0.6, 0.12, 0.15]
+      "bonus_value": [0.5, 0.5, 0.18, 0.18]
     },
     {
       "name": "Old Axe",
       "category": "normal",
       "image_path": "assets/item icons/in use/Icons_09.png",
-      "bonus_type": ["atk_per", "atk_flat", "agi_flat"],
-      "bonus_value": [0.25, 0.8, 4.0]
+      "bonus_type": ["atk_per", "hp_flat", "agi_flat"],
+      "bonus_value": [0.18, 8.0, 2.0]
     },
     {
       "name": "Spirit Feather",
@@ -193,7 +193,7 @@
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_23.png",
       "bonus_type": ["atk_flat", "atk_speed_flat", "str_flat"],
-      "bonus_value": [1.5, 20.0, 2.0]
+      "bonus_value": [1.2, 18.0, 2.0]
     },
     {
       "name": "Flower Locket",
@@ -214,8 +214,8 @@
       "category": "normal",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_27.png",
       "bonus_type": ["crit_chance_per", "crit_dmg_per", "atk_flat"],
-      "bonus_value": [0.22, 0.95, 0.8],
-      "description": "Grants basic attacks a 22% chance@to deal +95% critical damage."
+      "bonus_value": [0.20, 0.90, 0.5],
+      "description": "Grants basic attacks a 20% chance@to deal +90% critical damage."
     },
     {
       "name": "Burning Fury",
@@ -239,9 +239,9 @@
       "category": "passive",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_04.png",
       "bonus_type": ["heal_when_low", "all_stats_flat"],
-      "bonus_value": [0.85, 2],
-      "description": "When HP drops to 30% or below (even lethal@burst), restores 0.85x Strength smoothly@over 5s. Cooldown: 55s",
-      "cooldown": 55,
+      "bonus_value": [1.2, 3],
+      "description": "When HP drops to 30% or below (even lethal@burst), restores 1.2x Strength smoothly@over 5s. Cooldown: 50s",
+      "cooldown": 50,
       "attack_frames": "assets/attacks_item/Last Breath/image_",
       "attack_count": 8,
       "attack_frame_duration": 125,
@@ -257,11 +257,11 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_35.png",
       "bonus_type": ["immortality", "mana_flat", "mana_regen_flat"],
       "bonus_value": [1, 10, 0.15],
-      "description": "On lethal hit, invulnerable for 5s (4s revive@+ 1s grace), fast-recovering to 35% Max HP@during the reverse anim. Cooldown: 120s",
+      "description": "On lethal hit, invulnerable for 6s (5s revive@+ 1s grace), fast-recovering to 45% Max HP@during the reverse anim. Cooldown: 120s",
       "cooldown": 120,
       "attack_frames": "assets\\attacks_item\\Immortality Elixir\\activation_frames.PNG",
       "attack_count": "immortality_count",
-      "attack_frame_duration": 80,
+      "attack_frame_duration": 100,
       "attack_repeat": 1,
       "starts_at_zero": true,
       "size": 0.7,
@@ -273,9 +273,9 @@
       "category": "passive",
       "image_path": "assets/item icons/2 Icons with back/Icons_34.png",
       "bonus_type": ["temp_hp_increase", "dmg_reduce_per", "hp_regen_flat"],
-      "bonus_value": [6, 0.03, 0.08],
-      "description": "Grants +6 Temp HP every 13s even in combat@(5s initial delay, capped at 18 Wrench shield).@Cooldown: 13s",
-      "cooldown": 13,
+      "bonus_value": [10, 0.05, 0.2],
+      "description": "Grants +10 Temp HP every 10s even in combat@(5s initial delay, capped at 30 Wrench shield).@Cooldown: 10s",
+      "cooldown": 10,
       "attack_frames": "assets\\attacks_item\\Wrench of Protection\\activation_frames.PNG",
       "attack_count": "temp_hp_count",
       "attack_frame_duration": 66.66,
@@ -290,9 +290,9 @@
       "category": "passive",
       "image_path": "assets/item icons/in use/Icons_30.png",
       "bonus_type": ["elixir_restore_hp", "elixir_restore_mana", "heal_received_per", "mana_restore_per"],
-      "bonus_value": [4, 12, 0.08, 0.08],
-      "description": "Passive (10s CD): Restores 4 HP and 12 Mana.@Amplifies active Healing & Mana Restoration by +8%@(does not boost passive HP regen).",
-      "cooldown": 10,
+      "bonus_value": [8, 15, 0.20, 0.20],
+      "description": "Passive (5s CD): Restores 8 HP and 15 Mana.@Amplifies all Healing & Mana Restoration by +20%@(stacks with other restoration items & Elixir itself).",
+      "cooldown": 5,
       "attack_frames": "assets\\attacks\\water princess\\sp_atk3.PNG",
       "attack_count": "elixir_count",
       "attack_frame_duration": 38,
@@ -306,10 +306,10 @@
       "category": "passive",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_10.png",
       "bonus_type": ["unbound_shackle", "hp_flat", "move_speed_flat"],
-      "bonus_value": [1.5, 6.0, 0.1],
-      "description": "Passive (20s CD): When hit by a Movement Disable@(Freeze, Stun, Slow, Root), become damage@immune for 1.5s while dealing 0% damage.",
-      "cooldown": 20,
-      "attack_frames": "assets/attacks/unused/starcaller/Frames/Starcaller_spell_3_frame_",
+      "bonus_value": [2.0, 8.0, 0.1],
+      "description": "Passive (15s CD): When hit by a Movement Disable@(Freeze, Stun, Slow, Root), become damage@immune for 2s while dealing 0% damage.",
+      "cooldown": 15,
+      "attack_frames": "assets/attgoiacks/unused/starcaller/Frames/Starcaller_spell_3_frame_",
       "attack_count": 15,
       "attack_frame_duration": 66.67,
       "attack_repeat": 2,
@@ -322,18 +322,18 @@
       "category": "passive",
       "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
       "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
-      "bonus_value": [6.0, 14.0, 6.0],
-      "description": "Starts with 20 Temp HP (6 static + 14 Banner).@After 6s out of combat, Banner shield@regenerates at +1.2/s up to 14. Cooldown: 6s",
-      "cooldown": 6
+      "bonus_value": [10.0, 20.0, 10.0],
+      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20. Cooldown: 5s",
+      "cooldown": 5
     },
     {
       "name": "Crimson Orb",
       "category": "passive",
       "image_path": "assets/item icons/in use/Icons_22.png",
       "bonus_type": ["physical_barrier_increase", "str_flat", "hp_flat", "hp_regen_flat"],
-      "bonus_value": [10, 1.0, 5.0, 0.05],
-      "description": "Grants +10 Physical Barrier every 12s@(5s initial delay, capped at 20 shield;@absorbs basic attack damage). Cooldown: 12s",
-      "cooldown": 12,
+      "bonus_value": [15, 1.0, 8.0, 0.08],
+      "description": "Grants +15 Physical Barrier every 10s@(5s initial delay, capped at 30 shield;@absorbs basic attack damage). Cooldown: 10s",
+      "cooldown": 10,
       "attack_frames": "assets\\attacks\\water princess\\3.PNG",
       "attack_count": "orb_barrier_count",
       "attack_frame_duration": 32,
@@ -348,9 +348,9 @@
       "category": "passive",
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_42.png",
       "bonus_type": ["spell_barrier_increase", "int_flat", "mana_flat", "mana_regen_flat"],
-      "bonus_value": [10, 2.0, 10.0, 0.08],
-      "description": "Grants +10 Spell Barrier every 12s@(5s initial delay, capped at 20 shield;@absorbs skill & spell damage). Cooldown: 12s",
-      "cooldown": 12,
+      "bonus_value": [15, 2.0, 12.0, 0.1],
+      "description": "Grants +15 Spell Barrier every 10s@(5s initial delay, capped at 30 shield;@absorbs skill & spell damage). Cooldown: 10s",
+      "cooldown": 10,
       "attack_frames": "assets\\attacks\\water princess\\3.PNG",
       "attack_count": "orb_barrier_count",
       "attack_frame_duration": 32,
@@ -365,8 +365,8 @@
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_04.png",
       "bonus_type": ["shatter_cleaver", "dr_pierce_per", "shatter_cleaver_base"],
-      "bonus_value": [0.45, 0.45, 0.12],
-      "description": "Ignores 45% of enemy Damage Reduction.@Deals +45% bonus damage (attacks & spells)@vs shielded targets (Temp HP/Barrier > 0),@or +12% base damage.",
+      "bonus_value": [0.40, 0.35, 0.10],
+      "description": "Ignores 35% of enemy Damage Reduction.@Deals +40% bonus damage (attacks & spells)@vs shielded targets (Temp HP/Barrier > 0),@or +10% base damage.",
       "attack_frames": "assets\\attacks\\water princess\\unused\\explode.PNG",
       "attack_count": "siegebreaker_count",
       "attack_frame_duration": 28,
@@ -380,8 +380,8 @@
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_21.png",
       "bonus_type": ["disable_guard", "hp_flat", "hp_regen_flat"],
-      "bonus_value": [1, 12.0, 0.05],
-      "description": "Disable Guard: Reduces incoming damage while@disabled (Silence 6%, Slow 8%, Root 12%,@Freeze/Stun 16%; respects 25% total DR cap).",
+      "bonus_value": [1, 16.0, 0.08],
+      "description": "Disable Guard: Reduces incoming damage while@disabled (Silence 8%, Slow 10%, Root 15%,@Freeze/Stun 20%; respects 40% total DR cap).",
       "attack_frames": "assets\\attacks_item\\Wrench of Protection\\activation_frames.PNG",
       "attack_count": "iron_bulwark_count",
       "attack_frame_duration": 24,
@@ -396,8 +396,8 @@
       "category": "normal",
       "image_path": "assets/item icons/2 Icons with back/Icons_37.png",
       "bonus_type": ["max_hp_on_hit", "atk_speed_flat", "agi_flat"],
-      "bonus_value": [0.022, 10.0, 3.0],
-      "description": "Basic attacks deal bonus damage equal to@2.2% of target Max HP (max 5 vs non-heroes).",
+      "bonus_value": [0.015, 5.0, 2.0],
+      "description": "Basic attacks deal bonus damage equal to@1.5% of target Max HP (max 5 vs non-heroes).",
       "attack_frames": "assets\\attacks\\phantom assassin\\x slash.PNG",
       "attack_count": "titans_fang_count",
       "attack_frame_duration": 30,

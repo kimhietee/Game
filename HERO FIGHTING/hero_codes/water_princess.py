@@ -79,7 +79,7 @@ class Water_Princess(Player):
         self.special_instance = [round(m * sp_mult_atk, 2) for m in self.atk_instance]
 
         # Costs & Cooldowns (Trait: Delayed mana drain with 20% reduction; 25% in Special mode)
-        self.atk1_mana_cost = 80
+        self.atk1_mana_cost = 100
         self.atk2_mana_cost = 160
         self.atk3_mana_cost = 200
         self.sp_mana_cost = 240
@@ -90,7 +90,7 @@ class Water_Princess(Player):
         self.sp_cooldown = 52000
 
         # Raw Damage & Frame Count Setup
-        self.raw_atk1_dmg = 6
+        self.raw_atk1_dmg = 10
         self.raw_atk1_dmg_2nd = 15
         self.raw_atk2_dmg = 24
         self.raw_atk2_dmg_2nd = 10

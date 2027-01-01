@@ -127,7 +127,7 @@ HERO_SKILL_META: Dict[str, Dict] = {
             (0.0, 200.0, "heal"),      # S1 Aqua Mend (burst + 3s heal spring)
             (0.0, 680.0, "damage"),    # S2 Monsoon Torrent
             (0.0, 1400.0, "heal"),     # S3 Tidal Blessing (big heal)
-            (0.0, 240.0, "cc"),        # S4 Leviathan's Vortex (2s freeze + burst)
+            (0.0, 240.0, "cc"),        # S4 Leviathan's Vortex (3.5s freeze + burst)
         ],
         "sp_skills": [
             (0.0, 260.0, "damage"),    # SP1 Glacial Surge

@@ -273,7 +273,7 @@ _FALLBACK_UPGRADES_CONFIG = {
         "volatile_types": [
             "crit_chance_per", "crit_dmg_per", "lifesteal_per", "spell_lifesteal_per",
             "execute_basic_atk", "outgoing_damage_per", "cd_reduce_per", "mana_reduce_per",
-            "dmg_reduce_per", "max_hp_on_hit", "dr_pierce_per", "shatter_cleaver",
+            "dmg_reduce_per", "armor_per", "magic_resist_per", "max_hp_on_hit", "dr_pierce_per", "shatter_cleaver",
             "shatter_cleaver_base", "heal_received_per", "mana_restore_per",
         ],
         "spell_types": ["spell_power_per", "spell_dmg_per"],

@@ -5063,6 +5063,20 @@ class Player(pygame.sprite.Sprite):
                 dr_txt += " (Max)"
             item_rows.append((dr_icon, 'Damage Reduction', dr_txt, 'green'))
 
+        armor_val = float(getattr(self, 'armor_per', 0.0))
+        if armor_val > 0.001:
+            armor_txt = f"{_fmt_num(armor_val * 100, 1)}%"
+            if armor_val >= max_dr - 0.001:
+                armor_txt += " (Max)"
+            item_rows.append((_icon_for('armor_per'), 'Armor', armor_txt, 'gold'))
+
+        mr_val = float(getattr(self, 'magic_resist_per', 0.0))
+        if mr_val > 0.001:
+            mr_txt = f"{_fmt_num(mr_val * 100, 1)}%"
+            if mr_val >= max_dr - 0.001:
+                mr_txt += " (Max)"
+            item_rows.append((_icon_for('magic_resist_per'), 'Magic Resistance', mr_txt, 'cyan'))
+
         if float(getattr(self, 'damage_return', 0.0)) > 0.001:
             item_rows.append((_icon_for('dmg_return_per'), 'Damage Return', f"{_fmt_num(self.damage_return * 100, 1)}%", 'red'))
 

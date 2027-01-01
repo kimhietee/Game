@@ -126,7 +126,7 @@ class MLBotTests(unittest.TestCase):
             mpath = os.path.join(tmpdir, "item_model.npz")
             spath = os.path.join(tmpdir, "item_stats.json")
             itemizer = MLItemizer(model_path=mpath, stats_path=spath)
-            self.assertEqual(len(load_item_catalog()), 41)
+            self.assertEqual(len(load_item_catalog()), 43)
 
             # 1. Counter heavy healing (Water Princess + lifesteal/Elixir/Last Breath) -> Venom Vial
             picks_heal, reason_heal = itemizer.select_items(

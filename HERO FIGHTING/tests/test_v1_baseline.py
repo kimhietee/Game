@@ -976,12 +976,39 @@ class BaselineVerificationTests(unittest.TestCase):
         from unittest.mock import patch
         import pygame
 
-        # 1. All 41 items loaded & categorized (9 passive items including Crimson/Arcane Orbs, 32 normal items)
-        self.assertEqual(len(heroes.items), 41)
+        # 1. All 43 items loaded & categorized (9 passive items including Crimson/Arcane Orbs, 34 normal items)
+        self.assertEqual(len(heroes.items), 43)
         passive_items = [it for it in heroes.items if it.category == "passive"]
         normal_items = [it for it in heroes.items if it.category == "normal"]
         self.assertEqual(len(passive_items), 9)
-        self.assertEqual(len(normal_items), 32)
+        self.assertEqual(len(normal_items), 34)
+        # Verify Armor & Magic Resistance item tooltips and typed damage mitigation
+        sm_item = next(it for it in heroes.items if it.name == "Scale Mail")
+        sr_item = next(it for it in heroes.items if it.name == "Spellward Ring")
+        self.assertIn("Armor", sm_item.generate_tooltip_stats())
+        self.assertIn("Magic Resistance", sr_item.generate_tooltip_stats())
+        arm_h = heroes.Fire_Wizard(1, [])
+        arm_h.items = heroes.get_items_by_names(["Scale Mail", "War Helmet"])
+        arm_h.apply_item_bonuses()
+        self.assertAlmostEqual(arm_h.armor_per, 0.30, places=3)
+        self.assertAlmostEqual(arm_h.magic_resist_per, 0.0, places=3)
+        hp_a = arm_h.health
+        arm_h.take_damage(100.0, is_basic_attack=True)
+        self.assertAlmostEqual(hp_a - arm_h.health, 70.0, places=2)
+        hp_a2 = arm_h.health
+        arm_h.take_damage(100.0, is_basic_attack=False)
+        self.assertAlmostEqual(hp_a2 - arm_h.health, 100.0, places=2)
+        mr_h = heroes.Fire_Wizard(1, [])
+        mr_h.items = heroes.get_items_by_names(["Spellward Ring", "Emblem Amulet"])
+        mr_h.apply_item_bonuses()
+        self.assertAlmostEqual(mr_h.magic_resist_per, 0.30, places=3)
+        self.assertAlmostEqual(mr_h.armor_per, 0.0, places=3)
+        hp_m = mr_h.health
+        mr_h.take_damage(100.0, is_basic_attack=False)
+        self.assertAlmostEqual(hp_m - mr_h.health, 70.0, places=2)
+        hp_m2 = mr_h.health
+        mr_h.take_damage(100.0, is_basic_attack=True)
+        self.assertAlmostEqual(hp_m2 - mr_h.health, 100.0, places=2)
         banner = next(it for it in heroes.items if it.name == "Unwavering Banner")
         self.assertEqual(banner.category, "passive")
         self.assertEqual(banner.cooldown, 6)

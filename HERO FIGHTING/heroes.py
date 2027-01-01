@@ -1073,6 +1073,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 )
                 has_dr = (
                     getattr(enemy, 'damage_reduce', 0.0) > 0.0
+                    or (self.is_basic_attack and getattr(enemy, 'armor_per', 0.0) > 0.0)
+                    or ((not self.is_basic_attack) and getattr(enemy, 'magic_resist_per', 0.0) > 0.0)
                     or (hasattr(enemy, '_get_disable_guard_dr') and enemy._get_disable_guard_dr() > 0.0)
                 )
                 damage_amount *= (1.0 + (shatter_s if has_shield else shatter_u))
@@ -2446,6 +2448,8 @@ class Item:
 
             # Defensive / Utility / Special
             "dmg_reduce_per": "Damage Reduction",
+            "armor_per": "Armor",
+            "magic_resist_per": "Magic Resistance",
             "dmg_increase_per": "Damage Taken Increase",
             "dmg_return_per": "Damage Return",
             "lifesteal_per": "Lifesteal",
@@ -2500,7 +2504,7 @@ class Item:
         if typ in ("heal_when_low", "immortality", "temp_hp_increase", "spawn_flame",
                    "unbound_shackle", "physical_barrier_increase", "spell_barrier_increase"):
             return 'electric_cyan' if self.category == 'active' else 'light_magenta'
-        if typ in ("extra_temp_hp", "banner_temp_hp"):
+        if typ in ("extra_temp_hp", "banner_temp_hp", "armor_per"):
             return 'gold'
         if typ == "spell_barrier_flat":
             return 'magic_blue'
@@ -2512,7 +2516,7 @@ class Item:
             return 'red'
         if typ in ("mana_per", "mana_flat", "mana_regen_per", "mana_regen_flat", "mana_refund_per",
                    "mana_reduce_per", "mana_restore_per", "int_per", "int_flat", "spell_power_per", "spell_dmg_per", "cd_reduce_per",
-                   "sp_increase_per", "sp_duration_per", "spell_lifesteal_per"):
+                   "sp_increase_per", "sp_duration_per", "spell_lifesteal_per", "magic_resist_per"):
             return 'cyan'
         if typ in ("crit_chance_per", "crit_dmg_per", "shatter_cleaver", "shatter_cleaver_base",
                    "dr_pierce_per", "execute_basic_atk", "disable_guard"):
@@ -2574,6 +2578,8 @@ class Item:
             "physical_barrier_flat": "Physical Barrier",
             "spell_barrier_flat": "Spell Barrier",
             "dmg_reduce_per": "Damage Reduction",
+            "armor_per": "Armor",
+            "magic_resist_per": "Magic Resistance",
             "dmg_increase_per": "Damage Taken",
             "dmg_return_per": "Damage Return",
             "lifesteal_per": "Lifesteal",

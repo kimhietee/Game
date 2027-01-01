@@ -421,8 +421,12 @@ def encode_item_dict(item_dict: Dict) -> np.ndarray:
     v[14] = (info.get("move_speed_per", 0.0) / 0.10) + (info.get("move_speed_flat", 0.0) / 0.22)
     # 15: special_power
     v[15] = (info.get("sp_increase_per", 0.0) / 0.60) * 0.7 + (info.get("sp_duration_per", 0.0) / 0.20) * 0.3
-    # 16: dmg_reduce
-    v[16] = info.get("dmg_reduce_per", 0.0) / 0.20
+    # 16: dmg_reduce (universal DR + partial contribution from typed Armor / Magic Resistance)
+    v[16] = (
+        info.get("dmg_reduce_per", 0.0) / 0.20
+        + 0.45 * (info.get("armor_per", 0.0) / 0.22)
+        + 0.45 * (info.get("magic_resist_per", 0.0) / 0.22)
+    )
     # 17: dmg_taken_risk
     v[17] = (info.get("dmg_increase_per", 0.0) / 0.20) + (max(0.0, -hp_per) / 0.15)
     # 18: dmg_return
@@ -433,10 +437,10 @@ def encode_item_dict(item_dict: Dict) -> np.ndarray:
         + info.get("banner_temp_hp", 0.0)
         + info.get("temp_hp_increase", 0.0) * 2.5
     ) / 30.0
-    # 20: barrier_phys
-    v[20] = info.get("physical_barrier_increase", 0.0) / 15.0
-    # 21: barrier_spell
-    v[21] = info.get("spell_barrier_increase", 0.0) / 15.0
+    # 20: barrier_phys / anti-physical defense (Physical Barrier + Armor)
+    v[20] = (info.get("physical_barrier_increase", 0.0) / 15.0) + (info.get("armor_per", 0.0) / 0.22)
+    # 21: barrier_spell / anti-spell defense (Spell Barrier + Magic Resistance)
+    v[21] = (info.get("spell_barrier_increase", 0.0) / 15.0) + (info.get("magic_resist_per", 0.0) / 0.22)
     # 22: anti_heal
     v[22] = (info.get("grievous_wounds", 0.0) / 0.50) * 0.8 + (info.get("venom_dps", 0.0) / 2.0) * 0.2
     # 23: anti_shield_dr

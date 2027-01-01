@@ -634,9 +634,9 @@ class MLItemizer:
                 tags.append(f"{name} (anti-CC)")
             elif name == "Titan's Fang" and threats["tank_hp"] > 0.40:
                 tags.append("Titan's Fang (anti-tank)")
-            elif name == "Arcane Orb" and threats["spell"] > 0.40:
-                tags.append("Arcane Orb (anti-spell)")
-            elif name in ("Crimson Orb", "Curse of Warlord") and threats["phys"] > 0.40:
+            elif name in ("Arcane Orb", "Spellward Ring") and threats["spell"] > 0.40:
+                tags.append(f"{name} (anti-spell)")
+            elif name in ("Crimson Orb", "Curse of Warlord", "Scale Mail") and threats["phys"] > 0.40:
                 tags.append(f"{name} (anti-phys)")
             elif name == "Mana Leech" and threats["mana_vuln"] > 0.35:
                 tags.append("Mana Leech (mana burn)")

@@ -241,7 +241,7 @@ def get_item_forge_config() -> dict:
     forge.setdefault("volatile_types", [
         "crit_chance_per", "crit_dmg_per", "lifesteal_per", "spell_lifesteal_per",
         "execute_basic_atk", "outgoing_damage_per", "cd_reduce_per", "mana_reduce_per",
-        "dmg_reduce_per", "max_hp_on_hit", "dr_pierce_per", "shatter_cleaver",
+        "dmg_reduce_per", "armor_per", "magic_resist_per", "max_hp_on_hit", "dr_pierce_per", "shatter_cleaver",
         "shatter_cleaver_base", "heal_received_per", "mana_restore_per",
     ])
     forge.setdefault("spell_types", ["spell_power_per", "spell_dmg_per"])
@@ -292,6 +292,10 @@ def build_forged_item_description(item) -> str:
             f"Reduces incoming damage by {_fup(_fpct(info.get('dmg_reduce_per', 0.20)))},"
             "@but lowers movement speed."
         )
+    if base_name == "Scale Mail":
+        return f"Reduces incoming basic attack damage by {_fup(_fpct(info.get('armor_per', 0.22)))}."
+    if base_name == "Spellward Ring":
+        return f"Reduces incoming skill & spell damage by {_fup(_fpct(info.get('magic_resist_per', 0.22)))}."
     if base_name == "Undead Marrow":
         return f"Heals for {_fup(_fpct(info.get('lifesteal_per', 0.25)))} of basic attack damage dealt."
     if base_name == "Enchanted Bracelet":

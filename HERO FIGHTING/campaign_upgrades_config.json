@@ -87,6 +87,8 @@
       "cd_reduce_per",
       "mana_reduce_per",
       "dmg_reduce_per",
+      "armor_per",
+      "magic_resist_per",
       "max_hp_on_hit",
       "dr_pierce_per",
       "shatter_cleaver",

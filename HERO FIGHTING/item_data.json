@@ -291,7 +291,7 @@
       "image_path": "assets/item icons/in use/Icons_30.png",
       "bonus_type": ["elixir_restore_hp", "elixir_restore_mana", "heal_received_per", "mana_restore_per"],
       "bonus_value": [4, 12, 0.08, 0.08],
-      "description": "Passive (10s CD): Restores 4 HP and 12 Mana.@Amplifies active Healing & Mana Restoration by +8%@(does not boost passive HP regen).",
+      "description": "Passive (10s CD): Restores 4 HP and 12 Mana.@Amplifies active Healing & Mana Restoration by +8%@(does not boost passive HP/Mana regen).",
       "cooldown": 10,
       "attack_frames": "assets\\attacks\\water princess\\sp_atk3.PNG",
       "attack_count": "elixir_count",

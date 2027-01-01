@@ -1691,10 +1691,7 @@ class Player(pygame.sprite.Sprite):
         self.damage_return += bonuses.get('dmg_return_per', 0.0)
         self.outgoing_damage_per += bonuses.get('outgoing_damage_per', 0.0)
         self.heal_received_per += bonuses.get('heal_received_per', 0.0)
-        mana_res_bonus = bonuses.get('mana_restore_per', 0.0)
-        if mana_res_bonus != 0.0:
-            self.mana_restore_per += mana_res_bonus
-            self.mana_regen *= max(0.0, 1.0 + mana_res_bonus)
+        self.mana_restore_per += bonuses.get('mana_restore_per', 0.0)
         self.dr_pierce_per += bonuses.get('dr_pierce_per', 0.0)
 
         # Spell Power (uncapped; accepts both spell_power_per and legacy spell_dmg_per)

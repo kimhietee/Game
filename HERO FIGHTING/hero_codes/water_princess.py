@@ -79,7 +79,7 @@ class Water_Princess(Player):
         self.special_instance = [round(m * sp_mult_atk, 2) for m in self.atk_instance]
 
         # Costs & Cooldowns (Trait: Delayed mana drain with 20% reduction; 25% in Special mode)
-        self.atk1_mana_cost = 100
+        self.atk1_mana_cost = 80
         self.atk2_mana_cost = 160
         self.atk3_mana_cost = 200
         self.sp_mana_cost = 240
@@ -89,9 +89,17 @@ class Water_Princess(Player):
         self.atk3_cooldown = 26000
         self.sp_cooldown = 52000
 
+        # Skill 1 (Aqua Mend) rain zone config (edit these directly to rebalance S1!)
+        self.atk1_rain_duration_ms = 3000       # Rain duration in milliseconds (3.0s)
+        self.atk1_heal_restore_bonus = 0.20     # +20% Healing Restoration while standing still in rain
+        self.atk1_hp_regen_bonus = 0.20         # +20% Health Regeneration while standing still in rain
+        self._aqua_mend_zones = []
+        self._aqua_mend_prev_x = None
+        self._aqua_mend_moved = False
+
         # Raw Damage & Frame Count Setup
-        self.raw_atk1_dmg = 10
-        self.raw_atk1_dmg_2nd = 15
+        self.raw_atk1_dmg = 0
+        self.raw_atk1_dmg_2nd = 16
         self.raw_atk2_dmg = 24
         self.raw_atk2_dmg_2nd = 10
         self.raw_atk3_dmg = 10
@@ -412,14 +420,14 @@ class Water_Princess(Player):
                 skill_stats={
                     'Lv': [1, 'blueviolet'],
                     'Damage': [0, 'red'],
-                    'Heal': [round(self.atk1_damage[0] * len(self.atk1), 1), 'green'],
-                    'Delay': [f'{self.calculate_attack_delay(300) / 1000:.1f}s', 'white'],
-                    'Type': ['Burst / Self-Heal', 'white'],
+                    'Duration': [f'{self.atk1_rain_duration_ms / 1000:.1f}s', 'white'],
+                    'Type': ['Burst / Aura', 'white'],
                 },
                 skill_desc=(
-                    f'Conjures a 3.0s healing spring that restores self@health on contact while unleashing a burst strike.@'
-                    f'Drains mana over time (20% reduced cost).@'
-                    f'- Burst Damage: {int(self.atk1_damage_2nd)} | Self-Heal: {int(round(self.atk1_damage[0] * len(self.atk1)))} (3.0s)'
+                    f'Unleashes a water burst and conjures a {self.atk1_rain_duration_ms / 1000:.1f}s rain zone.@'
+                    f'Standing still inside the rain boosts Healing Restoration@'
+                    f'by +{int(round(self.atk1_heal_restore_bonus * 100))}% and Health Regen by +{int(round(self.atk1_hp_regen_bonus * 100))}%.@'
+                    f'Drains mana over time (20% reduced cost).'
                 ),
             ),
             Attacks(
@@ -676,6 +684,50 @@ class Water_Princess(Player):
         self.atk3_special_mana_consume = (self.attacks_special[2].mana_cost / 25) - ((self.attacks_special[2].mana_cost / 25) * self.mana_mult)
         self.atk4_special_mana_consume = (self.attacks_special[3].mana_cost / 35) - ((self.attacks_special[3].mana_cost / 35) * self.mana_mult)
 
+    def _is_standing_in_aqua_mend(self) -> bool:
+        """Return True while standing still (not running/jumping/moving) inside an active S1 Aqua Mend rain zone."""
+        zones = getattr(self, '_aqua_mend_zones', None)
+        if not zones:
+            return False
+        alive_zones = [z for z in zones if z is not None and z.alive()]
+        if len(alive_zones) != len(zones):
+            self._aqua_mend_zones = alive_zones
+        if not alive_zones:
+            return False
+        if (
+            getattr(self, 'running', False)
+            or getattr(self, 'jumping', False)
+            or getattr(self, 'stunned', False)
+            or getattr(self, '_aqua_mend_moved', False)
+        ):
+            return False
+        hb = getattr(self, 'hitbox_rect', None)
+        has_hb = hb is not None and hb.width > 0 and hb.height > 0
+        cx, cy = self.get_body_center() if hasattr(self, 'get_body_center') else (int(self.x_pos), int(self.y_pos - 40))
+        for z in alive_zones:
+            if not getattr(z, 'delay_triggered', False):
+                continue
+            zhb = getattr(z, 'hitbox_rect', None)
+            if zhb is None:
+                continue
+            if (has_hb and zhb.colliderect(hb)) or zhb.collidepoint(cx, cy):
+                return True
+        return False
+
+    def get_heal_multiplier(self) -> float:
+        """Boost active Healing Restoration by +atk1_heal_restore_bonus (+20%) while standing still in S1 rain."""
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        grievous = (1.0 - self.grievous_wounds_reduction) if now_ms < getattr(self, 'grievous_wounds_until', 0) else 1.0
+        rain_bonus = float(getattr(self, 'atk1_heal_restore_bonus', 0.20)) if self._is_standing_in_aqua_mend() else 0.0
+        return max(0.0, 1.0 + getattr(self, 'heal_received_per', 0.0) + rain_bonus) * max(0.0, grievous)
+
+    def get_effective_health_regen(self) -> float:
+        """Boost per-frame Health Regeneration by +atk1_hp_regen_bonus (+20%) while standing still in S1 rain."""
+        base_eff = super().get_effective_health_regen()
+        if base_eff > 0.0 and self._is_standing_in_aqua_mend():
+            return base_eff * (1.0 + float(getattr(self, 'atk1_hp_regen_bonus', 0.20)))
+        return base_eff
+
     def input(self, hotkey1, hotkey2, hotkey3, hotkey4, right_hotkey, left_hotkey, jump_hotkey, basic_hotkey, special_hotkey):
         """Processes player input each frame, handling movement and skill casting based on state."""
         self.keys = pygame.key.get_pressed()
@@ -707,33 +759,63 @@ class Water_Princess(Player):
         if self.is_pressing(hotkey1) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 0):
-                    for i in [
-                        (80, 40, 75, self.atk1_damage[0], self.atk1_damage[1], self.atk1_sound, False, 0.4, 0.4, True, False, True, True, (self.atk1, self.atk1)),
-                        (70, 80, 100, self.atk1_damage_2nd, 0, self.atk2_sound, True, 0.7, 0.6, False, False, False, False, (self.basic_slash, self.basic_slash_flipped)),
-                    ]:
-                        attack_display.add(Attack_Display(
-                            x=self.attack_position(self.rect, 'x', i[0], True),
-                            y=self.attack_position(self.rect, 'y', i[1], False),
-                            frames=self.attack_frame_count(i[13][0], i[13][1]),
-                            frame_duration=i[2],
-                            repeat_animation=1,
-                            speed=0,
-                            dmg=i[3],
-                            final_dmg=i[4],
-                            who_attacks=self,
-                            who_attacked=self.enemy,
-                            delay=(True, self.calculate_attack_delay(300)),
-                            sound=(True, i[5], None, None),
-                            moving=i[6],
-                            hitbox_scale_x=i[7],
-                            hitbox_scale_y=i[8],
-                            heal=i[9],
-                            heal_enemy=False,
-                            heal_allies=False,
-                            continuous_dmg=i[11],
-                            consume_mana=[i[12], self.atk1_mana_consume],
-                            status_effect='self_zone' if i[9] else None,
-                        ))
+                    rain_fd = float(self.atk1_rain_duration_ms) / max(1, len(self.atk1))
+                    rain_zone = Attack_Display(
+                        x=self.attack_position(self.rect, 'x', 80, True),
+                        y=self.attack_position(self.rect, 'y', 40, False),
+                        frames=self.attack_frame_count(self.atk1, self.atk1),
+                        frame_duration=rain_fd,
+                        repeat_animation=1,
+                        speed=0,
+                        dmg=0,
+                        final_dmg=0,
+                        who_attacks=self,
+                        who_attacked=self.enemy,
+                        delay=(True, self.calculate_attack_delay(300)),
+                        sound=(True, self.atk1_sound, None, None),
+                        moving=False,
+                        hitbox_scale_x=0.4,
+                        hitbox_scale_y=0.4,
+                        heal=False,
+                        heal_enemy=False,
+                        heal_allies=False,
+                        continuous_dmg=False,
+                        disable_collide=True,
+                        consume_mana=[True, self.atk1_mana_consume],
+                        status_effect='self_zone',
+                    )
+                    rain_zone._require_standing_still = True
+                    rain_zone._source_skill_icon = getattr(self.attacks[0], 'skill_img', None)
+                    rain_zone._source_skill_name = getattr(self.attacks[0], 'skill_name', 'Aqua Mend')
+                    rain_zone._source_hero_name = 'Water Princess'
+                    rain_zone._source_is_special = False
+                    rain_zone._source_skill_idx = 0
+                    self._aqua_mend_zones.append(rain_zone)
+                    attack_display.add(rain_zone)
+
+                    burst_atk = Attack_Display(
+                        x=self.attack_position(self.rect, 'x', 70, True),
+                        y=self.attack_position(self.rect, 'y', 80, False),
+                        frames=self.attack_frame_count(self.basic_slash, self.basic_slash_flipped),
+                        frame_duration=100,
+                        repeat_animation=1,
+                        speed=0,
+                        dmg=self.atk1_damage_2nd,
+                        final_dmg=0,
+                        who_attacks=self,
+                        who_attacked=self.enemy,
+                        delay=(True, self.calculate_attack_delay(300)),
+                        sound=(True, self.atk2_sound, None, None),
+                        moving=True,
+                        hitbox_scale_x=0.7,
+                        hitbox_scale_y=0.6,
+                        heal=False,
+                        heal_enemy=False,
+                        heal_allies=False,
+                        continuous_dmg=False,
+                        consume_mana=[False, self.atk1_mana_consume],
+                    )
+                    attack_display.add(burst_atk)
 
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.modify_current_state(running=False, animation="attacking1", ani_index="player_atk1", ani_index_flipped="player_atk1")
@@ -1278,6 +1360,13 @@ class Water_Princess(Player):
 
         # Update the player's position
         self.rect.midbottom = (self.x_pos, self.y_pos)
+
+        # Track whether Water Princess stayed still this frame (for S1 Aqua Mend rain aura)
+        if self._aqua_mend_prev_x is None:
+            self._aqua_mend_moved = False
+        else:
+            self._aqua_mend_moved = abs(float(self.x_pos) - float(self._aqua_mend_prev_x)) > 0.5
+        self._aqua_mend_prev_x = float(self.x_pos)
 
         # Update the health and mana bars (paused while reviving)
         if not getattr(self, 'reviving', False):

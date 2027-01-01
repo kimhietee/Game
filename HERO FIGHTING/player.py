@@ -5581,6 +5581,9 @@ class Player(pygame.sprite.Sprite):
                     aura_groups.setdefault(grp_key, []).append(atk)
             elif se == 'self_zone':
                 if getattr(atk, 'who_attacks', None) is self and atk.hitbox_rect.colliderect(self.hitbox_rect):
+                    if getattr(atk, '_require_standing_still', False) and hasattr(self, '_is_standing_in_aqua_mend'):
+                        if not self._is_standing_in_aqua_mend():
+                            continue
                     if grp_key not in self_zone_seen:
                         self_zone_seen[grp_key] = (atk, ic, sk_name, h_name, is_sp)
 

@@ -96,7 +96,7 @@
             "name": "Aqua Mend",
             "is_buff": true,
             "border_mode": "solid",
-            "desc": "Standing in healing water restoring health over 3.0 seconds."
+            "desc": "Standing still in the rain: +20% Healing Restoration and +20% Health Regeneration."
           }
         },
         "Monsoon Torrent": {

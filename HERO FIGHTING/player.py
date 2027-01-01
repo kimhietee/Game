@@ -152,6 +152,11 @@ def emit_lan_vfx_event(kind, target_hero=None, source_hero=None, x=None, y=None,
     nc.send_vfx_event(kind=kind, target_hero=t_pt, source_hero=s_pt, x=x, y=y, extra=extra)
 
 
+# Non-direct damage sources that pierce evasive i-frames (skill/dash/ult/stealth),
+# while still being blocked by hard invulnerability (revive, immortality, Unbound Shackle, Dev God Mode).
+NON_DIRECT_DAMAGE_SOURCES = frozenset({'return', 'dot', 'self_cost'})
+
+
 def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50, dps=2.5, attacker=None):
     """Apply or refresh Grievous Wounds (+ poison DoT) on any combat entity without duplicating its VFX."""
     if target is None or (hasattr(target, 'is_dead') and target.is_dead()):
@@ -235,7 +240,7 @@ def tick_grievous_wounds_dot(target):
         if hasattr(target, 'is_dead') and target.is_dead():
             break
         try:
-            target.take_damage(dps, enemy=attacker, damage_source='other')
+            target.take_damage(dps, enemy=attacker, damage_source='dot')
         except TypeError:
             try:
                 target.take_damage(dps, enemy=attacker)
@@ -391,11 +396,14 @@ def tick_slow_burn_dot(target):
     for att, total_due in due_by_attacker.values():
         if total_due <= 0.0 or (hasattr(target, 'is_dead') and target.is_dead()):
             continue
-        if hasattr(target, 'is_invulnerable') and target.is_invulnerable():
+        if hasattr(target, 'is_hard_invulnerable'):
+            if target.is_hard_invulnerable():
+                continue
+        elif hasattr(target, 'is_invulnerable') and target.is_invulnerable():
             continue
         dealt = 0.0
         try:
-            res = target.take_damage(total_due, enemy=att, is_basic_attack=False, damage_source='spell')
+            res = target.take_damage(total_due, enemy=att, is_basic_attack=False, damage_source='dot')
             dealt = float(total_due) if res is None else float(res)
         except TypeError:
             try:
@@ -2448,8 +2456,9 @@ class Player(pygame.sprite.Sprite):
             or (getattr(self, 'dashing', False) and cfg.get('dashing', False))
         )
 
-    def is_invulnerable(self) -> bool:
-        """Return True while the player is damage-immune (skill i-frames, reviving, immortality, grace/Unbound Shackle, or Dev God Mode)."""
+    def is_hard_invulnerable(self) -> bool:
+        """Return True during absolute invulnerability that blocks ALL damage (direct & non-direct):
+        reviving, immortality, post-revive grace / Unbound Shackle stasis, or Dev God Mode."""
         if (
             getattr(global_vars, 'DEV_MODE', False)
             and getattr(global_vars, 'DEV_GOD_MODE', False)
@@ -2458,14 +2467,27 @@ class Player(pygame.sprite.Sprite):
             and not getattr(self, 'is_summon', False)
         ):
             return True
-        if self.has_skill_iframes():
-            return True
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
         return bool(
             getattr(self, 'reviving', False)
             or getattr(self, 'immortality_activated', False)
             or now_ms < getattr(self, 'damage_immune_until', 0)
         )
+
+    def is_invulnerable(self) -> bool:
+        """Return True while immune to direct hits (hard invulnerability OR evasive skill/dash i-frames)."""
+        return self.is_hard_invulnerable() or self.has_skill_iframes()
+
+    def is_damage_immune(self, damage_source: str = 'other') -> bool:
+        """Return True if damage from `damage_source` should be blocked.
+
+        - Non-direct effects (`return`, `dot`, `self_cost`) pierce evasive i-frames/stealth
+          and are only blocked by `is_hard_invulnerable()`.
+        - Direct hits (`other`, `spell`, `basic`, etc.) are blocked by full `is_invulnerable()`.
+        """
+        if damage_source in NON_DIRECT_DAMAGE_SOURCES:
+            return self.is_hard_invulnerable()
+        return self.is_invulnerable()
 
     def is_cc_immune(self) -> bool:
         """Return True while the player is untargetable / immune to hostile CC (skill i-frames, revive/grace, Dev God Mode; excludes damage-only Unbound Shackle)."""
@@ -3190,7 +3212,7 @@ class Player(pygame.sprite.Sprite):
             return 0.0
 
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
-        if self.is_invulnerable():
+        if self.is_damage_immune(damage_source):
             return 0.0
 
         current_time = now_ms / 1000.0
@@ -3200,27 +3222,31 @@ class Player(pygame.sprite.Sprite):
             if 'banner_temp_hp' in getattr(_it, 'bonus_type', ()):
                 _it.last_used = current_time
 
-        # Combined damage reduction cap (base DR + Iron Bulwark Disable Guard + typed armor/MR)
-        # Hard-capped at PVP_MAX_DAMAGE_REDUCTION (40% in PvP) / CAMPAIGN_MAX_DAMAGE_REDUCTION (85% in Campaign).
-        dr_mult = 1.0
+        # Distinct mitigation layers:
+        # 1) Universal Damage Reduction (base DR + Iron Bulwark Disable Guard), capped at 40% PvP / 85% Campaign.
+        # 2) Typed Resistance (Armor on basic attacks, Magic Resistance on skills/spells), independently capped at 40% PvP / 85% Campaign.
+        max_layer_dr = CAMPAIGN_MAX_DAMAGE_REDUCTION if getattr(self, 'is_campaign', False) else PVP_MAX_DAMAGE_REDUCTION
+        univ_mult = 1.0
         if self.damage_reduce > 0:
-            dr_mult *= max(0.0, 1.0 - self.damage_reduce)
+            univ_mult *= max(0.0, 1.0 - self.damage_reduce)
         disable_dr = self._get_disable_guard_dr()
         if disable_dr > 0.0:
-            dr_mult *= (1.0 - disable_dr)
-        if is_basic_attack and getattr(self, 'armor_per', 0.0) > 0:
-            dr_mult *= max(0.0, 1.0 - self.armor_per)
-        elif (not is_basic_attack) and getattr(self, 'magic_resist_per', 0.0) > 0:
-            dr_mult *= max(0.0, 1.0 - self.magic_resist_per)
-        max_total_dr = CAMPAIGN_MAX_DAMAGE_REDUCTION if getattr(self, 'is_campaign', False) else PVP_MAX_DAMAGE_REDUCTION
-        effective_dr = min(max_total_dr, max(0.0, 1.0 - dr_mult))
-        # Attacker Damage Reduction Pierce (e.g. Siegebreaker ignores 35% of enemy DR)
-        if effective_dr > 0.0 and enemy is not None:
+            univ_mult *= (1.0 - disable_dr)
+        eff_univ_dr = min(max_layer_dr, max(0.0, 1.0 - univ_mult))
+
+        typed_raw = float(getattr(self, 'armor_per', 0.0)) if is_basic_attack else float(getattr(self, 'magic_resist_per', 0.0))
+        eff_typed_dr = min(max_layer_dr, max(0.0, typed_raw))
+
+        # Attacker Damage Reduction Pierce (e.g. Siegebreaker ignores 35% of DR, Armor, and Magic Resistance)
+        dr_pierce = 0.0
+        if (eff_univ_dr > 0.0 or eff_typed_dr > 0.0) and enemy is not None:
             dr_pierce = min(0.75, max(0.0, float(getattr(enemy, 'dr_pierce_per', 0.0))))
-            if dr_pierce > 0.0:
-                effective_dr *= (1.0 - dr_pierce)
-        if effective_dr > 0.0:
-            damage *= (1.0 - effective_dr)
+        if eff_univ_dr > 0.0:
+            eff_univ_dr *= (1.0 - dr_pierce)
+            damage *= (1.0 - eff_univ_dr)
+        if eff_typed_dr > 0.0:
+            eff_typed_dr *= (1.0 - dr_pierce)
+            damage *= (1.0 - eff_typed_dr)
         if self.damage_increase > 0:
             damage += (damage * self.damage_increase)
 

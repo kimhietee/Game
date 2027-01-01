@@ -1009,6 +1009,18 @@ class BaselineVerificationTests(unittest.TestCase):
         hp_m2 = mr_h.health
         mr_h.take_damage(100.0, is_basic_attack=True)
         self.assertAlmostEqual(hp_m2 - mr_h.health, 100.0, places=2)
+        # Distinct 40% caps: 40% DR + 40% Armor apply as separate layers (100 * 0.6 * 0.6 = 36.0)
+        sep_h = heroes.Fire_Wizard(1, [])
+        sep_h.items = heroes.get_items_by_names(["Tough Stone", "Tough Stone", "Scale Mail", "Scale Mail"])
+        sep_h.apply_item_bonuses()
+        self.assertAlmostEqual(sep_h.damage_reduce, 0.40, places=3)
+        self.assertAlmostEqual(sep_h.armor_per, 0.40, places=3)
+        hp_s = sep_h.health
+        sep_h.take_damage(100.0, is_basic_attack=True)
+        self.assertAlmostEqual(hp_s - sep_h.health, 36.0, places=2)
+        hp_s2 = sep_h.health
+        sep_h.take_damage(100.0, is_basic_attack=False)
+        self.assertAlmostEqual(hp_s2 - sep_h.health, 60.0, places=2)
         banner = next(it for it in heroes.items if it.name == "Unwavering Banner")
         self.assertEqual(banner.category, "passive")
         self.assertEqual(banner.cooldown, 6)

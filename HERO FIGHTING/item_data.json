@@ -463,7 +463,7 @@
       "bonus_type": ["armor_per", "hp_flat", "hp_regen_flat"],
       "bonus_value": [0.22, 12.0, 0.25],
       "description": "Reduces incoming basic attack damage by 22%.",
-      "note": "Stacks with Damage Reduction up to 40% cap in PvP."
+      "note": "Armor is capped at 40% in PvP (separate from DR)."
     },
     {
       "name": "Spellward Ring",
@@ -472,7 +472,7 @@
       "bonus_type": ["magic_resist_per", "hp_flat", "mana_regen_flat"],
       "bonus_value": [0.22, 10.0, 0.4],
       "description": "Reduces incoming skill & spell damage by 22%.",
-      "note": "Stacks with Damage Reduction up to 40% cap in PvP."
+      "note": "Magic Resistance is capped at 40% in PvP (separate from DR)."
     }
   ]
 }

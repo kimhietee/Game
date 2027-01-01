@@ -38,7 +38,7 @@ class _WindHashashinFlurryDisplay(Attack_Display):
         self.campaign_cleave_radius = float(campaign_cleave_radius)
 
     def _apply_damage(self, enemy, damage_amount, is_final=False):
-        super()._apply_damage(enemy, damage_amount, is_final=is_final)
+        dealt = super()._apply_damage(enemy, damage_amount, is_final=is_final)
         caster = self.who_attacks
         if (
             self.campaign_cleave_radius <= 0
@@ -47,14 +47,17 @@ class _WindHashashinFlurryDisplay(Attack_Display):
             or caster._is_primary_ult_target(enemy)
             or enemy is None
         ):
-            return
+            return dealt
         ex, ey = getattr(enemy, 'x_pos', 0), getattr(enemy, 'y_pos', 0)
         for other in list(getattr(caster, 'enemy', ()) or ()):
             if other is None or other is enemy or (hasattr(other, 'is_dead') and other.is_dead()):
                 continue
+            if hasattr(other, 'is_invulnerable') and other.is_invulnerable():
+                continue
             ox, oy = getattr(other, 'x_pos', 0), getattr(other, 'y_pos', 0)
             if ((ox - ex) ** 2 + (oy - ey) ** 2) ** 0.5 <= self.campaign_cleave_radius:
                 super()._apply_damage(other, damage_amount, is_final=is_final)
+        return dealt
 
 
 class _WindHashashinCloneDisplay(Attack_Display):
@@ -77,6 +80,8 @@ class _WindHashashinCloneDisplay(Attack_Display):
         best, best_d = None, self._max_transfer_range + 1e-6
         for cand in list(getattr(caster, 'enemy', ()) or ()):
             if cand is None or (hasattr(cand, 'is_dead') and cand.is_dead()):
+                continue
+            if hasattr(cand, 'is_cc_immune') and cand.is_cc_immune():
                 continue
             if caster._is_primary_ult_target(cand) != self._expects_primary:
                 continue
@@ -643,6 +648,12 @@ class Wind_Hashashin(Player):
             or super().is_invulnerable()
         )
 
+    def is_cc_immune(self) -> bool:
+        return bool(
+            getattr(self, '_ult_rushing', False)
+            or super().is_cc_immune()
+        )
+
     def is_busy_attacking(self):
         return super().is_busy_attacking() or getattr(self, '_ult_rushing', False)
 
@@ -774,6 +785,8 @@ class Wind_Hashashin(Player):
         for cand in enemies_iter:
             if cand is None or (hasattr(cand, 'is_dead') and cand.is_dead()):
                 continue
+            if hasattr(cand, 'is_cc_immune') and cand.is_cc_immune():
+                continue
             cx = getattr(cand, 'x_pos', cand.rect.centerx)
             cy = getattr(cand, 'y_pos', cand.rect.centery)
             dist = ((cx - self.x_pos) ** 2 + (cy - self.y_pos) ** 2) ** 0.5
@@ -810,6 +823,8 @@ class Wind_Hashashin(Player):
         colliding = []
         for cand in enemies_iter:
             if cand is None or (hasattr(cand, 'is_dead') and cand.is_dead()):
+                continue
+            if hasattr(cand, 'is_cc_immune') and cand.is_cc_immune():
                 continue
             hb = getattr(cand, 'hitbox_rect', getattr(cand, 'rect', None))
             if hb is not None and probe.colliderect(hb):

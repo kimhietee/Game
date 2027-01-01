@@ -470,15 +470,18 @@ class Enemy(pygame.sprite.Sprite):
     # ─────────────────────────────────────────────
     #  COMBAT INTERFACE (Attack_Display / heroes call these)
     # ─────────────────────────────────────────────
+    def is_invulnerable(self) -> bool:
+        return bool(getattr(self, 'immortality_activated', False))
+
     def take_damage(self, damage, add_mana_to_self=False, enemy=None,
                     add_mana_to_enemy=False, mana_multiplier=1,
                     is_basic_attack=False, damage_source='other'):
         is_crit = bool(getattr(self, '_pending_crit_popup', False))
         self._pending_crit_popup = False
-        if self.is_dead() or self.immortality_activated or damage is None:
-            return
+        if self.is_dead() or self.is_invulnerable() or damage is None:
+            return 0.0
         if damage <= 0:
-            return
+            return 0.0
 
         now_ms = pygame.time.get_ticks()
         eff_dr = self.damage_reduce
@@ -493,6 +496,10 @@ class Enemy(pygame.sprite.Sprite):
             damage *= max(0.0, 1.0 - self.magic_resist_per)
         if self.damage_increase > 0:
             damage += damage * self.damage_increase
+
+        dealt_damage = max(0.0, float(damage))
+        if dealt_damage <= 0.0:
+            return 0.0
 
         # Reflect damage back to the attacker (guarded against reflect loops)
         if damage_source != 'return' and self.damage_return > 0 and enemy is not None and hasattr(enemy, 'take_damage'):
@@ -525,6 +532,7 @@ class Enemy(pygame.sprite.Sprite):
             self._enter_death()
         else:
             self._try_stagger(damage)
+        return dealt_damage
 
     def get_heal_multiplier(self) -> float:
         """Return effective healing multiplier accounting for Grievous Wounds."""

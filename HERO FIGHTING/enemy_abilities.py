@@ -29,6 +29,26 @@ def _is_god_protected(target) -> bool:
     )
 
 
+def _is_target_invulnerable(target) -> bool:
+    if target is None:
+        return True
+    if _is_god_protected(target):
+        return True
+    if hasattr(target, "is_invulnerable") and target.is_invulnerable():
+        return True
+    return False
+
+
+def _is_target_cc_immune(target) -> bool:
+    if target is None:
+        return True
+    if _is_god_protected(target):
+        return True
+    if hasattr(target, "is_cc_immune") and target.is_cc_immune():
+        return True
+    return False
+
+
 def _get_orb_frames(color: tuple, radius: int = 16) -> tuple:
     """Build and cache glowing 4-frame pulsing orb projectile sprites."""
     rgb = tuple(int(max(0, min(255, c))) for c in (color or (255, 120, 50))[:3])
@@ -215,25 +235,27 @@ class EnemyGroundZone:
             if not self._slam_triggered:
                 self._slam_triggered = True
                 for tgt in valid_targets:
-                    if not self._in_zone(tgt) or _is_god_protected(tgt):
+                    if not self._in_zone(tgt):
                         continue
-                    if self.damage > 0 and hasattr(tgt, "take_damage"):
+                    if not _is_target_invulnerable(tgt) and self.damage > 0 and hasattr(tgt, "take_damage"):
                         tgt.take_damage(self.damage, enemy=self.caster)
-                    if hasattr(tgt, "stun"):
+                    if not _is_target_cc_immune(tgt) and hasattr(tgt, "stun"):
                         tgt.stun(True, tgt.x_pos, tgt.y_pos, self.stun_lift, source=self.caster)
             return True
 
         st = self._status_code()
         currently_inside = set()
         for tgt in valid_targets:
-            if self._in_zone(tgt) and not _is_god_protected(tgt):
-                currently_inside.add(tgt)
-                if tgt not in self._damaged_targets and self.damage > 0 and hasattr(tgt, "take_damage"):
-                    self._damaged_targets.add(tgt)
-                    tgt.take_damage(self.damage, enemy=self.caster)
-                if st is not None and tgt not in self._cc_targets and hasattr(tgt, "movement_status"):
-                    tgt.movement_status(st, source=self, slow_rate=self.slow_rate)
-                    self._cc_targets.add(tgt)
+            if self._in_zone(tgt):
+                if not _is_target_invulnerable(tgt):
+                    if tgt not in self._damaged_targets and self.damage > 0 and hasattr(tgt, "take_damage"):
+                        self._damaged_targets.add(tgt)
+                        tgt.take_damage(self.damage, enemy=self.caster)
+                if not _is_target_cc_immune(tgt):
+                    currently_inside.add(tgt)
+                    if st is not None and tgt not in self._cc_targets and hasattr(tgt, "movement_status"):
+                        tgt.movement_status(st, source=self, slow_rate=self.slow_rate)
+                        self._cc_targets.add(tgt)
 
         if st is not None:
             for tgt in list(self._cc_targets):
@@ -318,18 +340,18 @@ def _get_enemy_projectile_cls():
             self._applied_on_hit = set()
 
         def _apply_damage(self, enemy, damage_amount, is_final=False):
-            super()._apply_damage(enemy, damage_amount, is_final=is_final)
+            dealt = super()._apply_damage(enemy, damage_amount, is_final=is_final)
             if enemy is None or enemy in self._applied_on_hit:
-                return
+                return dealt
             if hasattr(enemy, "is_dead") and enemy.is_dead():
-                return
-            if _is_god_protected(enemy):
-                return
+                return dealt
+            if _is_target_invulnerable(enemy) or (dealt is not None and dealt <= 0.0):
+                return dealt
             self._applied_on_hit.add(enemy)
             eff = self.on_hit_effects
             if eff.get("burn_dmg", 0) > 0 and hasattr(enemy, "add_slow_burn_stack"):
                 enemy.add_slow_burn_stack(float(eff["burn_dmg"]), self.who_attacks)
-            if eff.get("slow_duration_ms", 0) > 0:
+            if eff.get("slow_duration_ms", 0) > 0 and not _is_target_cc_immune(enemy):
                 apply_timed_status(
                     enemy, 3, self,
                     int(eff["slow_duration_ms"]),
@@ -342,6 +364,7 @@ def _get_enemy_projectile_cls():
                     source=self.who_attacks,
                     dps=float(eff.get("gw_dps", 2.0)),
                 )
+            return dealt
 
     return EnemyProjectileDisplay
 
@@ -512,7 +535,7 @@ class EnemyAbilityRunner:
             self.owner.x_pos = max(half, min(max_x, self.owner.x_pos + dir_sign * dist))
             self.owner.facing_right = (target.x_pos >= self.owner.x_pos)
             if abs(target.x_pos - self.owner.x_pos) <= self.owner.attack_range + 45 and abs(target.y_pos - self.owner.y_pos) <= 95:
-                if dmg > 0 and not _is_god_protected(target) and hasattr(target, "take_damage"):
+                if dmg > 0 and not _is_target_invulnerable(target) and hasattr(target, "take_damage"):
                     target.take_damage(dmg, enemy=self.owner)
             return True
 

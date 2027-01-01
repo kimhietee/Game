@@ -1008,7 +1008,13 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         if global_vars.active_net_client is not None and global_vars.active_net_client.my_player_type == 2:
             return
         if enemy is None:
-            return
+            return 0.0
+        if hasattr(enemy, 'is_dead') and enemy.is_dead():
+            return 0.0
+        if hasattr(enemy, 'is_invulnerable') and enemy.is_invulnerable():
+            return 0.0
+        if damage_amount is None or damage_amount <= 0:
+            return 0.0
 
         attacker = self.who_attacks
         is_summon_attacker = bool(attacker is not None and getattr(attacker, 'is_summon', False))
@@ -1020,6 +1026,10 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         non_hero_scale = 0.20 if is_non_hero_target else 1.0
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
 
+        # Unbound Shackle outgoing lock (0% outgoing damage during immunity window -> no damage, no special, no on-hits)
+        if attacker is not None and now_ms < getattr(attacker, 'outgoing_damage_zero_until', 0):
+            return 0.0
+
         # Shared attack damage_group_id guard ('frame' per-tick, 'once' lifetime, 'first_sprite' owner-locks each enemy)
         dg_id = getattr(self, 'damage_group_id', None)
         if dg_id is not None:
@@ -1030,22 +1040,18 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
             dg_mode = getattr(self, 'damage_group_mode', 'frame')
             if dg_mode == 'once':
                 if hits_map.get(dg_id):
-                    return
+                    return 0.0
                 hits_map[dg_id] = True
             elif dg_mode == 'first_sprite':
                 owner_id = hits_map.get(dg_id)
                 if owner_id is not None and owner_id != id(self):
-                    return
+                    return 0.0
                 hits_map[dg_id] = id(self)
             else:
                 tick_key = (getattr(global_vars, 'FRAME_COUNTER', 0), pygame.time.get_ticks() // 15)
                 if hits_map.get(dg_id) == tick_key:
-                    return
+                    return 0.0
                 hits_map[dg_id] = tick_key
-
-        # Unbound Shackle outgoing lock (0% outgoing damage during immunity window)
-        if attacker is not None and now_ms < getattr(attacker, 'outgoing_damage_zero_until', 0):
-            damage_amount = 0.0
 
         # Campaign wave reward outgoing damage multiplier (1.0 in standard modes)
         outgoing_mult = getattr(attacker, 'campaign_damage_mult', 1.0)
@@ -1230,13 +1236,8 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                     except TypeError:
                         enemy.apply_grievous_wounds(4000, getattr(attacker, 'grievous_wounds_apply', 0.50), attacker)
 
-            if attacker.lifesteal > 0 and not attacker.is_dead():
-                lifesteal_amount = damage_amount * attacker.lifesteal * non_hero_scale
-                attacker.take_heal(abs(lifesteal_amount))
-
-            elif attacker.lifesteal < 0 and not attacker.is_dead():
-                lifesteal_amount = damage_amount * attacker.lifesteal
-                attacker.take_damage(abs(lifesteal_amount), damage_source='self_cost')
+        if damage_amount <= 0:
+            return 0.0
 
         # Fire Wizard trait: Slow Burn splits 20% of spell damage into an independent 1.5s DoT
         if (
@@ -1268,7 +1269,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
             if nh_mana_scale is not None:
                 eff_mana_mult = self.mana_mult * float(nh_mana_scale)
         try:
-            enemy.take_damage(
+            res = enemy.take_damage(
                 damage_amount,
                 add_mana_to_self=True if self.add_mana else False,
                 enemy=attacker,
@@ -1276,16 +1277,30 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 mana_multiplier=eff_mana_mult,
                 is_basic_attack=self.is_basic_attack,
             )
+            dealt = float(damage_amount) if res is None else float(res)
         except TypeError:
-            enemy.take_damage(
+            res = enemy.take_damage(
                 damage_amount,
                 add_mana_to_self=True if self.add_mana else False,
                 enemy=attacker,
                 add_mana_to_enemy=self.add_mana_to_enemy,
                 mana_multiplier=eff_mana_mult,
             )
+            dealt = float(damage_amount) if res is None else float(res)
+
+        # If target took no damage (e.g. invulnerable, i-framed, invisible, dead), grant ZERO special/lifesteal/mana-refund
+        if dealt <= 0.0:
+            return 0.0
 
         if attacker is not None:
+            if self.is_basic_attack:
+                if attacker.lifesteal > 0 and not attacker.is_dead():
+                    lifesteal_amount = damage_amount * attacker.lifesteal * non_hero_scale
+                    attacker.take_heal(abs(lifesteal_amount))
+                elif attacker.lifesteal < 0 and not attacker.is_dead():
+                    lifesteal_amount = damage_amount * attacker.lifesteal
+                    attacker.take_damage(abs(lifesteal_amount), damage_source='self_cost')
+
             attacker.take_special(damage_amount * SPECIAL_MULTIPLIER)
 
             # Mana Essence: O(1) buffered 5s mana refund ticking every 1s (no self-heals, no Cheese, no summons)
@@ -1309,6 +1324,7 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
                 elif attacker.spell_lifesteal < 0 and not attacker.is_dead():
                     spell_lifesteal_amount = damage_amount * attacker.spell_lifesteal
                     attacker.take_damage(abs(spell_lifesteal_amount), damage_source='self_cost')
+        return dealt
         
         
     def _apply_ally_heals(self, heal_amount):
@@ -1361,6 +1377,11 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
         """Check if attack collides with a specific enemy. Returns True if colliding."""
         if enemy is None or enemy not in self.enemy_states:
             return False
+        if not self.heal and not self.heal_enemy:
+            if hasattr(enemy, 'is_dead') and enemy.is_dead():
+                return False
+            if hasattr(enemy, 'is_cc_immune') and enemy.is_cc_immune():
+                return False
         return self.hitbox_rect.colliderect(enemy.hitbox_rect)
     
     def _get_colliding_enemies(self):
@@ -1544,6 +1565,10 @@ class Attack_Display(pygame.sprite.Sprite): #The Attack_Display class should han
             if self.stop_movement[0] and self.stop_movement[2] == 3 and not getattr(self, "status_applied", False):
                 for enemy in self.who_attacked:
                     if enemy is not None:
+                        if hasattr(enemy, 'is_dead') and enemy.is_dead():
+                            continue
+                        if hasattr(enemy, 'is_cc_immune') and enemy.is_cc_immune():
+                            continue
                         try:
                             enemy.movement_status(self.stop_movement[1], source=self, slow_rate=self.stop_movement[3])
                             try:

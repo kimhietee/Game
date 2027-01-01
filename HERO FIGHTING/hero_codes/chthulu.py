@@ -390,15 +390,24 @@ class Chthulu(Player):
                 return True
         return False
 
+    def is_cc_immune(self) -> bool:
+        if super().is_cc_immune():
+            return True
+        if getattr(self, 'sp_attacking', False):
+            idx = self.player_sp_index if self.facing_right else self.player_sp_index_flipped
+            if idx < 3:
+                return True
+        return False
+
     def take_damage(self, damage, add_mana_to_self=False, enemy=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
         if damage_source == 'self_cost':
             if self.is_dead() or damage is None or damage <= 0:
-                return
+                return 0.0
             actual_cost = min(max(0.0, self.health - 1.0), float(damage))
             if actual_cost > 0:
                 self.health = max(1.0, self.health - actual_cost)
                 self.display_damage(actual_cost, color=(200, 70, 70))
-            return
+            return actual_cost
         return super().take_damage(
             damage,
             add_mana_to_self=add_mana_to_self,

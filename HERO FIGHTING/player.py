@@ -156,6 +156,8 @@ def apply_grievous_wounds_effect(target, duration_ms=4000, reduction=0.50, dps=2
     """Apply or refresh Grievous Wounds (+ poison DoT) on any combat entity without duplicating its VFX."""
     if target is None or (hasattr(target, 'is_dead') and target.is_dead()):
         return
+    if hasattr(target, 'is_invulnerable') and target.is_invulnerable():
+        return
     now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
     prev_until = getattr(target, 'grievous_wounds_until', 0)
     target.grievous_wounds_until = max(prev_until, now_ms + int(duration_ms))
@@ -274,6 +276,8 @@ def add_slow_burn_stack_effect(target, total_dmg, attacker=None, now_ms=None):
     """Apply an independent non-refreshing 1.5s Slow Burn stack (ticks every 0.375s) with 1 shared flame VFX."""
     if target is None or total_dmg is None or total_dmg <= 0 or (hasattr(target, 'is_dead') and target.is_dead()):
         return
+    if hasattr(target, 'is_invulnerable') and target.is_invulnerable():
+        return
     if now_ms is None:
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
 
@@ -380,14 +384,19 @@ def tick_slow_burn_dot(target):
     for att, total_due in due_by_attacker.values():
         if total_due <= 0.0 or (hasattr(target, 'is_dead') and target.is_dead()):
             continue
+        if hasattr(target, 'is_invulnerable') and target.is_invulnerable():
+            continue
+        dealt = 0.0
         try:
-            target.take_damage(total_due, enemy=att, is_basic_attack=False, damage_source='spell')
+            res = target.take_damage(total_due, enemy=att, is_basic_attack=False, damage_source='spell')
+            dealt = float(total_due) if res is None else float(res)
         except TypeError:
             try:
-                target.take_damage(total_due, enemy=att)
+                res = target.take_damage(total_due, enemy=att)
+                dealt = float(total_due) if res is None else float(res)
             except Exception:
-                pass
-        if att is not None and not (hasattr(att, 'is_dead') and att.is_dead()):
+                dealt = 0.0
+        if dealt > 0.0 and att is not None and not (hasattr(att, 'is_dead') and att.is_dead()):
             try:
                 att.take_special(total_due * SPECIAL_MULTIPLIER)
                 if (not getattr(att, 'is_summon', False)) and getattr(att, 'mana_refund', 0) > 0:
@@ -2419,8 +2428,21 @@ class Player(pygame.sprite.Sprite):
                     self.image = self.player_death_flipped[-1]
                     
 
+    def has_skill_iframes(self) -> bool:
+        """Return True while an active skill or dash has i-frames enabled in skill_iframes_config."""
+        cfg = getattr(self, 'skill_iframes_config', None)
+        if not cfg:
+            return False
+        return bool(
+            (getattr(self, 'attacking1', False) and cfg.get('attacking1', False))
+            or (getattr(self, 'attacking2', False) and cfg.get('attacking2', False))
+            or (getattr(self, 'attacking3', False) and cfg.get('attacking3', False))
+            or (getattr(self, 'sp_attacking', False) and cfg.get('sp_attacking', False))
+            or (getattr(self, 'dashing', False) and cfg.get('dashing', False))
+        )
+
     def is_invulnerable(self) -> bool:
-        """Return True while the player is damage-immune (reviving, immortality, post-revive grace, or Dev God Mode)."""
+        """Return True while the player is damage-immune (skill i-frames, reviving, immortality, grace/Unbound Shackle, or Dev God Mode)."""
         if (
             getattr(global_vars, 'DEV_MODE', False)
             and getattr(global_vars, 'DEV_GOD_MODE', False)
@@ -2429,11 +2451,32 @@ class Player(pygame.sprite.Sprite):
             and not getattr(self, 'is_summon', False)
         ):
             return True
+        if self.has_skill_iframes():
+            return True
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
         return bool(
             getattr(self, 'reviving', False)
             or getattr(self, 'immortality_activated', False)
             or now_ms < getattr(self, 'damage_immune_until', 0)
+        )
+
+    def is_cc_immune(self) -> bool:
+        """Return True while the player is untargetable / immune to hostile CC (skill i-frames, revive/grace, Dev God Mode; excludes damage-only Unbound Shackle)."""
+        if (
+            getattr(global_vars, 'DEV_MODE', False)
+            and getattr(global_vars, 'DEV_GOD_MODE', False)
+            and global_vars.active_net_client is None
+            and getattr(self, 'player_type', None) == 1
+            and not getattr(self, 'is_summon', False)
+        ):
+            return True
+        if self.has_skill_iframes():
+            return True
+        now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
+        return bool(
+            getattr(self, 'reviving', False)
+            or getattr(self, 'immortality_activated', False)
+            or now_ms < getattr(self, '_revive_invuln_until', 0)
         )
 
     def draw_health_bar(self, screen):
@@ -3137,11 +3180,11 @@ class Player(pygame.sprite.Sprite):
         is_crit = bool(getattr(self, '_pending_crit_popup', False))
         self._pending_crit_popup = False
         if self.is_dead() or damage is None or damage <= 0:
-            return
+            return 0.0
 
         now_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
         if self.is_invulnerable():
-            return
+            return 0.0
 
         current_time = now_ms / 1000.0
         self.last_damage_taken_time = current_time
@@ -3173,6 +3216,10 @@ class Player(pygame.sprite.Sprite):
             damage *= (1.0 - effective_dr)
         if self.damage_increase > 0:
             damage += (damage * self.damage_increase)
+
+        dealt_damage = max(0.0, float(damage))
+        if dealt_damage <= 0.0:
+            return 0.0
 
         # Reflect damage back to attacker (guarded against recursive return loops)
         if damage_source != 'return' and self.damage_return > 0 and enemy is not None and hasattr(enemy, 'take_damage'):
@@ -3214,18 +3261,19 @@ class Player(pygame.sprite.Sprite):
         # Last Breath check Hook (Phase 2 wires full smooth 5s heal; Phase 1/2 compatible)
         if hasattr(self, '_try_trigger_last_breath') and self._try_trigger_last_breath(projected_hp, current_time):
             self.health = max(1.0, projected_hp)
-            return
+            return dealt_damage
 
         # Ancient Elixir lethality check AFTER DR, barriers & temp_hp
         if projected_hp <= 0:
             if hasattr(self, '_try_trigger_ancient_elixir') and self._try_trigger_ancient_elixir(current_time, now_ms):
-                return
+                return dealt_damage
 
         self.health = max(0, projected_hp)
 
         if self.health <= 0:
             self.die()  # Trigger the death process
             self.play_death_animation()  # Play death animation
+        return dealt_damage
 
     def take_mana(self, mana, mana_burn=False):
         if self.is_dead():
@@ -3234,7 +3282,7 @@ class Player(pygame.sprite.Sprite):
 
     def take_mana_burn(self, enemy, amount, burn_per:int=0):
         """Burn up to available mana and deal damage strictly from actual mana burned."""
-        if self.is_dead() or amount <= 0:
+        if self.is_dead() or self.is_invulnerable() or amount <= 0:
             return 0.0
         actual_burned = min(max(0.0, self.mana), amount)
         if actual_burned <= 0.0:
@@ -3326,6 +3374,9 @@ class Player(pygame.sprite.Sprite):
         """Highest lockdown: knock-up/airborne stun locks movement, basic attacks, and ALL skills until landing."""
         if self.is_dead():
             return
+        _is_hostile = (source is None) or (getattr(source, 'who_attacks', None) is not self)
+        if stunned and _is_hostile and self.is_cc_immune():
+            return
         if stunned:
             self.stunned = True
             if source is not None:
@@ -3346,7 +3397,7 @@ class Player(pygame.sprite.Sprite):
                     target_y = min_y
             self.y_pos = target_y
             self.x_pos = x_pos
-            if source is None or getattr(source, 'who_attacks', None) is not self:
+            if _is_hostile:
                 self._try_trigger_unbound_shackle()
             
         
@@ -3373,6 +3424,8 @@ class Player(pygame.sprite.Sprite):
             self._silence_sources = []
 
         _is_hostile = (source is None) or (getattr(source, 'who_attacks', None) is not self)
+        if _is_hostile and self.is_cc_immune() and not (type == 3 and float(slow_rate) >= 1.0):
+            return
 
         if type == 1:  # Freeze
             # add source if not already present
@@ -6134,20 +6187,8 @@ class Player(pygame.sprite.Sprite):
         Manage i-frames (invulnerability) based on skill_iframes_config.
         Only removes hitbox for skills that have i-frames enabled.
         """
-        self.iframes_tr = False
-        
-        # Check which attack state is active and if it has i-frames enabled
-        if self.attacking1 and self.skill_iframes_config.get('attacking1', False):
-            self.iframes_tr = True
-        elif self.attacking2 and self.skill_iframes_config.get('attacking2', False):
-            self.iframes_tr = True
-        elif self.attacking3 and self.skill_iframes_config.get('attacking3', False):
-            self.iframes_tr = True
-        elif self.sp_attacking and self.skill_iframes_config.get('sp_attacking', False):
-            self.iframes_tr = True
-        elif self.dashing and self.skill_iframes_config.get('dashing', False):
-            self.iframes_tr = True
-        
+        self.iframes_tr = self.has_skill_iframes()
+
         # Remove or restore hitbox based on i-frame status
         if self.iframes_tr:
             self.remove_hitbox()

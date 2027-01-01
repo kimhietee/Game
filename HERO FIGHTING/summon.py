@@ -333,8 +333,8 @@ class Summon(Player):
 
     def take_damage(self, damage, add_mana_to_self=False, enemy=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
         if self.is_dead() or self._despawned:
-            return
-        super().take_damage(
+            return 0.0
+        dealt = super().take_damage(
             damage,
             add_mana_to_self=add_mana_to_self,
             enemy=enemy,
@@ -345,9 +345,11 @@ class Summon(Player):
         )
         # Summons never end a match
         self.winner = None
-        hook = self.config.hooks.get("on_damage_taken")
-        if callable(hook):
-            hook(self, damage, enemy)
+        if dealt and dealt > 0:
+            hook = self.config.hooks.get("on_damage_taken")
+            if callable(hook):
+                hook(self, damage, enemy)
+        return float(dealt or 0.0)
 
     def play_death_animation(self):
         # Clean immediate death unless subclass overrides death animation playback

@@ -217,6 +217,8 @@ class _YureiSpiritLine(pygame.sprite.Sprite):
         for e in list(self.who_attacked):
             if e is None or (hasattr(e, 'is_dead') and e.is_dead()):
                 continue
+            if hasattr(e, 'is_cc_immune') and e.is_cc_immune():
+                continue
             hb = e.hitbox_rect if hasattr(e, 'hitbox_rect') else e.rect
             if not sweep_rect.colliderect(hb):
                 continue
@@ -698,6 +700,13 @@ class Yurei(Player):
             return True
         return False
 
+    def is_cc_immune(self) -> bool:
+        if super().is_cc_immune():
+            return True
+        if self.invisible and self._now_ms() >= getattr(self, '_invi_vulnerable_until', 0):
+            return True
+        return False
+
     def animate_invi(self, frames, index, loop=True, invisible=False):
         current_time = pygame.time.get_ticks()
         now_adj = self._now_ms()
@@ -755,10 +764,12 @@ class Yurei(Player):
     def take_damage(self, damage, add_mana_to_self=False, enemy:object=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
         now_adj = self._now_ms()
         if self.invisible and now_adj >= getattr(self, '_invi_vulnerable_until', 0):
-            return
+            return 0.0
+        if super().is_invulnerable():
+            return 0.0
         if self.invisible and damage is not None and damage > 0:
             self._break_invisibility()
-        super().take_damage(
+        return super().take_damage(
             damage,
             add_mana_to_self=add_mana_to_self,
             enemy=enemy,

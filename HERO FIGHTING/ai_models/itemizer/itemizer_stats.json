@@ -1,0 +1,5774 @@
+{
+  "Fire_Wizard|Chthulu|Venom Vial": [
+    1.882742207199567,
+    3.0
+  ],
+  "Fire_Wizard|Chthulu|Elixir": [
+    7.25360830731947,
+    9.0
+  ],
+  "Fire_Wizard|Chthulu|Azure Myststone": [
+    5.555203975008962,
+    7.0
+  ],
+  "Fire_Wizard|Chthulu|Princess Necklace": [
+    1.0284688965976831,
+    2.0
+  ],
+  "Wanderer_Magician|Chthulu|Elixir": [
+    2.0010514715380903,
+    4.0
+  ],
+  "Wanderer_Magician|Chthulu|Last Breath": [
+    0.08,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Azure Myststone": [
+    0.931479820911815,
+    2.0
+  ],
+  "Wanderer_Magician|Chthulu|Princess Necklace": [
+    0.08,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Titan's Fang": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Elixir": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Machete": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Flower Locket": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Machete": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Crimson Crystal": [
+    0.22186607818837867,
+    2.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Siegebreaker": [
+    0.3764968443039373,
+    3.0
+  ],
+  "Water_Princess|Fire_Wizard|Elixir": [
+    6.009878002528727,
+    10.0
+  ],
+  "Water_Princess|Fire_Wizard|Arcane Orb": [
+    1.0404372061054115,
+    2.0
+  ],
+  "Water_Princess|Fire_Wizard|Azure Myststone": [
+    1.0727810526315793,
+    2.0
+  ],
+  "Water_Princess|Fire_Wizard|Princess Necklace": [
+    1.1847161670552169,
+    3.0
+  ],
+  "Forest_Ranger|Yurei|Elixir": [
+    2.0764161890833637,
+    5.0
+  ],
+  "Forest_Ranger|Yurei|Machete": [
+    0.15768287136754205,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Verdant Fury": [
+    0.15768287136754205,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Curse of Warlord": [
+    0.15768287136754205,
+    1.0
+  ],
+  "Yurei|Chthulu|Siegebreaker": [
+    1.1431346580215955,
+    3.0
+  ],
+  "Yurei|Chthulu|Titan's Fang": [
+    0.13950463974799618,
+    1.0
+  ],
+  "Yurei|Chthulu|Elixir": [
+    0.13950463974799618,
+    1.0
+  ],
+  "Yurei|Chthulu|Machete": [
+    0.13950463974799618,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Elixir": [
+    1.84,
+    2.0
+  ],
+  "Chthulu|Phantom_Assassin|Azure Myststone": [
+    1.0,
+    2.0
+  ],
+  "Chthulu|Phantom_Assassin|Machete": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Siegebreaker": [
+    0.46231557907498355,
+    4.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Titan's Fang": [
+    0.3016777053849785,
+    3.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Verdant Fury": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Machete": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Elixir": [
+    2.703138886888812,
+    3.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Siegebreaker": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Azure Myststone": [
+    3.680420266983211,
+    5.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Princess Necklace": [
+    1.7937231015774762,
+    2.0
+  ],
+  "Wanderer_Magician|Yurei|Curse of Warlord": [
+    1.8265378407135677,
+    2.0
+  ],
+  "Wanderer_Magician|Yurei|Crimson Orb": [
+    1.8265378407135677,
+    2.0
+  ],
+  "Wanderer_Magician|Yurei|Elixir": [
+    3.6665378407135676,
+    4.0
+  ],
+  "Wanderer_Magician|Yurei|Azure Myststone": [
+    0.9065378407135676,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Elixir": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Machete": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Arcane Orb": [
+    1.8018236637114031,
+    3.0
+  ],
+  "Wind_Hashashin|Chthulu|Last Breath": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Machete": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Azure Myststone": [
+    0.08,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Elixir": [
+    5.3609877074264105,
+    6.0
+  ],
+  "Water_Princess|Wind_Hashashin|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Venom Vial": [
+    2.6717833263228,
+    3.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Elixir": [
+    5.58298234793287,
+    7.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Machete": [
+    0.8967064149674888,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Verdant Fury": [
+    0.8967064149674888,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Siegebreaker": [
+    0.8760996279036342,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Machete": [
+    0.8760996279036342,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Elixir": [
+    1.0363136755226758,
+    2.0
+  ],
+  "Yurei|Phantom_Assassin|Azure Myststone": [
+    0.8760996279036342,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Venom Vial": [
+    1.072816263462253,
+    2.0
+  ],
+  "Chthulu|Water_Princess|Machete": [
+    0.1528162634622528,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Titan's Fang": [
+    0.1528162634622528,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Elixir": [
+    1.9814076830292584,
+    3.0
+  ],
+  "Phantom_Assassin|Yurei|Machete": [
+    1.0250317430025195,
+    2.0
+  ],
+  "Phantom_Assassin|Yurei|Verdant Fury": [
+    0.10503174300251955,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Unbound Shackle": [
+    0.10503174300251955,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Flower Locket": [
+    0.10503174300251955,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Arcane Orb": [
+    2.6276765782492886,
+    3.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Siegebreaker": [
+    0.8625736631343655,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Elixir": [
+    0.9997857644916285,
+    2.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Crimson Orb": [
+    0.9425736631343654,
+    2.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Curse of Warlord": [
+    0.8625736631343655,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Siegebreaker": [
+    1.7764829020127633,
+    2.0
+  ],
+  "Fire_Knight|Chthulu|Elixir": [
+    4.660470711872129,
+    6.0
+  ],
+  "Fire_Knight|Chthulu|Unbound Shackle": [
+    0.8564829020127631,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Titan's Fang": [
+    1.7764829020127633,
+    2.0
+  ],
+  "Wind_Hashashin|Yurei|Elixir": [
+    3.698067427126801,
+    6.0
+  ],
+  "Wind_Hashashin|Yurei|Crimson Orb": [
+    0.1392546461538334,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Curse of Warlord": [
+    0.1392546461538334,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Enchanted Bracelet": [
+    0.9857547188811069,
+    2.0
+  ],
+  "Water_Princess|Fire_Wizard|Siegebreaker": [
+    1.180182640963489,
+    3.0
+  ],
+  "Water_Princess|Fire_Wizard|Last Breath": [
+    1.0614406016652442,
+    2.0
+  ],
+  "Water_Princess|Fire_Wizard|Crimson Crystal": [
+    0.14144060166524414,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Curse of Warlord": [
+    0.1463610904183549,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Elixir": [
+    1.1855666844033204,
+    3.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Arcane Orb": [
+    0.1463610904183549,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Machete": [
+    0.1463610904183549,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Crimson Orb": [
+    4.50363314631742,
+    6.0
+  ],
+  "Yurei|Wind_Hashashin|Curse of Warlord": [
+    1.9424067654204222,
+    3.0
+  ],
+  "Yurei|Wind_Hashashin|Elixir": [
+    3.6247812289842165,
+    5.0
+  ],
+  "Yurei|Wind_Hashashin|Azure Myststone": [
+    1.8870051033231339,
+    3.0
+  ],
+  "Chthulu|Yurei|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Yurei|Elixir": [
+    3.5618531941345113,
+    4.0
+  ],
+  "Chthulu|Yurei|Crimson Orb": [
+    1.0688956363769044,
+    2.0
+  ],
+  "Chthulu|Yurei|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Arcane Orb": [
+    0.9094829408231684,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Mana Leech": [
+    0.9094829408231684,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Elixir": [
+    3.6469419041537514,
+    4.0
+  ],
+  "Phantom_Assassin|Yurei|Spirit Feather": [
+    0.9094829408231684,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Elixir": [
+    1.144999697219948,
+    3.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Crimson Orb": [
+    0.9131002671545769,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Venom Vial": [
+    0.9131002671545769,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Azure Myststone": [
+    0.9931002671545769,
+    2.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Elixir": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Elixir": [
+    1.84,
+    2.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Crimson Orb": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Princess Necklace": [
+    1.7103576384042198,
+    2.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Elixir": [
+    2.7389497413416573,
+    4.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Titan's Fang": [
+    1.7033176719079965,
+    2.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Azure Myststone": [
+    1.7103576384042198,
+    2.0
+  ],
+  "Water_Princess|Fire_Wizard|Enchanted Bracelet": [
+    1.0707084033394858,
+    2.0
+  ],
+  "Water_Princess|Fire_Wizard|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Elixir": [
+    6.767909213674606,
+    12.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Azure Myststone": [
+    1.920746333333317,
+    3.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Arcane Orb": [
+    0.8948999999999852,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Machete": [
+    0.8948999999999852,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Princess Necklace": [
+    3.4389862653090764,
+    4.0
+  ],
+  "Yurei|Wind_Hashashin|Siegebreaker": [
+    0.8586992476123004,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Siegebreaker": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Elixir": [
+    1.9820047410945318,
+    3.0
+  ],
+  "Chthulu|Wanderer_Magician|Azure Myststone": [
+    1.84,
+    2.0
+  ],
+  "Chthulu|Wanderer_Magician|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Arcane Orb": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Elixir": [
+    1.2181823640623668,
+    4.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Mana Leech": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Machete": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Siegebreaker": [
+    1.7265505765135973,
+    2.0
+  ],
+  "Fire_Wizard|Chthulu|Arcane Orb": [
+    0.8445381359008561,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Enchanted Bracelet": [
+    1.7333293040773334,
+    2.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Elixir": [
+    3.055398051291877,
+    6.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Last Breath": [
+    0.15520773255814171,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Azure Myststone": [
+    1.0298391012926305,
+    2.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Siegebreaker": [
+    1.1737654933517623,
+    3.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Crimson Orb": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Siegebreaker": [
+    0.15774292605333368,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Elixir": [
+    2.752681719476109,
+    4.0
+  ],
+  "Wind_Hashashin|Chthulu|Crimson Orb": [
+    0.31774292605333365,
+    2.0
+  ],
+  "Wind_Hashashin|Chthulu|Enchanted Bracelet": [
+    0.15774292605333368,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Elixir": [
+    1.186124799898099,
+    3.0
+  ],
+  "Water_Princess|Forest_Ranger|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Princess Necklace": [
+    0.14721177582415967,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Last Breath": [
+    0.14721177582415967,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Mana Leech": [
+    0.14721177582415967,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Venom Vial": [
+    1.8237585434317567,
+    3.0
+  ],
+  "Yurei|Wind_Hashashin|Arcane Orb": [
+    0.8790768780487823,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Energy Booster": [
+    0.8790768780487823,
+    1.0
+  ],
+  "Chthulu|Yurei|Siegebreaker": [
+    0.8746098975290356,
+    1.0
+  ],
+  "Chthulu|Yurei|Crimson Crystal": [
+    0.8746098975290356,
+    1.0
+  ],
+  "Chthulu|Yurei|Azure Myststone": [
+    0.8746098975290356,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Elixir": [
+    1.7697806171535881,
+    2.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Titan's Fang": [
+    1.716511693823882,
+    2.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Crimson Orb": [
+    0.8497806171535882,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Azure Myststone": [
+    0.8497806171535882,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Venom Vial": [
+    0.863138886888812,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Enchanted Bracelet": [
+    0.863138886888812,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Elixir": [
+    4.52859126443389,
+    5.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Arcane Orb": [
+    1.8336420612159272,
+    2.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Azure Myststone": [
+    1.827833979123532,
+    2.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Elixir": [
+    2.945759996668417,
+    5.0
+  ],
+  "Fire_Knight|Fire_Knight|Arcane Orb": [
+    0.11854724037638248,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Princess Necklace": [
+    0.11854724037638248,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Azure Myststone": [
+    0.2591243661248797,
+    2.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Elixir": [
+    2.1634375215550423,
+    5.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Azure Myststone": [
+    2.0066726411522673,
+    4.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Enchanted Bracelet": [
+    1.0000871050898976,
+    2.0
+  ],
+  "Water_Princess|Water_Princess|Elixir": [
+    3.709023323476073,
+    5.0
+  ],
+  "Water_Princess|Water_Princess|Azure Myststone": [
+    0.8647479220402998,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Last Breath": [
+    0.8647479220402998,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Princess Necklace": [
+    0.8647479220402998,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Siegebreaker": [
+    1.1619257356444699,
+    3.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Mercy Flintlock": [
+    0.8517628606444696,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Crimson Orb": [
+    0.8517628606444696,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Siegebreaker": [
+    0.18116192343605642,
+    2.0
+  ],
+  "Yurei|Fire_Knight|Elixir": [
+    1.279254044987328,
+    4.0
+  ],
+  "Yurei|Fire_Knight|Arcane Orb": [
+    1.001065017248427,
+    2.0
+  ],
+  "Yurei|Fire_Knight|Princess Necklace": [
+    0.10116192343605643,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Crimson Orb": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Elixir": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Emblem Amulet": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Crimson Orb": [
+    0.16,
+    2.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Princess Necklace": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Curse of Warlord": [
+    0.16,
+    2.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Azure Myststone": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Elixir": [
+    1.8356073202614298,
+    2.0
+  ],
+  "Fire_Wizard|Yurei|Arcane Orb": [
+    0.9156073202614298,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Azure Myststone": [
+    0.9156073202614298,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Enchanted Bracelet": [
+    0.9156073202614298,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Elixir": [
+    5.520566438485017,
+    8.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Azure Myststone": [
+    0.9771385554149762,
+    2.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Arcane Orb": [
+    0.08,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Titan's Fang": [
+    1.0,
+    2.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Venom Vial": [
+    2.7539568571428537,
+    3.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Azure Myststone": [
+    0.9139568571428537,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Arcane Orb": [
+    0.9139568571428537,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Energy Booster": [
+    0.9139568571428537,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Elixir": [
+    1.2718707336093287,
+    4.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Arcane Orb": [
+    0.24167722069865766,
+    2.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Princess Necklace": [
+    0.11679679917871266,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Azure Myststone": [
+    1.112061208286588,
+    3.0
+  ],
+  "Water_Princess|Chthulu|Azure Myststone": [
+    0.8720213496429295,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Elixir": [
+    2.722980693066174,
+    4.0
+  ],
+  "Water_Princess|Chthulu|Last Breath": [
+    0.8720213496429295,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Princess Necklace": [
+    0.8720213496429295,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Venom Vial": [
+    3.451771295728295,
+    4.0
+  ],
+  "Forest_Ranger|Forest_Ranger|The Great Hilt": [
+    0.8485705588235276,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Energy Booster": [
+    1.0050255588235277,
+    2.0
+  ],
+  "Yurei|Water_Princess|Venom Vial": [
+    0.8820084210526329,
+    1.0
+  ],
+  "Yurei|Water_Princess|Arcane Orb": [
+    2.6047839772191717,
+    3.0
+  ],
+  "Yurei|Water_Princess|Elixir": [
+    2.895643033370985,
+    5.0
+  ],
+  "Yurei|Water_Princess|Princess Necklace": [
+    1.7329545035349625,
+    2.0
+  ],
+  "Chthulu|Wanderer_Magician|Venom Vial": [
+    1.2101869873311017,
+    3.0
+  ],
+  "Chthulu|Wanderer_Magician|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Siegebreaker": [
+    1.9680202614911284,
+    3.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Elixir": [
+    5.567303718010428,
+    7.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Princess Necklace": [
+    0.12853280133788192,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Azure Myststone": [
+    2.8554078826054203,
+    4.0
+  ],
+  "Fire_Wizard|Chthulu|Crimson Orb": [
+    2.700691659294647,
+    3.0
+  ],
+  "Fire_Wizard|Chthulu|Curse of Warlord": [
+    1.7806916592946467,
+    2.0
+  ],
+  "Fire_Wizard|Chthulu|Energy Booster": [
+    0.8632261257109678,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Crimson Crystal": [
+    0.122534975999981,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Princess Necklace": [
+    0.122534975999981,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Crimson Orb": [
+    1.0713009263151152,
+    2.0
+  ],
+  "Fire_Knight|Chthulu|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Curse of Warlord": [
+    1.8604290687498892,
+    3.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Crimson Orb": [
+    1.8604290687498892,
+    3.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Enchanted Bracelet": [
+    0.8644767815384512,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Energy Booster": [
+    0.8644767815384512,
+    1.0
+  ],
+  "Water_Princess|Yurei|Crimson Crystal": [
+    0.8444706072874633,
+    1.0
+  ],
+  "Water_Princess|Yurei|Elixir": [
+    2.6374654790823326,
+    3.0
+  ],
+  "Water_Princess|Yurei|Arcane Orb": [
+    0.8444706072874633,
+    1.0
+  ],
+  "Water_Princess|Yurei|Azure Myststone": [
+    0.8444706072874633,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Arcane Orb": [
+    2.0,
+    3.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Enchanted Bracelet": [
+    1.760566060985819,
+    2.0
+  ],
+  "Yurei|Wind_Hashashin|Mighty Booster": [
+    0.8783148329156373,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Crimson Crystal": [
+    0.8783148329156373,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Burning Fury": [
+    0.8783148329156373,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Venom Vial": [
+    1.84,
+    2.0
+  ],
+  "Chthulu|Phantom_Assassin|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Unbound Shackle": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Machete": [
+    2.6462081701294746,
+    3.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Arcane Orb": [
+    0.8737263967441824,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Crimson Orb": [
+    0.8737263967441824,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Energy Booster": [
+    0.8737263967441824,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Arcane Orb": [
+    0.16387822222221823,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Enchanted Bracelet": [
+    0.16387822222221823,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Energy Booster": [
+    0.16387822222221823,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Azure Myststone": [
+    0.8772432027261815,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Princess Necklace": [
+    0.8772432027261815,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Arcane Orb": [
+    0.8772432027261815,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Energy Booster": [
+    0.8772432027261815,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Last Breath": [
+    0.16372930874704605,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Mighty Booster": [
+    0.16372930874704605,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Princess Necklace": [
+    1.1703148448094158,
+    3.0
+  ],
+  "Water_Princess|Fire_Wizard|Burning Fury": [
+    0.8785497521203399,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Enrichment Booster": [
+    0.8785497521203399,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Emblem Amulet": [
+    0.8785497521203399,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Crimson Orb": [
+    0.8469090885627516,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Princess Necklace": [
+    0.8469090885627516,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Azure Myststone": [
+    0.8469090885627516,
+    1.0
+  ],
+  "Yurei|Chthulu|Princess Necklace": [
+    0.8581509179748052,
+    1.0
+  ],
+  "Yurei|Chthulu|Azure Myststone": [
+    0.8581509179748052,
+    1.0
+  ],
+  "Yurei|Chthulu|Arcane Orb": [
+    0.8581509179748052,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Crimson Orb": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Elixir": [
+    0.47298925506967876,
+    4.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Princess Necklace": [
+    0.2412435887729676,
+    2.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Azure Myststone": [
+    0.3023155790749835,
+    2.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Burning Fury": [
+    0.8842349591679249,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Crimson Orb": [
+    0.8842349591679249,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Enrichment Booster": [
+    0.8842349591679249,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Emblem Amulet": [
+    0.8842349591679249,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Unbound Shackle": [
+    0.8591554038587984,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Crimson Orb": [
+    0.8591554038587984,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Azure Myststone": [
+    0.8591554038587984,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Princess Necklace": [
+    0.8591554038587984,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Princess Necklace": [
+    2.5739015509162764,
+    3.0
+  ],
+  "Wind_Hashashin|Chthulu|Crimson Crystal": [
+    1.7092214786768603,
+    2.0
+  ],
+  "Wind_Hashashin|Chthulu|Burning Fury": [
+    0.8571435914719873,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Energy Booster": [
+    0.8550769113553109,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Last Breath": [
+    0.8550769113553109,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Princess Necklace": [
+    0.8471330285269092,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Energy Booster": [
+    0.8471330285269092,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Crimson Orb": [
+    0.8471330285269092,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Curse of Warlord": [
+    0.8471330285269092,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Azure Myststone": [
+    0.8585686182064892,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Energy Booster": [
+    0.8585686182064892,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Princess Necklace": [
+    0.8585686182064892,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Crimson Crystal": [
+    0.8585686182064892,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Crimson Orb": [
+    0.8896322550290462,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Curse of Warlord": [
+    0.8896322550290462,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Azure Myststone": [
+    0.8896322550290462,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Princess Necklace": [
+    0.8896322550290462,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Unbound Shackle": [
+    0.8661088112308395,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Curse of Warlord": [
+    0.8661088112308395,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Ruby": [
+    0.8661088112308395,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Mighty Booster": [
+    0.8661088112308395,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Azure Myststone": [
+    0.08,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Princess Necklace": [
+    0.08,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Crimson Crystal": [
+    0.08,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Azure Myststone": [
+    1.0945109173769965,
+    3.0
+  ],
+  "Wind_Hashashin|Yurei|Princess Necklace": [
+    0.9354403910612059,
+    2.0
+  ],
+  "Wind_Hashashin|Yurei|Venom Vial": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Siegebreaker": [
+    0.9354403910612059,
+    2.0
+  ],
+  "Water_Princess|Fire_Wizard|Titan's Fang": [
+    0.8859609866666658,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Mighty Booster": [
+    0.8859609866666658,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Energy Booster": [
+    0.8534709851551969,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Crimson Orb": [
+    0.8534709851551969,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Azure Myststone": [
+    1.0140407896664754,
+    2.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Princess Necklace": [
+    0.8534709851551969,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Unbound Shackle": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Yurei|Mighty Booster": [
+    0.9159156692713277,
+    1.0
+  ],
+  "Chthulu|Yurei|Arcane Orb": [
+    0.9159156692713277,
+    1.0
+  ],
+  "Chthulu|Yurei|Unbound Shackle": [
+    0.9159156692713277,
+    1.0
+  ],
+  "Chthulu|Yurei|Enchanted Bracelet": [
+    0.9159156692713277,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Mighty Booster": [
+    0.8770226143790918,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Energy Booster": [
+    0.8770226143790918,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Last Breath": [
+    0.8770226143790918,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Old Axe": [
+    0.8770226143790918,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Princess Necklace": [
+    0.8563756375960945,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Curse of Warlord": [
+    0.8563756375960945,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Enrichment Booster": [
+    0.8563756375960945,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Crimson Crystal": [
+    0.8563756375960945,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Enchanted Bracelet": [
+    0.15485000286557582,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Crimson Orb": [
+    0.15485000286557582,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Burning Fury": [
+    0.15485000286557582,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Curse of Warlord": [
+    0.15485000286557582,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Unbound Shackle": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Unbound Shackle": [
+    0.8543059714467682,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Crimson Crystal": [
+    0.8543059714467682,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Venom Vial": [
+    0.8543059714467682,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Burning Fury": [
+    0.8543059714467682,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Crimson Orb": [
+    0.08,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Flower Locket": [
+    0.08,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Curse of Warlord": [
+    0.08,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Ruby": [
+    0.08,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Unbound Shackle": [
+    0.860676245791228,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Crimson Crystal": [
+    1.7300675791245597,
+    2.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Flower Locket": [
+    0.860676245791228,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Curse of Warlord": [
+    0.860676245791228,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Emblem Amulet": [
+    0.8500373452175616,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Verdant Fury": [
+    0.8500373452175616,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Last Breath": [
+    0.8500373452175616,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Burning Fury": [
+    0.9035643699010898,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Crimson Crystal": [
+    0.9035643699010898,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Crimson Orb": [
+    0.9035643699010898,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Titan's Fang": [
+    0.9035643699010898,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Flower Locket": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Verdant Fury": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Mighty Booster": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Energy Booster": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Unbound Shackle": [
+    0.8820124406127412,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Titan's Fang": [
+    0.8820124406127412,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Crimson Orb": [
+    0.1634469469026577,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Curse of Warlord": [
+    0.1634469469026577,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Arcane Orb": [
+    0.1634469469026577,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Enchanted Bracelet": [
+    0.1634469469026577,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Verdant Fury": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Unbound Shackle": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Curse of Warlord": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Mighty Booster": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Unbound Shackle": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Burning Fury": [
+    0.12476105263156842,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Verdant Fury": [
+    0.12476105263156842,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Mighty Booster": [
+    0.12476105263156842,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Machete": [
+    0.8646816653829742,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Spirit Feather": [
+    0.8646816653829742,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|The Great Hilt": [
+    0.8646816653829742,
+    1.0
+  ],
+  "Chthulu|Yurei|Burning Fury": [
+    0.8779692274305531,
+    1.0
+  ],
+  "Chthulu|Yurei|Enrichment Booster": [
+    0.8779692274305531,
+    1.0
+  ],
+  "Chthulu|Yurei|Titan's Fang": [
+    0.8779692274305531,
+    1.0
+  ],
+  "Chthulu|Yurei|Energy Booster": [
+    0.8779692274305531,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Unbound Shackle": [
+    0.8606857313096162,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Princess Necklace": [
+    0.8606857313096162,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Curse of Warlord": [
+    0.8606857313096162,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Flower Locket": [
+    0.8606857313096162,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Flower Locket": [
+    0.8445376913604764,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Last Breath": [
+    0.8445376913604764,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Crimson Crystal": [
+    0.9136420612159272,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Enchanted Bracelet": [
+    0.9136420612159272,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Unbound Shackle": [
+    0.1641286948229658,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Crimson Orb": [
+    0.1641286948229658,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Flower Locket": [
+    0.1641286948229658,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Curse of Warlord": [
+    0.1641286948229658,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Unbound Shackle": [
+    0.14684880503144648,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Titan's Fang": [
+    0.14684880503144648,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Curse of Warlord": [
+    0.14684880503144648,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Unbound Shackle": [
+    0.9084574279607496,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Crimson Crystal": [
+    0.9084574279607496,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Titan's Fang": [
+    0.9084574279607496,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Iron Bulwark": [
+    0.15370787499999997,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Titan's Fang": [
+    0.15370787499999997,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Unbound Shackle": [
+    0.08,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Azure Myststone": [
+    0.08,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Titan's Fang": [
+    0.08,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Titan's Fang": [
+    0.2195847950245315,
+    2.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Crimson Crystal": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Unbound Shackle": [
+    0.151502481029475,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Princess Necklace": [
+    0.151502481029475,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Crimson Crystal": [
+    0.151502481029475,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Iron Bulwark": [
+    0.151502481029475,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Crimson Crystal": [
+    1.7789486425364283,
+    2.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Unbound Shackle": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Verdant Fury": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Spirit Feather": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Venom Vial": [
+    0.124880421519945,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Crimson Crystal": [
+    0.124880421519945,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Burning Fury": [
+    0.124880421519945,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Titan's Fang": [
+    0.9007508421639294,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Unbound Shackle": [
+    0.9007508421639294,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Crimson Crystal": [
+    0.9007508421639294,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Spirit Feather": [
+    0.869700499999998,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Enchanted Bracelet": [
+    0.869700499999998,
+    1.0
+  ],
+  "Yurei|Water_Princess|Azure Myststone": [
+    1.7227755561665385,
+    2.0
+  ],
+  "Yurei|Water_Princess|Unbound Shackle": [
+    0.8509460824823296,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Energy Booster": [
+    0.14818224623657006,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Enrichment Booster": [
+    0.14818224623657006,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Machete": [
+    0.14818224623657006,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Titan's Fang": [
+    1.8394874601532467,
+    2.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Verdant Fury": [
+    0.9194874601532467,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Flower Locket": [
+    0.9194874601532467,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Burning Fury": [
+    0.8960227847936395,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Titan's Fang": [
+    0.8960227847936395,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Energy Booster": [
+    0.15130092631511527,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Verdant Fury": [
+    0.15130092631511527,
+    1.0
+  ],
+  "Water_Princess|Yurei|Energy Booster": [
+    0.8729948717948693,
+    1.0
+  ],
+  "Water_Princess|Yurei|Princess Necklace": [
+    0.8729948717948693,
+    1.0
+  ],
+  "Water_Princess|Yurei|Last Breath": [
+    0.8729948717948693,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Flower Locket": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Spirit Feather": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Enrichment Booster": [
+    0.8455460015594586,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Spirit Feather": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|The Great Hilt": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Spirit Feather": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Flower Locket": [
+    0.8517388441855627,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Emblem Amulet": [
+    0.8517388441855627,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Unbound Shackle": [
+    0.8514798209118151,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Crimson Crystal": [
+    0.8514798209118151,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Flower Locket": [
+    0.8686933628766601,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Verdant Fury": [
+    0.8686933628766601,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Enchanted Bracelet": [
+    0.8686933628766601,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Spirit Feather": [
+    0.8686933628766601,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Energy Booster": [
+    0.14186607818837865,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Spirit Feather": [
+    0.14186607818837865,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Arcane Orb": [
+    0.14186607818837865,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Spirit Feather": [
+    0.12043720610541148,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Verdant Fury": [
+    0.12043720610541148,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Unbound Shackle": [
+    0.1301092065772629,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Flower Locket": [
+    0.1301092065772629,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Energy Booster": [
+    0.1301092065772629,
+    1.0
+  ],
+  "Yurei|Chthulu|Unbound Shackle": [
+    0.14547910029879402,
+    1.0
+  ],
+  "Yurei|Chthulu|Crimson Crystal": [
+    0.14547910029879402,
+    1.0
+  ],
+  "Yurei|Chthulu|Burning Fury": [
+    0.14547910029879402,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Crimson Crystal": [
+    0.8694883902616297,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Flower Locket": [
+    0.8694883902616297,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Burning Fury": [
+    0.8694883902616297,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Verdant Fury": [
+    0.8694883902616297,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Unbound Shackle": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Flower Locket": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Titan's Fang": [
+    0.888477529600813,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Red Crystal": [
+    0.888477529600813,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Mana Essence": [
+    0.888477529600813,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Unbound Shackle": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Titan's Fang": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Verdant Fury": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Energy Booster": [
+    0.8646800722394159,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Unbound Shackle": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Titan's Fang": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Crimson Crystal": [
+    0.8686689132081489,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Burning Fury": [
+    0.8686689132081489,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Enchanted Bracelet": [
+    0.8686689132081489,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Unbound Shackle": [
+    0.8686689132081489,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Enchanted Bracelet": [
+    0.8948510203914919,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Verdant Fury": [
+    0.8948510203914919,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Unbound Shackle": [
+    0.8948510203914919,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Burning Fury": [
+    0.8948510203914919,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Titan's Fang": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Ancient Elixir": [
+    0.8737231015774762,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Machete": [
+    0.8737231015774762,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Enchanted Bracelet": [
+    0.13721210135726303,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Last Breath": [
+    0.13721210135726303,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Energy Booster": [
+    0.13721210135726303,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Enchanted Bracelet": [
+    0.892686883544251,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Enrichment Booster": [
+    0.892686883544251,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Crimson Crystal": [
+    0.892686883544251,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Crimson Crystal": [
+    0.8457370712250661,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Unbound Shackle": [
+    0.8457370712250661,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Mighty Booster": [
+    0.8457370712250661,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Enchanted Bracelet": [
+    0.16056980451127853,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Last Breath": [
+    0.16056980451127853,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Titan's Fang": [
+    0.8631988917269285,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Red Crystal": [
+    0.8631988917269285,
+    1.0
+  ],
+  "Chthulu|Yurei|Ancient Elixir": [
+    0.8740272354388908,
+    1.0
+  ],
+  "Chthulu|Yurei|Last Breath": [
+    0.8740272354388908,
+    1.0
+  ],
+  "Chthulu|Yurei|Flower Locket": [
+    0.8740272354388908,
+    1.0
+  ],
+  "Chthulu|Yurei|Emblem Amulet": [
+    0.8740272354388908,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Burning Fury": [
+    0.8517373683094802,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Ancient Elixir": [
+    0.8517373683094802,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Enrichment Booster": [
+    0.8517373683094802,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Red Crystal": [
+    0.8517373683094802,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Enchanted Bracelet": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Burning Fury": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Flower Locket": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Energy Booster": [
+    0.08,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Unbound Shackle": [
+    0.10797495069034128,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Crimson Crystal": [
+    0.10797495069034128,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Flower Locket": [
+    0.10797495069034128,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Last Breath": [
+    0.10797495069034128,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|The Great Hilt": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Flower Locket": [
+    0.8502385846148823,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Enrichment Booster": [
+    0.8502385846148823,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Corrupted Booster": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Red Crystal": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Mana Essence": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Ancient Elixir": [
+    0.8744611999999847,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Enrichment Booster": [
+    0.8744611999999847,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Undead Marrow": [
+    0.8744611999999847,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Undead Marrow": [
+    0.8524897880671358,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Mercy Flintlock": [
+    0.8524897880671358,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Unbound Shackle": [
+    0.15666926724138083,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Mighty Booster": [
+    0.15666926724138083,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Emblem Amulet": [
+    0.15666926724138083,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Red Crystal": [
+    0.15666926724138083,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Enchanted Bracelet": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Burning Fury": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Venom Vial": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Enrichment Booster": [
+    0.9159314696220598,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Last Breath": [
+    0.9159314696220598,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Unbound Shackle": [
+    0.8462175081081114,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Energy Booster": [
+    0.8462175081081114,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Enrichment Booster": [
+    0.8462175081081114,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Enrichment Booster": [
+    0.9059106975294241,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Elixir": [
+    0.9059106975294241,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Mighty Booster": [
+    0.9059106975294241,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Crimson Crystal": [
+    0.9059106975294241,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Titan's Fang": [
+    0.8520778872048731,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Burning Fury": [
+    0.14214413446366428,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Energy Booster": [
+    0.14214413446366428,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Enrichment Booster": [
+    0.14214413446366428,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Crimson Orb": [
+    0.14214413446366428,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Red Crystal": [
+    0.11287815384614316,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Emblem Amulet": [
+    0.11287815384614316,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Old Axe": [
+    0.11287815384614316,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Mana Essence": [
+    0.08,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Ruby": [
+    0.08,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Old Axe": [
+    0.08,
+    1.0
+  ],
+  "Chthulu|Yurei|Machete": [
+    0.8715528828282983,
+    1.0
+  ],
+  "Chthulu|Yurei|The Great Hilt": [
+    0.8715528828282983,
+    1.0
+  ],
+  "Chthulu|Yurei|Red Crystal": [
+    0.8715528828282983,
+    1.0
+  ],
+  "Chthulu|Yurei|Undead Marrow": [
+    0.8715528828282983,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Enchanted Bracelet": [
+    0.8667310766702938,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Crimson Crystal": [
+    0.8667310766702938,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Verdant Fury": [
+    0.8667310766702938,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Undead Marrow": [
+    0.15368194444444488,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Verdant Fury": [
+    0.15368194444444488,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Spirit Feather": [
+    0.15368194444444488,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Crimson Crystal": [
+    0.15256322932083036,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Enchanted Bracelet": [
+    0.15256322932083036,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Burning Fury": [
+    0.15256322932083036,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Last Breath": [
+    0.15256322932083036,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Burning Fury": [
+    0.1468747368421046,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Enchanted Bracelet": [
+    0.8872892884322638,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Burning Fury": [
+    0.8872892884322638,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Energy Booster": [
+    0.8872892884322638,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Venom Vial": [
+    0.8872892884322638,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Crimson Crystal": [
+    0.1614081228099132,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Enchanted Bracelet": [
+    0.1614081228099132,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Burning Fury": [
+    0.1614081228099132,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Crimson Crystal": [
+    0.8566590551360048,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Energy Booster": [
+    0.8566590551360048,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Burning Fury": [
+    0.8566590551360048,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Undead Marrow": [
+    0.8566590551360048,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Last Breath": [
+    0.1395847950245315,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Undead Marrow": [
+    0.1395847950245315,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Enchanted Bracelet": [
+    0.8823328911358644,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Princess Necklace": [
+    0.8823328911358644,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Machete": [
+    0.8823328911358644,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Machete": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Emblem Amulet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Phantom_Assassin|Titan's Fang": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Enchanted Bracelet": [
+    0.9952644091078753,
+    2.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Energy Booster": [
+    0.8445081985815595,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Enchanted Bracelet": [
+    0.8460354370705172,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Burning Fury": [
+    0.8460354370705172,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Energy Booster": [
+    0.8460354370705172,
+    1.0
+  ],
+  "Yurei|Water_Princess|Crimson Crystal": [
+    0.871829473684209,
+    1.0
+  ],
+  "Yurei|Water_Princess|Enchanted Bracelet": [
+    0.871829473684209,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Mercy Flintlock": [
+    0.14200474109453182,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Verdant Fury": [
+    0.14200474109453182,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Iron Bulwark": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Corrupted Booster": [
+    0.8746313687344887,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Machete": [
+    0.8746313687344887,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Machete": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Emblem Amulet": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Machete": [
+    0.13867373610033218,
+    1.0
+  ],
+  "Water_Princess|Yurei|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Yurei|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Yurei|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Undead Marrow": [
+    0.08,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Curse of Warlord": [
+    0.08,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Mana Essence": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Venom Vial": [
+    0.8834009465161291,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Burning Fury": [
+    0.8834009465161291,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Titan's Fang": [
+    0.08205714285714118,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Mighty Booster": [
+    0.08205714285714118,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Arcane Orb": [
+    0.08205714285714118,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Machete": [
+    0.08205714285714118,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Last Breath": [
+    0.855558635195348,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Burning Fury": [
+    0.855558635195348,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Energy Booster": [
+    0.855558635195348,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Corrupted Booster": [
+    0.855558635195348,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Energy Booster": [
+    0.08,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Enchanted Bracelet": [
+    0.08,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Azure Myststone": [
+    0.08,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Arcane Orb": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Crimson Orb": [
+    1.7101498650376719,
+    2.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Enrichment Booster": [
+    0.8597107992202652,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Arcane Orb": [
+    0.15076917894736835,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Enrichment Booster": [
+    0.15076917894736835,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Red Crystal": [
+    0.15076917894736835,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Elixir": [
+    1.2134268351724207,
+    3.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Venom Vial": [
+    0.16042055517241935,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Azure Myststone": [
+    0.16042055517241935,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Princess Necklace": [
+    0.16042055517241935,
+    1.0
+  ],
+  "Yurei|Yurei|Elixir": [
+    0.8512993777777785,
+    1.0
+  ],
+  "Yurei|Yurei|Azure Myststone": [
+    0.8512993777777785,
+    1.0
+  ],
+  "Yurei|Yurei|Enchanted Bracelet": [
+    0.8512993777777785,
+    1.0
+  ],
+  "Yurei|Yurei|Titan's Fang": [
+    0.8512993777777785,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Arcane Orb": [
+    0.8542860897737958,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Mighty Booster": [
+    0.8542860897737958,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Enrichment Booster": [
+    0.8542860897737958,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Emblem Amulet": [
+    0.8542860897737958,
+    1.0
+  ],
+  "Phantom_Assassin|Water_Princess|Elixir": [
+    0.23739233974136031,
+    2.0
+  ],
+  "Phantom_Assassin|Water_Princess|Crimson Orb": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Water_Princess|Azure Myststone": [
+    0.08,
+    1.0
+  ],
+  "Phantom_Assassin|Water_Princess|Princess Necklace": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Crimson Crystal": [
+    0.09651325790814397,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Azure Myststone": [
+    0.09651325790814397,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Elixir": [
+    1.016513257908144,
+    2.0
+  ],
+  "Fire_Wizard|Water_Princess|Princess Necklace": [
+    0.09651325790814397,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Machete": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Corrupted Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Elixir": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Azure Myststone": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Princess Necklace": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Enchanted Bracelet": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Energy Booster": [
+    0.15215392280701762,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Burning Fury": [
+    0.15215392280701762,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Machete": [
+    0.15215392280701762,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Enrichment Booster": [
+    0.15215392280701762,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Machete": [
+    0.11193511442363749,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Mysterious Mushroom": [
+    0.11193511442363749,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Ancient Elixir": [
+    0.11193511442363749,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Titan's Fang": [
+    0.9111990216100708,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Mysterious Mushroom": [
+    0.9111990216100708,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Wizard|Burning Fury": [
+    0.9111990216100708,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Elixir": [
+    2.6959550160206707,
+    3.0
+  ],
+  "Yurei|Wanderer_Magician|Azure Myststone": [
+    0.8946462666666676,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Princess Necklace": [
+    0.8946462666666676,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Enchanted Bracelet": [
+    0.8946462666666676,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Arcane Orb": [
+    0.9082424670542647,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Machete": [
+    0.9082424670542647,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Flower Locket": [
+    0.9082424670542647,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Enrichment Booster": [
+    0.9082424670542647,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Elixir": [
+    1.011892783510351,
+    2.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Azure Myststone": [
+    0.8529149446825093,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Venom Vial": [
+    0.8529149446825093,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Princess Necklace": [
+    0.8529149446825093,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Machete": [
+    0.9071703688860192,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Corrupted Booster": [
+    0.9071703688860192,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Vitality Booster": [
+    0.9071703688860192,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Titan's Fang": [
+    0.867115224094431,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Corrupted Booster": [
+    0.867115224094431,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Burning Fury": [
+    0.867115224094431,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Crimson Crystal": [
+    0.8754179670503909,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Emblem Amulet": [
+    0.8754179670503909,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Energy Booster": [
+    0.8754179670503909,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Burning Fury": [
+    0.8754179670503909,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Elixir": [
+    0.622055379726752,
+    4.0
+  ],
+  "Wind_Hashashin|Water_Princess|Azure Myststone": [
+    0.3060707447246128,
+    2.0
+  ],
+  "Wind_Hashashin|Water_Princess|Arcane Orb": [
+    0.15179957894736829,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Princess Necklace": [
+    0.15179957894736829,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Crimson Orb": [
+    0.8718752430721617,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Curse of Warlord": [
+    0.8718752430721617,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Corrupted Booster": [
+    0.8718752430721617,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Emblem Amulet": [
+    0.8718752430721617,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Machete": [
+    0.09574244729729697,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Elixir": [
+    1.8481410532295004,
+    3.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Azure Myststone": [
+    0.09574244729729697,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Princess Necklace": [
+    0.09574244729729697,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Elixir": [
+    1.7696943198539192,
+    2.0
+  ],
+  "Yurei|Fire_Wizard|Azure Myststone": [
+    0.8620340940377369,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Princess Necklace": [
+    0.8620340940377369,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Burning Fury": [
+    0.8620340940377369,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Elixir": [
+    1.1448504710008058,
+    3.0
+  ],
+  "Chthulu|Fire_Knight|Azure Myststone": [
+    0.8674467839635377,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Crimson Crystal": [
+    0.8674467839635377,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Princess Necklace": [
+    0.8674467839635377,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Machete": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Energy Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Ruby": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Red Crystal": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Mysterious Mushroom": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Wanderer_Magician|Elixir": [
+    0.9032653831655091,
+    1.0
+  ],
+  "Wanderer_Magician|Wanderer_Magician|Titan's Fang": [
+    0.9032653831655091,
+    1.0
+  ],
+  "Wanderer_Magician|Wanderer_Magician|Azure Myststone": [
+    0.9032653831655091,
+    1.0
+  ],
+  "Wanderer_Magician|Wanderer_Magician|Princess Necklace": [
+    0.9032653831655091,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Titan's Fang": [
+    0.1390006666666658,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Verdant Fury": [
+    0.1390006666666658,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Energy Booster": [
+    0.1390006666666658,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Emblem Amulet": [
+    0.1390006666666658,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Enchanted Bracelet": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Energy Booster": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Crimson Crystal": [
+    0.08,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Machete": [
+    0.08,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Corrupted Booster": [
+    0.14053774231486094,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Arcane Orb": [
+    0.14053774231486094,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Enrichment Booster": [
+    0.14053774231486094,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Iron Bulwark": [
+    0.14053774231486094,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Elixir": [
+    2.213244958533987,
+    5.0
+  ],
+  "Forest_Ranger|Water_Princess|Titan's Fang": [
+    0.8976422461077802,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Azure Myststone": [
+    0.8976422461077802,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Siegebreaker": [
+    1.782344778873738,
+    2.0
+  ],
+  "Yurei|Wind_Hashashin|Mysterious Mushroom": [
+    0.08,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Corrupted Booster": [
+    0.08,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Iron Bulwark": [
+    0.08,
+    1.0
+  ],
+  "Yurei|Wind_Hashashin|Mana Leech": [
+    0.08,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Titan's Fang": [
+    0.8947853688405796,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Siegebreaker": [
+    0.8947853688405796,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Enrichment Booster": [
+    0.8947853688405796,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Mysterious Mushroom": [
+    0.8947853688405796,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Enchanted Bracelet": [
+    0.09006796091173268,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Crimson Crystal": [
+    0.09006796091173268,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Energy Booster": [
+    0.09006796091173268,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Elixir": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Emblem Amulet": [
+    0.913513112321332,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Titan's Fang": [
+    0.913513112321332,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Iron Bulwark": [
+    0.913513112321332,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Enrichment Booster": [
+    0.913513112321332,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Machete": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Knight|Elixir": [
+    0.2632057424086905,
+    2.0
+  ],
+  "Wind_Hashashin|Fire_Knight|Azure Myststone": [
+    0.2632057424086905,
+    2.0
+  ],
+  "Wind_Hashashin|Fire_Knight|Princess Necklace": [
+    0.16099222289562265,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Knight|Enrichment Booster": [
+    0.16099222289562265,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Venom Vial": [
+    0.08,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Corrupted Booster": [
+    0.08,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Emblem Amulet": [
+    0.08,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Machete": [
+    0.08,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Titan's Fang": [
+    0.09504438642017471,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Enchanted Bracelet": [
+    0.09504438642017471,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Last Breath": [
+    0.09504438642017471,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Corrupted Booster": [
+    0.09504438642017471,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Elixir": [
+    2.646908699249695,
+    3.0
+  ],
+  "Yurei|Forest_Ranger|Titan's Fang": [
+    0.8939519395794547,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Azure Myststone": [
+    0.8939519395794547,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Enchanted Bracelet": [
+    0.8939519395794547,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Titan's Fang": [
+    0.1034332456140358,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Verdant Fury": [
+    0.1034332456140358,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|The Great Hilt": [
+    0.1034332456140358,
+    1.0
+  ],
+  "Chthulu|Fire_Wizard|Last Breath": [
+    0.1034332456140358,
+    1.0
+  ],
+  "Phantom_Assassin|Chthulu|Elixir": [
+    1.7365516183525798,
+    2.0
+  ],
+  "Phantom_Assassin|Chthulu|Azure Myststone": [
+    0.8809239504504489,
+    1.0
+  ],
+  "Phantom_Assassin|Chthulu|Arcane Orb": [
+    0.8809239504504489,
+    1.0
+  ],
+  "Phantom_Assassin|Chthulu|Princess Necklace": [
+    0.8809239504504489,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Titan's Fang": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Emblem Amulet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Corrupted Booster": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Titan's Fang": [
+    0.1419909907576259,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Corrupted Booster": [
+    0.1419909907576259,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Mysterious Mushroom": [
+    0.1419909907576259,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Unbound Shackle": [
+    0.1419909907576259,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Corrupted Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|The Great Hilt": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Siegebreaker": [
+    0.31056573584905667,
+    2.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Titan's Fang": [
+    0.15980952532274076,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Wizard|Machete": [
+    0.15980952532274076,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Venom Vial": [
+    0.10417306418879763,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Emblem Amulet": [
+    0.10417306418879763,
+    1.0
+  ],
+  "Water_Princess|Chthulu|Crimson Orb": [
+    0.10417306418879763,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Crimson Orb": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Enchanted Bracelet": [
+    0.10605722624062915,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Crimson Crystal": [
+    0.10605722624062915,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Energy Booster": [
+    0.10605722624062915,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Machete": [
+    0.10605722624062915,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Mighty Booster": [
+    0.9177942543983749,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Enrichment Booster": [
+    0.9177942543983749,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Corrupted Booster": [
+    0.13339983082149148,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Mysterious Mushroom": [
+    0.13339983082149148,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Vitality Booster": [
+    0.13339983082149148,
+    1.0
+  ],
+  "Fire_Wizard|Wind_Hashashin|Cheese": [
+    0.13339983082149148,
+    1.0
+  ],
+  "Wanderer_Magician|Water_Princess|Elixir": [
+    1.790374597517737,
+    2.0
+  ],
+  "Wanderer_Magician|Water_Princess|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Water_Princess|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Water_Princess|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Mercy Flintlock": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Undead Marrow": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Iron Bulwark": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Chthulu|Elixir": [
+    0.9670146700009478,
+    2.0
+  ],
+  "Forest_Ranger|Chthulu|Titan's Fang": [
+    0.10273597272727628,
+    1.0
+  ],
+  "Forest_Ranger|Chthulu|Azure Myststone": [
+    0.10273597272727628,
+    1.0
+  ],
+  "Forest_Ranger|Chthulu|Princess Necklace": [
+    0.10273597272727628,
+    1.0
+  ],
+  "Yurei|Water_Princess|Titan's Fang": [
+    0.15890049500997847,
+    1.0
+  ],
+  "Yurei|Water_Princess|Siegebreaker": [
+    0.15890049500997847,
+    1.0
+  ],
+  "Yurei|Water_Princess|Energy Booster": [
+    0.15890049500997847,
+    1.0
+  ],
+  "Chthulu|Yurei|Iron Bulwark": [
+    0.8949958980646046,
+    1.0
+  ],
+  "Chthulu|Yurei|Ruby": [
+    0.8949958980646046,
+    1.0
+  ],
+  "Chthulu|Yurei|Verdant Fury": [
+    0.8949958980646046,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Mana Essence": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|War Helmet": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Yurei|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Machete": [
+    0.9092563622320791,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Mighty Booster": [
+    0.9092563622320791,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Enrichment Booster": [
+    0.9092563622320791,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Elixir": [
+    1.8526552344209253,
+    3.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Azure Myststone": [
+    0.8911567058823427,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Princess Necklace": [
+    0.8911567058823427,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Enchanted Bracelet": [
+    0.8911567058823427,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Crimson Orb": [
+    0.870455072463778,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Corrupted Booster": [
+    0.870455072463778,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Red Crystal": [
+    0.870455072463778,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Venom Vial": [
+    0.90566425,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Crimson Crystal": [
+    0.90566425,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Enchanted Bracelet": [
+    0.90566425,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Princess Necklace": [
+    0.876042814302187,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Crimson Crystal": [
+    0.876042814302187,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Energy Booster": [
+    0.876042814302187,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Crimson Orb": [
+    0.876042814302187,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Emblem Amulet": [
+    0.8707352642467189,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Red Crystal": [
+    0.8707352642467189,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Mercy Flintlock": [
+    0.8707352642467189,
+    1.0
+  ],
+  "Chthulu|Phantom_Assassin|Ruby": [
+    0.8707352642467189,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Elixir": [
+    1.9448728048516473,
+    3.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Azure Myststone": [
+    0.8890973662551528,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Enchanted Bracelet": [
+    0.8890973662551528,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Princess Necklace": [
+    0.8890973662551528,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Machete": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Mighty Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Crimson Orb": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Red Crystal": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Mighty Booster": [
+    0.892714917903588,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Emblem Amulet": [
+    0.892714917903588,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Flower Locket": [
+    0.892714917903588,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Red Crystal": [
+    0.892714917903588,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Iron Bulwark": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Siegebreaker": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|The Great Hilt": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Arcane Orb": [
+    0.8465000727272735,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Flower Locket": [
+    0.8465000727272735,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Elixir": [
+    1.1630186347790301,
+    3.0
+  ],
+  "Water_Princess|Wanderer_Magician|Azure Myststone": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Enchanted Bracelet": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Princess Necklace": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Crimson Orb": [
+    0.8467343559322035,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Enrichment Booster": [
+    0.8467343559322035,
+    1.0
+  ],
+  "Forest_Ranger|Phantom_Assassin|Titan's Fang": [
+    0.8467343559322035,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Crimson Orb": [
+    0.9076602258161822,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Curse of Warlord": [
+    0.9076602258161822,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Enrichment Booster": [
+    0.9076602258161822,
+    1.0
+  ],
+  "Chthulu|Yurei|Mercy Flintlock": [
+    0.8462614242215937,
+    1.0
+  ],
+  "Chthulu|Yurei|Corrupted Booster": [
+    0.8462614242215937,
+    1.0
+  ],
+  "Chthulu|Yurei|Crimson Hearthstone": [
+    0.8462614242215937,
+    1.0
+  ],
+  "Chthulu|Yurei|Mana Essence": [
+    0.8462614242215937,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Iron Bulwark": [
+    0.8558398064805685,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Emblem Amulet": [
+    0.8558398064805685,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|The Great Hilt": [
+    0.8558398064805685,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Mercy Flintlock": [
+    0.8558398064805685,
+    1.0
+  ],
+  "Fire_Wizard|Phantom_Assassin|Crimson Orb": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Phantom_Assassin|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Phantom_Assassin|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Phantom_Assassin|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Venom Vial": [
+    0.13835326330491182,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|The Great Hilt": [
+    0.13835326330491182,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Iron Bulwark": [
+    0.13835326330491182,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Ruby": [
+    0.13835326330491182,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Mercy Flintlock": [
+    0.10156832526997558,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Red Crystal": [
+    0.10156832526997558,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Undead Marrow": [
+    0.10156832526997558,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|War Helmet": [
+    0.10156832526997558,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Venom Vial": [
+    0.1527157894736841,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Titan's Fang": [
+    0.1527157894736841,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Burning Fury": [
+    0.1527157894736841,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Curse of Warlord": [
+    0.8725805035461083,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Iron Bulwark": [
+    0.8725805035461083,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Mighty Booster": [
+    0.8725805035461083,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Emblem Amulet": [
+    0.8725805035461083,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Arcane Orb": [
+    0.909358947368418,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Princess Necklace": [
+    0.909358947368418,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Enchanted Bracelet": [
+    0.909358947368418,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Machete": [
+    0.909358947368418,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Venom Vial": [
+    0.8834866820379391,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Arcane Orb": [
+    0.8834866820379391,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Mighty Booster": [
+    0.8834866820379391,
+    1.0
+  ],
+  "Yurei|Fire_Wizard|Flower Locket": [
+    0.8834866820379391,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Last Breath": [
+    0.15327193439308723,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|The Great Hilt": [
+    0.15327193439308723,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Old Axe": [
+    0.15327193439308723,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Undead Marrow": [
+    0.15327193439308723,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Machete": [
+    0.8469925322751367,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Mercy Flintlock": [
+    0.8469925322751367,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Mighty Booster": [
+    0.8469925322751367,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Energy Booster": [
+    0.8469925322751367,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Unbound Shackle": [
+    0.0933325823138522,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Crimson Crystal": [
+    0.0933325823138522,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Crimson Orb": [
+    0.0933325823138522,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Azure Myststone": [
+    0.0933325823138522,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Burning Fury": [
+    0.8637248651564091,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Machete": [
+    0.8637248651564091,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Enrichment Booster": [
+    0.8637248651564091,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Mighty Booster": [
+    0.8637248651564091,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Crimson Orb": [
+    0.906043874441795,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Elixir": [
+    0.906043874441795,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Machete": [
+    0.906043874441795,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Curse of Warlord": [
+    0.906043874441795,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Knight|Enchanted Bracelet": [
+    0.10221351951306783,
+    1.0
+  ],
+  "Wind_Hashashin|Fire_Knight|Titan's Fang": [
+    0.10221351951306783,
+    1.0
+  ],
+  "Water_Princess|Phantom_Assassin|Elixir": [
+    1.8168102564102537,
+    2.0
+  ],
+  "Water_Princess|Phantom_Assassin|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Phantom_Assassin|Unbound Shackle": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Phantom_Assassin|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Mana Essence": [
+    0.8641056616693121,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Corrupted Booster": [
+    0.8641056616693121,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Vitality Booster": [
+    0.8641056616693121,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Crimson Hearthstone": [
+    0.8641056616693121,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Burning Fury": [
+    0.9031458540659381,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Venom Vial": [
+    0.9031458540659381,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Machete": [
+    0.9031458540659381,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Flower Locket": [
+    0.9031458540659381,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Vitality Booster": [
+    0.15024820944906372,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Curse of Warlord": [
+    0.15024820944906372,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Iron Bulwark": [
+    0.15024820944906372,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Mana Essence": [
+    0.15024820944906372,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Titan's Fang": [
+    0.8920666176367202,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Machete": [
+    0.8920666176367202,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Energy Booster": [
+    0.8920666176367202,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Burning Fury": [
+    0.8920666176367202,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Wizard|Elixir": [
+    1.84,
+    2.0
+  ],
+  "Fire_Wizard|Fire_Wizard|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Wizard|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Wizard|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Machete": [
+    0.9078339791235319,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Wizard|Flower Locket": [
+    0.9078339791235319,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Iron Bulwark": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Mercy Flintlock": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Spirit Feather": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Vitality Booster": [
+    0.15070840333948582,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|War Helmet": [
+    0.15070840333948582,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Venom Vial": [
+    0.884702532765958,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Energy Booster": [
+    0.884702532765958,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Machete": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Titan's Fang": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Yurei|Spirit Feather": [
+    0.1488956363769043,
+    1.0
+  ],
+  "Chthulu|Yurei|Vitality Booster": [
+    0.1488956363769043,
+    1.0
+  ],
+  "Chthulu|Yurei|Old Axe": [
+    0.1488956363769043,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Arcane Orb": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Crimson Crystal": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Mighty Booster": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Ruby": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Mana Essence": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Mana Essence": [
+    0.16078368109751423,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Vitality Booster": [
+    0.16078368109751423,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Verdant Fury": [
+    0.16078368109751423,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|Iron Bulwark": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Chthulu|The Great Hilt": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Elixir": [
+    1.721748086337566,
+    2.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Azure Myststone": [
+    0.8447708705687422,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Enchanted Bracelet": [
+    0.8447708705687422,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Princess Necklace": [
+    0.8447708705687422,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Titan's Fang": [
+    0.8619365295158691,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Venom Vial": [
+    0.8619365295158691,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Burning Fury": [
+    0.8619365295158691,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Arcane Orb": [
+    0.8443179487179493,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Crimson Crystal": [
+    0.8443179487179493,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Enrichment Booster": [
+    0.8443179487179493,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Enrichment Booster": [
+    0.8999030938123707,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Energy Booster": [
+    0.8999030938123707,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Arcane Orb": [
+    0.1481504738711292,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Titan's Fang": [
+    0.1481504738711292,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Enchanted Bracelet": [
+    0.1481504738711292,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Mercy Flintlock": [
+    0.8890808268691632,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Elixir": [
+    1.0296663734504647,
+    2.0
+  ],
+  "Fire_Wizard|Fire_Knight|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Corrupted Booster": [
+    0.8971385554149762,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Siegebreaker": [
+    0.8971385554149762,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Venom Vial": [
+    0.14057712574849723,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Spirit Feather": [
+    0.14057712574849723,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Crimson Orb": [
+    0.10791256036232766,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Curse of Warlord": [
+    0.10791256036232766,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Energy Booster": [
+    0.10791256036232766,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Ancient Elixir": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Machete": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Mana Essence": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Burning Fury": [
+    0.10291045749998741,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Mighty Booster": [
+    0.10291045749998741,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Emblem Amulet": [
+    0.10291045749998741,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Mercy Flintlock": [
+    0.10291045749998741,
+    1.0
+  ],
+  "Yurei|Yurei|Venom Vial": [
+    0.13200600000001153,
+    1.0
+  ],
+  "Yurei|Yurei|Princess Necklace": [
+    0.13200600000001153,
+    1.0
+  ],
+  "Yurei|Yurei|Arcane Orb": [
+    0.13200600000001153,
+    1.0
+  ],
+  "Yurei|Yurei|Crimson Crystal": [
+    0.13200600000001153,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Last Breath": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|The Great Hilt": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Ruby": [
+    0.14452888888890125,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Emblem Amulet": [
+    0.14452888888890125,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Mana Essence": [
+    0.14452888888890125,
+    1.0
+  ],
+  "Wanderer_Magician|Water_Princess|Arcane Orb": [
+    0.870374597517737,
+    1.0
+  ],
+  "Wanderer_Magician|Water_Princess|Crimson Crystal": [
+    0.870374597517737,
+    1.0
+  ],
+  "Wanderer_Magician|Water_Princess|Venom Vial": [
+    0.870374597517737,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Iron Bulwark": [
+    0.8945374999999971,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Arcane Orb": [
+    0.8945374999999971,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Energy Booster": [
+    0.8945374999999971,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Enrichment Booster": [
+    0.8945374999999971,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Enrichment Booster": [
+    0.163268845528455,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Crimson Orb": [
+    0.163268845528455,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Emblem Amulet": [
+    0.163268845528455,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Siegebreaker": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Mighty Booster": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Titan's Fang": [
+    0.15999999999999998,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Corrupted Booster": [
+    0.1411677647058817,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Enrichment Booster": [
+    0.1411677647058817,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Emblem Amulet": [
+    0.1411677647058817,
+    1.0
+  ],
+  "Yurei|Water_Princess|Machete": [
+    0.8461340992907803,
+    1.0
+  ],
+  "Yurei|Water_Princess|Burning Fury": [
+    0.8461340992907803,
+    1.0
+  ],
+  "Yurei|Water_Princess|Enrichment Booster": [
+    0.8461340992907803,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Corrupted Booster": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Wanderer_Magician|Ruby": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Crimson Orb": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Curse of Warlord": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Red Crystal": [
+    0.0873705411764701,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Last Breath": [
+    0.0873705411764701,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Corrupted Booster": [
+    0.0873705411764701,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Ancient Elixir": [
+    0.1461707943498976,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Mercy Flintlock": [
+    0.1461707943498976,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Old Axe": [
+    0.1461707943498976,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Mysterious Mushroom": [
+    0.1461707943498976,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Machete": [
+    0.912809527403422,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Burning Fury": [
+    0.912809527403422,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Arcane Orb": [
+    0.912809527403422,
+    1.0
+  ],
+  "Fire_Knight|Wind_Hashashin|Emblem Amulet": [
+    0.912809527403422,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Venom Vial": [
+    0.8535859681762549,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Crimson Crystal": [
+    0.8535859681762549,
+    1.0
+  ],
+  "Wind_Hashashin|Wanderer_Magician|Machete": [
+    0.8535859681762549,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Ruby": [
+    0.882805614035081,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Venom Vial": [
+    0.882805614035081,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Verdant Fury": [
+    0.882805614035081,
+    1.0
+  ],
+  "Forest_Ranger|Chthulu|Machete": [
+    0.8642786972736715,
+    1.0
+  ],
+  "Forest_Ranger|Chthulu|Enchanted Bracelet": [
+    0.8642786972736715,
+    1.0
+  ],
+  "Forest_Ranger|Chthulu|Arcane Orb": [
+    0.8642786972736715,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Emblem Amulet": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Chthulu|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Chthulu|Elixir": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Chthulu|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Chthulu|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Venom Vial": [
+    0.08060571508296253,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Knight|Enrichment Booster": [
+    0.08060571508296253,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Siegebreaker": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Mysterious Mushroom": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Yurei|Wrench of Protection": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Emblem Amulet": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Iron Bulwark": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Flower Locket": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Corrupted Booster": [
+    0.8573792683114577,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Mysterious Mushroom": [
+    0.8573792683114577,
+    1.0
+  ],
+  "Fire_Knight|Fire_Knight|Mana Essence": [
+    0.8573792683114577,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Unbound Shackle": [
+    0.15427116577724453,
+    1.0
+  ],
+  "Wind_Hashashin|Water_Princess|Iron Bulwark": [
+    0.15427116577724453,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Flower Locket": [
+    0.9186895981087503,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Crimson Hearthstone": [
+    0.9186895981087503,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|The Great Hilt": [
+    0.9186895981087503,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Crimson Crystal": [
+    0.8574047709055719,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Enrichment Booster": [
+    0.8574047709055719,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Burning Fury": [
+    0.8574047709055719,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Mercy Flintlock": [
+    0.8574047709055719,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Arcane Orb": [
+    0.8991248235294125,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Iron Bulwark": [
+    0.8991248235294125,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Enrichment Booster": [
+    0.8991248235294125,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Last Breath": [
+    0.8991248235294125,
+    1.0
+  ],
+  "Chthulu|Forest_Ranger|Elixir": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Forest_Ranger|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Forest_Ranger|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Chthulu|Forest_Ranger|Princess Necklace": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Verdant Fury": [
+    0.15897783882784172,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|Burning Fury": [
+    0.15897783882784172,
+    1.0
+  ],
+  "Phantom_Assassin|Forest_Ranger|The Great Hilt": [
+    0.15897783882784172,
+    1.0
+  ],
+  "Fire_Wizard|Phantom_Assassin|Elixir": [
+    0.914131482498692,
+    1.0
+  ],
+  "Fire_Wizard|Phantom_Assassin|Siegebreaker": [
+    0.914131482498692,
+    1.0
+  ],
+  "Fire_Wizard|Phantom_Assassin|Princess Necklace": [
+    0.914131482498692,
+    1.0
+  ],
+  "Fire_Wizard|Phantom_Assassin|Enchanted Bracelet": [
+    0.914131482498692,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Venom Vial": [
+    1.7659552777777772,
+    2.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Ruby": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Spirit Feather": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Mana Leech": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Burning Fury": [
+    0.895165105663324,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Verdant Fury": [
+    0.895165105663324,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Venom Vial": [
+    0.895165105663324,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|The Great Hilt": [
+    0.895165105663324,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Arcane Orb": [
+    0.8969583333333284,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Emblem Amulet": [
+    0.8969583333333284,
+    1.0
+  ],
+  "Wind_Hashashin|Forest_Ranger|Verdant Fury": [
+    0.8969583333333284,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Energy Booster": [
+    0.1610021536600148,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Arcane Orb": [
+    0.1610021536600148,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Mana Essence": [
+    0.1610021536600148,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Crimson Crystal": [
+    0.1610021536600148,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Crimson Crystal": [
+    0.1358550601826859,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Burning Fury": [
+    0.1358550601826859,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Mercy Flintlock": [
+    0.1358550601826859,
+    1.0
+  ],
+  "Yurei|Water_Princess|Emblem Amulet": [
+    0.8610920411243198,
+    1.0
+  ],
+  "Yurei|Water_Princess|Last Breath": [
+    0.8610920411243198,
+    1.0
+  ],
+  "Yurei|Water_Princess|Mighty Booster": [
+    0.8610920411243198,
+    1.0
+  ],
+  "Chthulu|Chthulu|Princess Necklace": [
+    0.1610434331250055,
+    1.0
+  ],
+  "Chthulu|Chthulu|Siegebreaker": [
+    0.1610434331250055,
+    1.0
+  ],
+  "Chthulu|Chthulu|Machete": [
+    0.1610434331250055,
+    1.0
+  ],
+  "Chthulu|Chthulu|Enchanted Bracelet": [
+    0.1610434331250055,
+    1.0
+  ],
+  "Phantom_Assassin|Chthulu|Machete": [
+    0.8556276679021309,
+    1.0
+  ],
+  "Phantom_Assassin|Chthulu|Mighty Booster": [
+    0.8556276679021309,
+    1.0
+  ],
+  "Phantom_Assassin|Chthulu|Venom Vial": [
+    0.8556276679021309,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Mysterious Mushroom": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Mana Leech": [
+    0.08,
+    1.0
+  ],
+  "Fire_Wizard|Wanderer_Magician|Iron Bulwark": [
+    0.08,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Burning Fury": [
+    0.15979558371040756,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Energy Booster": [
+    0.15979558371040756,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Mana Essence": [
+    0.15979558371040756,
+    1.0
+  ],
+  "Fire_Knight|Water_Princess|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Water_Princess|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Water_Princess|Azure Myststone": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Water_Princess|Burning Fury": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Emblem Amulet": [
+    0.852746370875994,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Iron Bulwark": [
+    0.852746370875994,
+    1.0
+  ],
+  "Wind_Hashashin|Phantom_Assassin|Venom Vial": [
+    0.852746370875994,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Enrichment Booster": [
+    0.8933636136905654,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Corrupted Booster": [
+    0.8933636136905654,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Machete": [
+    0.8933636136905654,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Last Breath": [
+    0.8933636136905654,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Knight|Elixir": [
+    0.19958753756982228,
+    2.0
+  ],
+  "Forest_Ranger|Fire_Knight|Machete": [
+    0.08,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Knight|Azure Myststone": [
+    0.08,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Knight|Princess Necklace": [
+    0.08,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Wrench of Protection": [
+    0.8623933461488227,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Mana Essence": [
+    0.8623933461488227,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Emblem Amulet": [
+    0.8623933461488227,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Elixir": [
+    0.8914815792880202,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Machete": [
+    0.8914815792880202,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Emblem Amulet": [
+    0.8914815792880202,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Burning Fury": [
+    0.8914815792880202,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|The Great Hilt": [
+    0.8957754385964946,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Enrichment Booster": [
+    0.8957754385964946,
+    1.0
+  ],
+  "Phantom_Assassin|Wind_Hashashin|Corrupted Booster": [
+    0.8957754385964946,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Enchanted Bracelet": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Mana Essence": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Last Breath": [
+    0.8537692800000009,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Enrichment Booster": [
+    0.8537692800000009,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Mysterious Mushroom": [
+    0.8537692800000009,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Ruby": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Mana Essence": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Wrench of Protection": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Mysterious Mushroom": [
+    0.8490374228188013,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Wrench of Protection": [
+    0.8490374228188013,
+    1.0
+  ],
+  "Water_Princess|Wind_Hashashin|Tough Stone": [
+    0.8490374228188013,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Mysterious Mushroom": [
+    0.09739707385785759,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|The Great Hilt": [
+    0.09739707385785759,
+    1.0
+  ],
+  "Forest_Ranger|Yurei|Undead Marrow": [
+    0.09739707385785759,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Flower Locket": [
+    0.16021404761904157,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Last Breath": [
+    0.16021404761904157,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Verdant Fury": [
+    0.16021404761904157,
+    1.0
+  ],
+  "Chthulu|Yurei|Wrench of Protection": [
+    0.8987410950000008,
+    1.0
+  ],
+  "Chthulu|Yurei|Mysterious Mushroom": [
+    0.8987410950000008,
+    1.0
+  ],
+  "Chthulu|Yurei|Venom Vial": [
+    0.8987410950000008,
+    1.0
+  ],
+  "Chthulu|Yurei|Mana Leech": [
+    0.8987410950000008,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Last Breath": [
+    0.16361127680311469,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Arcane Orb": [
+    0.16361127680311469,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Mysterious Mushroom": [
+    0.16361127680311469,
+    1.0
+  ],
+  "Phantom_Assassin|Phantom_Assassin|Emblem Amulet": [
+    0.16361127680311469,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Venom Vial": [
+    0.09028054635121001,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Crimson Crystal": [
+    0.09028054635121001,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Machete": [
+    0.09028054635121001,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Burning Fury": [
+    0.09028054635121001,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Burning Fury": [
+    0.905693428404057,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Corrupted Booster": [
+    0.905693428404057,
+    1.0
+  ],
+  "Wanderer_Magician|Chthulu|Machete": [
+    0.905693428404057,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Crimson Crystal": [
+    0.0881313795751016,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Enrichment Booster": [
+    0.0881313795751016,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Burning Fury": [
+    0.0881313795751016,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Corrupted Booster": [
+    0.0881313795751016,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Arcane Orb": [
+    0.8805600303818321,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Machete": [
+    0.8805600303818321,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Venom Vial": [
+    0.8805600303818321,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Crimson Crystal": [
+    0.8805600303818321,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Wrench of Protection": [
+    0.92,
+    1.0
+  ],
+  "Water_Princess|Fire_Wizard|Tough Stone": [
+    0.92,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Last Breath": [
+    0.1538773547716808,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Mysterious Mushroom": [
+    0.1538773547716808,
+    1.0
+  ],
+  "Forest_Ranger|Water_Princess|Tough Stone": [
+    0.1538773547716808,
+    1.0
+  ],
+  "Yurei|Water_Princess|Wrench of Protection": [
+    0.14750797689327333,
+    1.0
+  ],
+  "Yurei|Water_Princess|Mysterious Mushroom": [
+    0.14750797689327333,
+    1.0
+  ],
+  "Yurei|Water_Princess|Corrupted Booster": [
+    0.14750797689327333,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Venom Vial": [
+    0.9182136796912811,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Arcane Orb": [
+    0.9182136796912811,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Enrichment Booster": [
+    0.9182136796912811,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Crimson Orb": [
+    0.9182136796912811,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Corrupted Booster": [
+    0.92,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Siegebreaker": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Venom Vial": [
+    0.10966637345046473,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Arcane Orb": [
+    0.10966637345046473,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Knight|Energy Booster": [
+    0.10966637345046473,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Wrench of Protection": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Emblem Amulet": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Forest_Ranger|Ruby": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Enrichment Booster": [
+    0.897804863678749,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Mighty Booster": [
+    0.897804863678749,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Princess Necklace": [
+    0.897804863678749,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Crimson Crystal": [
+    0.897804863678749,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Energy Booster": [
+    0.8769772157688238,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Enrichment Booster": [
+    0.8769772157688238,
+    1.0
+  ],
+  "Wind_Hashashin|Wind_Hashashin|Burning Fury": [
+    0.8769772157688238,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Wrench of Protection": [
+    0.106124799898099,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Mana Essence": [
+    0.106124799898099,
+    1.0
+  ],
+  "Water_Princess|Forest_Ranger|Curse of Warlord": [
+    0.106124799898099,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Wrench of Protection": [
+    0.8641089035714379,
+    1.0
+  ],
+  "Forest_Ranger|Forest_Ranger|Ruby": [
+    0.8641089035714379,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Curse of Warlord": [
+    0.8905634135214172,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|The Great Hilt": [
+    0.8905634135214172,
+    1.0
+  ],
+  "Yurei|Forest_Ranger|Ruby": [
+    0.8905634135214172,
+    1.0
+  ],
+  "Chthulu|Yurei|Unwavering Banner": [
+    0.8722473985408714,
+    1.0
+  ],
+  "Chthulu|Yurei|Tough Stone": [
+    0.8722473985408714,
+    1.0
+  ],
+  "Chthulu|Yurei|War Helmet": [
+    0.8722473985408714,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Wrench of Protection": [
+    0.8974589633305833,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Tough Stone": [
+    0.8974589633305833,
+    1.0
+  ],
+  "Phantom_Assassin|Yurei|Venom Vial": [
+    0.8974589633305833,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Wizard|Arcane Orb": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Wizard|Crimson Crystal": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Fire_Wizard|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Wrench of Protection": [
+    0.8685814856873396,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Emblem Amulet": [
+    0.8685814856873396,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Ruby": [
+    0.8685814856873396,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Siegebreaker": [
+    0.9173311295566557,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Wrench of Protection": [
+    0.9173311295566557,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|Ruby": [
+    0.9173311295566557,
+    1.0
+  ],
+  "Fire_Knight|Wanderer_Magician|The Great Hilt": [
+    0.9173311295566557,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Wrench of Protection": [
+    0.15907052631579052,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Emblem Amulet": [
+    0.15907052631579052,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Siegebreaker": [
+    0.1410821052631611,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Emblem Amulet": [
+    0.1410821052631611,
+    1.0
+  ],
+  "Water_Princess|Wanderer_Magician|Ruby": [
+    0.1410821052631611,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Knight|Energy Booster": [
+    0.11958753756982227,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Knight|Arcane Orb": [
+    0.11958753756982227,
+    1.0
+  ],
+  "Forest_Ranger|Fire_Knight|Enchanted Bracelet": [
+    0.11958753756982227,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Ruby": [
+    0.9182967469000262,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Mighty Booster": [
+    0.9182967469000262,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Mana Essence": [
+    0.9182967469000262,
+    1.0
+  ],
+  "Yurei|Phantom_Assassin|Mercy Flintlock": [
+    0.9182967469000262,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Machete": [
+    0.129253213166139,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Enrichment Booster": [
+    0.129253213166139,
+    1.0
+  ],
+  "Chthulu|Fire_Knight|Burning Fury": [
+    0.129253213166139,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Enrichment Booster": [
+    0.9185975690378353,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Emblem Amulet": [
+    0.9185975690378353,
+    1.0
+  ],
+  "Phantom_Assassin|Fire_Wizard|Wrench of Protection": [
+    0.9185975690378353,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Unwavering Banner": [
+    0.8887911681764773,
+    1.0
+  ],
+  "Fire_Wizard|Chthulu|Wrench of Protection": [
+    0.8887911681764773,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Wrench of Protection": [
+    0.8459552777777771,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Unwavering Banner": [
+    0.8459552777777771,
+    1.0
+  ],
+  "Wanderer_Magician|Phantom_Assassin|Mana Essence": [
+    0.8459552777777771,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Unwavering Banner": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Tough Stone": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Old Axe": [
+    0.92,
+    1.0
+  ],
+  "Fire_Knight|Yurei|Siegebreaker": [
+    0.92,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Titan's Fang": [
+    0.8520647196436316,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Ruby": [
+    0.8520647196436316,
+    1.0
+  ],
+  "Wind_Hashashin|Yurei|Unwavering Banner": [
+    0.8520647196436316,
+    1.0
+  ],
+  "Water_Princess|Phantom_Assassin|Crimson Crystal": [
+    0.8968102564102537,
+    1.0
+  ],
+  "Water_Princess|Phantom_Assassin|Energy Booster": [
+    0.8968102564102537,
+    1.0
+  ],
+  "Water_Princess|Phantom_Assassin|Crimson Orb": [
+    0.8968102564102537,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Wrench of Protection": [
+    0.878635789473687,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Ruby": [
+    0.878635789473687,
+    1.0
+  ],
+  "Forest_Ranger|Wind_Hashashin|Mighty Booster": [
+    0.878635789473687,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Machete": [
+    0.1167809049289876,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Ruby": [
+    0.1167809049289876,
+    1.0
+  ],
+  "Yurei|Fire_Knight|Crimson Orb": [
+    0.1167809049289876,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Siegebreaker": [
+    0.8718254410379359,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Ruby": [
+    0.8718254410379359,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Energy Booster": [
+    0.8718254410379359,
+    1.0
+  ],
+  "Chthulu|Wind_Hashashin|Wrench of Protection": [
+    0.8718254410379359,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Curse of Warlord": [
+    0.908494888888879,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Tough Stone": [
+    0.908494888888879,
+    1.0
+  ],
+  "Phantom_Assassin|Wanderer_Magician|Ruby": [
+    0.908494888888879,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Siegebreaker": [
+    0.16356581143051777,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Ruby": [
+    0.16356581143051777,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Enrichment Booster": [
+    0.16356581143051777,
+    1.0
+  ],
+  "Fire_Wizard|Forest_Ranger|Energy Booster": [
+    0.16356581143051777,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Tough Stone": [
+    0.8589486425364282,
+    1.0
+  ],
+  "Wanderer_Magician|Fire_Knight|Crimson Orb": [
+    0.8589486425364282,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Curse of Warlord": [
+    0.862092802446734,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Unwavering Banner": [
+    0.862092802446734,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Crimson Orb": [
+    0.862092802446734,
+    1.0
+  ],
+  "Fire_Knight|Forest_Ranger|Ruby": [
+    0.862092802446734,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Venom Vial": [
+    0.878180833978486,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Wrench of Protection": [
+    0.878180833978486,
+    1.0
+  ],
+  "Wind_Hashashin|Chthulu|Enrichment Booster": [
+    0.878180833978486,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Wrench of Protection": [
+    0.8650487945276554,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Crimson Hearthstone": [
+    0.8650487945276554,
+    1.0
+  ],
+  "Water_Princess|Water_Princess|Ruby": [
+    0.8650487945276554,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Arcane Orb": [
+    0.13300628000000142,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Machete": [
+    0.13300628000000142,
+    1.0
+  ],
+  "Forest_Ranger|Wanderer_Magician|Enrichment Booster": [
+    0.13300628000000142,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Venom Vial": [
+    0.8813087493540029,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Wrench of Protection": [
+    0.8813087493540029,
+    1.0
+  ],
+  "Yurei|Wanderer_Magician|Enrichment Booster": [
+    0.8813087493540029,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Wrench of Protection": [
+    0.9085914195670056,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Ruby": [
+    0.9085914195670056,
+    1.0
+  ],
+  "Chthulu|Water_Princess|Curse of Warlord": [
+    0.9085914195670056,
+    1.0
+  ],
+  "Phantom_Assassin|Water_Princess|Venom Vial": [
+    0.1573923397413603,
+    1.0
+  ],
+  "Phantom_Assassin|Water_Princess|Machete": [
+    0.1573923397413603,
+    1.0
+  ],
+  "Phantom_Assassin|Water_Princess|Tough Stone": [
+    0.1573923397413603,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Venom Vial": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Enrichment Booster": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Wrench of Protection": [
+    0.92,
+    1.0
+  ],
+  "Fire_Wizard|Water_Princess|Tough Stone": [
+    0.92,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Wrench of Protection": [
+    0.8507835831578977,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Mana Leech": [
+    0.8507835831578977,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Unwavering Banner": [
+    0.8507835831578977,
+    1.0
+  ],
+  "Wanderer_Magician|Wind_Hashashin|Tough Stone": [
+    0.8507835831578977,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Wrench of Protection": [
+    0.9198829893048168,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Unwavering Banner": [
+    0.9198829893048168,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Ruby": [
+    0.9198829893048168,
+    1.0
+  ],
+  "Fire_Knight|Fire_Wizard|Tough Stone": [
+    0.9198829893048168,
+    1.0
+  ]
+}

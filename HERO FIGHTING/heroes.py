@@ -2220,7 +2220,7 @@ def _tint_vfx_frames(frames, rgb_tint, cool_white=False):
 
 
 class Item:
-    def __init__(self, name, image_path, bonus_type, bonus_value, description="", cooldown=0, attack_frames=None, attack_count=None, attack_frame_duration=100, attack_repeat=1, starts_at_zero=False, size=1, sound_path=None, frame_type="frames", category="normal", raw_data=None):
+    def __init__(self, name, image_path, bonus_type, bonus_value, description="", note="", cooldown=0, attack_frames=None, attack_count=None, attack_frame_duration=100, attack_repeat=1, starts_at_zero=False, size=1, sound_path=None, frame_type="frames", category="normal", raw_data=None):
         self.name = name
         self.raw_data = raw_data or {}
         self.category = (category or "normal").lower()
@@ -2230,7 +2230,8 @@ class Item:
         self.bonus_value = [float(v) for v in bonus_value]  # Always floats for consistency
         self.rect = self.image.get_rect(center=center_pos)
         self.ingame_rect = None
-        self.description = description  # Optional description
+        self.description = description  # Optional main description
+        self.note = note  # Optional secondary dim-white mechanic note
         self.cooldown = cooldown  # in seconds
         self.last_used = -self.cooldown if self.cooldown > 0 else 0  # timestamp in seconds
         self._wrench_init = False
@@ -2283,6 +2284,7 @@ class Item:
         self.info = {t: v for t, v in zip(self.bonus_type, self.bonus_value)}
         self.base_name = name
         self.base_description = description
+        self.base_note = note
         self.base_cooldown = float(cooldown or 0)
         self.base_info = dict(self.info)
 
@@ -2716,7 +2718,8 @@ class Item:
         '''Render Dota 2-style item tooltip using cached DisplaySkillInfo.'''
         stats = self.generate_tooltip_stats(include_live_cd=include_live_cd)
         cols = 2 if len(stats) > 4 else 1
-        cache_key = (self.name, tuple(stats.items()), self.description, cols)
+        note_str = getattr(self, 'note', '') or ''
+        cache_key = (self.name, tuple(stats.items()), self.description, note_str, cols)
 
         if self._tooltip_bubble is None or cache_key != self._tooltip_cache_key:
             from button import DisplaySkillInfo
@@ -2727,6 +2730,7 @@ class Item:
                 skill_icon_path=self.image,
                 stats=stats,
                 info_text=self.description if self.description else None,
+                note_text=note_str if note_str else None,
                 font_path=global_vars.FONT_PATH,
                 font_size=font_size * 1.1,
                 text_color='white',
@@ -2785,6 +2789,7 @@ for item in item_data["items"]:
         bonus_type=item.get("bonus_type", "Unknown Bonus"),
         bonus_value=item.get("bonus_value", "Unknown Bonus Value"),
         description=item.get("description", ""),
+        note=item.get("note", ""),
         cooldown=item.get("cooldown", 0),
         attack_frames=item.get("attack_frames"),
         attack_count=item.get("attack_count"),

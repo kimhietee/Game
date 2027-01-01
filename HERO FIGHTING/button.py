@@ -712,7 +712,7 @@ class DisplaySkillInfo:
     _ICON_CACHE = {}
     
     def __init__(self, image_path, pos, skill_name, font_path=None, font_size=16, 
-                 skill_icon_path=None, stats=None, info_text=None,
+                 skill_icon_path=None, stats=None, info_text=None, note_text=None,
                  text_color='white', padding=(20, 20), min_size=(150, 100), 
                  anchor='topleft', fixed_size=None, text_scale=1.0, columns=1,
                  stat_font_bump=0, item_stat_rows=None, item_section_title="Item Stats"):
@@ -893,7 +893,7 @@ class DisplaySkillInfo:
                 self.max_content_width = max(self.max_content_width, row_w)
                 self.total_content_height += row_h + 4
 
-        # Info text
+        # Info text (main description)
         self.info_lines = []
         if info_text and isinstance(info_text, str):
             raw_lines = [line.strip() for line in info_text.split('@')]
@@ -911,9 +911,31 @@ class DisplaySkillInfo:
                     self.max_content_width = max(self.max_content_width, info_surf.get_width())
                     self.total_content_height += info_surf.get_height() + 5
 
+        # Secondary mechanic note lines (dim low-opacity white text on new line)
+        self.note_lines = []
+        if note_text and isinstance(note_text, str):
+            raw_notes = [line.strip() for line in note_text.split('@')]
+            while raw_notes and not raw_notes[0]:
+                raw_notes.pop(0)
+            while raw_notes and not raw_notes[-1]:
+                raw_notes.pop()
+            for line in raw_notes:
+                if not line:
+                    self.note_lines.append(None)
+                    self.total_content_height += 6
+                else:
+                    note_surf = self._render_rich_line(line, self.font_small, base_color=(255, 255, 255))
+                    note_surf = note_surf.convert_alpha()
+                    note_surf.fill((255, 255, 255, 145), special_flags=pygame.BLEND_RGBA_MULT)
+                    self.note_lines.append(note_surf)
+                    self.max_content_width = max(self.max_content_width, note_surf.get_width())
+                    self.total_content_height += note_surf.get_height() + 3
+
         # gap between sections
-        if (self.stat_surfaces or self.item_stat_surfaces) and self.info_lines:
+        if (self.stat_surfaces or self.item_stat_surfaces) and (self.info_lines or self.note_lines):
             self.total_content_height += 10
+        if self.info_lines and self.note_lines:
+            self.total_content_height += 6
         
         # Calculate background size
         if fixed_size:
@@ -939,24 +961,25 @@ class DisplaySkillInfo:
         setattr(self.rect, self.anchor, pos)
         self.rect.clamp_ip(screen.get_rect())
 
-    def _render_rich_line(self, line: str, font) -> pygame.Surface:
+    def _render_rich_line(self, line: str, font, base_color=None) -> pygame.Surface:
         """Render optional inline `{{color_key|text}}` highlights smoothly inside a line."""
+        default_col = self.text_color if base_color is None else base_color
         if "{{" not in line:
-            return font.render(line, global_vars.TEXT_ANTI_ALIASING, self.text_color)
+            return font.render(line, global_vars.TEXT_ANTI_ALIASING, default_col)
         segments = []
         pos = 0
         for m in self._RICH_TEXT_RE.finditer(line):
             if m.start() > pos:
-                segments.append((line[pos:m.start()], self.text_color))
+                segments.append((line[pos:m.start()], default_col))
             segments.append((m.group(2), self._parse_color(m.group(1))))
             pos = m.end()
         if pos < len(line):
-            segments.append((line[pos:], self.text_color))
+            segments.append((line[pos:], default_col))
         if not segments:
-            return font.render(line, global_vars.TEXT_ANTI_ALIASING, self.text_color)
+            return font.render(line, global_vars.TEXT_ANTI_ALIASING, default_col)
         surfs = [font.render(txt, global_vars.TEXT_ANTI_ALIASING, col) for txt, col in segments if txt]
         if not surfs:
-            return font.render("", global_vars.TEXT_ANTI_ALIASING, self.text_color)
+            return font.render("", global_vars.TEXT_ANTI_ALIASING, default_col)
         total_w = sum(s.get_width() for s in surfs)
         max_h = max(s.get_height() for s in surfs)
         out = pygame.Surface((max(1, total_w), max(1, max_h)), pygame.SRCALPHA)
@@ -1045,6 +1068,16 @@ class DisplaySkillInfo:
                 else:
                     screen.blit(info_surf, (x_base, y))
                     y += info_surf.get_height() + 5
+
+        # 4) Secondary mechanic note lines (dim low-opacity white)
+        if self.note_lines:
+            y += 6 if self.info_lines else 10
+            for note_surf in self.note_lines:
+                if note_surf is None:
+                    y += 6
+                else:
+                    screen.blit(note_surf, (x_base, y))
+                    y += note_surf.get_height() + 3
 
 
 # ============================================================================

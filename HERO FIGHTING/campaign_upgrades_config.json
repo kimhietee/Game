@@ -110,8 +110,8 @@
     ],
     "campaign_caps": {
       "dmg_reduce_per": 0.85,
-      "cd_reduce_per": 0.85,
-      "mana_reduce_per": 0.9,
+      "cd_reduce_per": null,
+      "mana_reduce_per": null,
       "crit_chance_per": null,
       "crit_dmg_per": null,
       "lifesteal_per": null,

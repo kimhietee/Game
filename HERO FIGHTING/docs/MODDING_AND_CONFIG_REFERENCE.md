@@ -73,48 +73,55 @@ Inside each hero class's `__init__`:
 
 ### 4.1 Item Stat Definitions — [item_data.json](file:///d:/Game/HERO%20FIGHTING/item_data.json)
 
-Every item is loaded into `heroes.items` from [item_data.json](file:///d:/Game/HERO%20FIGHTING/item_data.json) (`heroes.py` lines `2672–2690`). Each entry has:
+Every item is loaded into `heroes.items` from [item_data.json](file:///d:/Game/HERO%20FIGHTING/item_data.json) (`heroes.py` `Item` loop). Each entry has:
 - `"name"`, `"category"` (`"normal"`, `"passive"`, or `"active"` — `passive`/`active` count against `MAX_ABILITY_ITEMS` and display magenta/cyan borders)
 - `"bonus_type"` (array of bonus keys) & `"bonus_value"` (matching numeric floats)
-- `"description"` (`@` acts as explicit newline break in Dota-style tooltips)
-- `"cooldown"` (seconds, `0` if purely passive stat item)
+- `"description"` — Main bold/bright effect text (`@` acts as explicit newline break in Dota-style tooltips)
+- `"note"` *(optional)* — Secondary mechanic note rendered automatically on a **new line in smaller, low-opacity white text** (`alpha=145`, `@` also breaks lines). Use this for non-hero scaling (`"20% effective vs non-heroes."`), cap notices, trigger lists, initial delays, or cooldown notes so the main `"description"` stays clean and scannable!
+- `"cooldown"` (seconds, `0` if purely stat item)
+- Optional item-specific tuning keys (read directly from JSON — no Python edits needed!):
+  - `"revive_hp_ratio"` (Ancient Elixir revive HP %, default `0.45`)
+  - `"shield_cap"` (Wrench of Protection max shield, default `30`)
+  - `"barrier_cap"` (Crimson Orb / Arcane Orb max barrier, default `30`)
+  - `"banner_ooc_delay"` & `"banner_regen_rate"` (Unwavering Banner out-of-combat delay & regen/sec, defaults `5.0`, `2.0`)
+  - `"disable_guard_dr"` (Iron Bulwark dict: `{"silence": 0.08, "slow": 0.10, "root": 0.15, "freeze_stun": 0.20}`)
+  - `"flintlock_min_mod"`, `"flintlock_min_hp"`, `"flintlock_max_hp"` (Mercy Flintlock scaling curve)
 - Optional VFX fields: `"attack_frames"`, `"attack_count"`, `"attack_frame_duration"`, `"attack_repeat"`, `"frame_type"` (`"frames"` or `"spritesheet"`), `"vfx_tint"`, `"vfx_tint_negative"`.
 
-### 4.2 Stat Pipeline & Caps — `player.py`
+### 4.2 Stat Pipeline & Global Reduction Caps — `player.py`
 
-1. **`Player.apply_item_bonuses()`** (`player.py` lines `1456–1710`) runs deterministically in 6 stages:
+1. **Global Cap Constants** at the top of [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) (lines `25–29`):
+   - `PVP_MAX_DAMAGE_REDUCTION = 0.40` — Hard cap for Damage Reduction / Armor / Magic Resist in PvP (**NO soft cap**, stacks linearly up to 40%, enforced in `apply_item_bonuses()`, `take_damage()`, Hero Tooltip, and Iron Bulwark status tooltip).
+   - `CAMPAIGN_MAX_DAMAGE_REDUCTION = 0.85` — Anti-immortality guardrail in Campaign mode (also configurable via `campaign_upgrades_config.json` -> `item_forge.campaign_caps.dmg_reduce_per`).
+   - `PVP_MAX_MANA_REDUCE = None` — **Uncapped** (`None` = linear sum, only floored at `1.0` so mana cost never goes negative). Change to a float like `0.60` if you ever want a cap!
+   - `PVP_MAX_CD_REDUCE = None` — **Uncapped** (`None` = linear sum, only floored at `1.0` so cooldown never goes negative).
+2. **`Player.apply_item_bonuses()`** (`player.py` Stage 1–6) runs deterministically:
    - Stage 1: Primary Flat (`all_stats_flat`, `str_flat`, `int_flat`, `agi_flat`)
    - Stage 2: Primary % (`all_stats_per`, `str_per`, `int_per`, `agi_per`)
    - Stage 3: Delta Derived updates to `max_health`, `max_mana`, `basic_attack_damage`, regens
    - Stage 4: Derived Flat (`hp_flat`, `mana_flat`, `atk_flat`, `hp_regen_flat`, `mana_regen_flat`, `atk_speed_flat`, `move_speed_flat`, `mana_burn_flat`, `extra_temp_hp`, `banner_temp_hp`, barriers)
    - Stage 5: Derived % & Combat Modifiers (`hp_per`, `mana_per`, `atk_per`, `spell_power_per`, `outgoing_damage_per`, `crit_chance_per`, `crit_dmg_per`, `lifesteal_per`, `spell_lifesteal_per`, `grievous_wounds`, `shatter_cleaver`, `dr_pierce_per`, `max_hp_on_hit`, `execute_basic_atk`, etc.)
-   - Stage 6: Soft & Hard Caps via **`apply_soft_cap(raw, soft, hard, is_campaign=...)`** (`player.py` lines `24–39`):
-     - **PvP Mode** (`is_campaign=False`):
-       - `mana_reduce_per` & `cd_reduce_per`: soft cap `0.30` (30%), hard cap `0.50` (50%)
-       - `damage_reduce`, `armor_per`, `magic_resist_per`: soft cap `0.12` (12%), hard cap `0.25` (25%); and total combined DR including Iron Bulwark capped at `0.25` in `Player.take_damage()` (`player.py` line `3019`).
-     - **Campaign Mode** (`is_campaign=True`):
-       - `apply_soft_cap` allows linear scaling up to `0.80` (Item + Hero Upgrades CDR capped at `0.50` total in `campaign_upgrades.py`).
-       - Total combined DR ceiling in `Player.take_damage()` is `0.55` (55%).
+   - Stage 6: Reduction Limits & Derived Engine Sync (linear DR capped at `PVP_MAX_DAMAGE_REDUCTION = 0.40` in PvP / `0.85` in Campaign; linear uncapped Mana Cost Reduction & Cooldown Reduction).
 
 ### 4.3 Where Each Special Item's Behavior Is Implemented
 
 | Item Name | JSON Keys (`item_data.json`) | Exact Logic Location | How to Modify / Rebalance |
 | :--- | :--- | :--- | :--- |
-| **Ancient Elixir (Immortality)** | `immortality`, `cooldown: 120` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `_try_trigger_ancient_elixir()` (L3524), `update_revive()` (L3397), `REVIVE_HP_RATIO` / `is_invulnerable()` (L2277) | Change `cooldown` in `item_data.json`; change revive HP ratio (`0.35`), post-revive grace (`1000` ms), or `70%` fallen threshold in `update_revive()`. |
-| **Last Breath** | `heal_when_low` (`0.85`), `cooldown: 55` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `_try_trigger_last_breath()` (L3473), `take_damage()` (L3069), `item_activation()` (L4545) | Adjust Strength scaling multiplier in `item_data.json`, or `0.30` HP trigger threshold & fallback `5.0s` duration in `player.py`. |
-| **Wrench of Protection** | `temp_hp_increase` (`6`), `cooldown: 13` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `item_activation()` (L4549) | Change shield tick amount/CD in `item_data.json`; change initial `5.0s` delay or `wrench_temp_hp_cap` (`18.0`) in `player.py`. |
-| **Unwavering Banner** | `extra_temp_hp`, `banner_temp_hp`, `cooldown: 6` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_item_bonuses()` (L1536–1548), `take_damage()` (L3003) | Change static/banner shield in `item_data.json`; out-of-combat regen (`+1.2/s`) lives in `player.py::item_activation()`. |
-| **Crimson Orb / Arcane Orb** | `physical_barrier_increase`, `spell_barrier_increase` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_item_bonuses()` (L1557–1564), `item_activation()` (L4581–4641) | Change tick gain/CD in `item_data.json`; change `20.0` per-orb cap in `apply_item_bonuses()`. |
-| **Burning Fury** | `spawn_flame`, `cooldown: 10` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `item_activation()` (L4670) | Change `18.0` base spell dmg or `[-150, -50, 50, 150]` flame pillar offsets in `player.py`. |
-| **Elixir** | `elixir_restore_hp`, `elixir_restore_mana`, `heal_received_per`, `mana_restore_per` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `item_activation()` (L4643) | Edit values & cooldown directly in `item_data.json`. |
-| **Unbound Shackle** | `unbound_shackle` (`1.5`), `cooldown: 20` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_item_bonuses()` (L1625), `movement_status()` (`outgoing_damage_zero_until`) | Duration & CD come directly from `item_data.json`. |
-| **Venom Vial** | `grievous_wounds`, `venom_dps` | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) L1226; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_grievous_wounds_effect()` (L147) | Healing reduction % and DPS come from `item_data.json`; `4000` ms duration is at `heroes.py` L1229. |
-| **Siegebreaker** | `shatter_cleaver`, `dr_pierce_per`, `shatter_cleaver_base` | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) L1060–1104; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) L3022–3026 | Edit bonus % & DR pierce in `item_data.json`; `250ms` VFX ICD in `heroes.py` L1080. |
-| **Iron Bulwark** | `disable_guard` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `_get_disable_guard_dr()` (L2956) | Adjust disable-specific DR tiers (`Freeze/Stun 0.16`, `Root 0.12`, `Slow 0.08`, `Silence 0.06`) in `player.py`. |
-| **Titan's Fang** | `max_hp_on_hit` | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) L1153–1183 | Edit `%` in `item_data.json`; non-hero cap (`5.0`) is `titans_fang_boss_cap` at `heroes.py` L1158. |
-| **Mercy Flintlock** | `execute_basic_atk`, `flintlock_min_mod`, `flintlock_min_hp`, `flintlock_max_hp` | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) L1109–1151; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) L1630–1640 | All 4 threshold/scale parameters are data-driven inside `item_data.json`. |
-| **Mana Leech** | `mana_burn_flat`, `mana_burn_flat_dmg_per` | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) L1192–1223; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `take_mana_burn()` (L3089) | Edit mana burn & % bonus dmg in `item_data.json`. |
-| **Mana Essence** | `mana_refund_per` | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) L1281–1287; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `queue_mana_essence()` (L3127) | `0.20` non-hero efficiency at `heroes.py` L1020; `%` refunded in `item_data.json`. |
+| **Ancient Elixir (Immortality)** | `immortality`, `revive_hp_ratio`, `cooldown` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `_try_trigger_ancient_elixir()`, `update_revive()` | Change `cooldown` or `revive_hp_ratio` (`0.45`) right in `item_data.json`; post-revive grace (`1000` ms) & `70%` reverse-heal threshold live in `update_revive()`. |
+| **Last Breath** | `heal_when_low` (`1.2`), `cooldown` (`50`) | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `_try_trigger_last_breath()`, `item_activation()` | Adjust Strength scaling multiplier & CD in `item_data.json`, or `0.30` HP trigger threshold in `player.py`. |
+| **Wrench of Protection** | `temp_hp_increase` (`10`), `shield_cap` (`30`), `cooldown` (`10`) | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_item_bonuses()`, `item_activation()` | Edit shield gain, `shield_cap`, & CD right in `item_data.json`; `5.0s` initial delay is in `item_activation()`. |
+| **Unwavering Banner** | `extra_temp_hp`, `banner_temp_hp`, `banner_ooc_delay`, `banner_regen_rate`, `cooldown` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_item_bonuses()`, `item_activation()`, `take_damage()` | Edit static/banner shield, `banner_ooc_delay` (`5.0`), `banner_regen_rate` (`2.0`), and `cooldown` (`5`) right in `item_data.json`. |
+| **Crimson Orb / Arcane Orb** | `physical_barrier_increase`, `spell_barrier_increase`, `barrier_cap` (`30`), `cooldown` (`10`) | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_item_bonuses()`, `item_activation()` | Edit tick gain, `barrier_cap`, & CD right in `item_data.json`. |
+| **Burning Fury** | `spawn_flame`, `cooldown` (`10`) | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `item_activation()` | Change `18.0` base spell dmg or `[-150, -50, 50, 150]` flame pillar offsets in `player.py`. |
+| **Elixir** | `elixir_restore_hp`, `elixir_restore_mana`, `heal_received_per`, `mana_restore_per` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `item_activation()` | Edit all values & cooldown directly in `item_data.json`. |
+| **Unbound Shackle** | `unbound_shackle` (`2.0`), `cooldown` (`15`) | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_item_bonuses()`, `movement_status()` | Duration & CD come directly from `item_data.json`. |
+| **Venom Vial** | `grievous_wounds` (`0.50`), `venom_dps` (`2.0`) | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) `_apply_damage`; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_grievous_wounds_effect()` | Healing reduction % and DPS come from `item_data.json`; `4000` ms duration is in `heroes.py`. |
+| **Siegebreaker** | `shatter_cleaver` (`0.40`), `dr_pierce_per` (`0.35`), `shatter_cleaver_base` (`0.10`) | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) `_apply_damage`; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `take_damage()` | Edit all 3 bonus values directly in `item_data.json`. |
+| **Iron Bulwark** | `disable_guard`, `disable_guard_dr` | [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `_get_disable_guard_dr()` | Edit `disable_guard_dr` tiers (`silence`, `slow`, `root`, `freeze_stun`) directly in `item_data.json`. |
+| **Titan's Fang** | `max_hp_on_hit` (`0.015`) | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) `_apply_damage` | Edit `%` in `item_data.json`; non-hero cap (`5.0`) is `titans_fang_boss_cap` in `player.py`. |
+| **Mercy Flintlock** | `execute_basic_atk`, `flintlock_min_mod`, `flintlock_min_hp`, `flintlock_max_hp` | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) `_apply_damage`; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `apply_item_bonuses()` | All 4 threshold/scale parameters are data-driven inside `item_data.json`. |
+| **Mana Leech** | `mana_burn_flat`, `mana_burn_flat_dmg_per` | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) `_apply_damage`; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `take_mana_burn()` | Edit mana burn & % bonus dmg directly in `item_data.json`. |
+| **Mana Essence** | `mana_refund_per` (`0.36`) | [heroes.py](file:///d:/Game/HERO%20FIGHTING/heroes.py) `_apply_damage`; [player.py](file:///d:/Game/HERO%20FIGHTING/player.py) `queue_mana_essence()` | `0.20` non-hero efficiency in `heroes.py`; `%` refunded in `item_data.json`. |
 
 ---
 

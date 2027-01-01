@@ -21,7 +21,8 @@
       "image_path": "assets/item icons/in use/Icons_14.png",
       "bonus_type": ["dmg_reduce_per", "hp_flat", "move_speed_per"],
       "bonus_value": [0.20, 10.0, -0.10],
-      "description": "Reduces incoming damage by 20%@(total DR soft-capped above 20%, max 40%@in PvP) but lowers movement speed."
+      "description": "Reduces incoming damage by 20%,@but lowers movement speed.",
+      "note": "Total Damage Reduction is capped at 40% in PvP."
     },
     {
       "name": "Undead Marrow",
@@ -29,7 +30,8 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_40.png",
       "bonus_type": ["lifesteal_per", "atk_flat"],
       "bonus_value": [0.25, 0.6],
-      "description": "Heals for 25% of basic attack damage dealt@(20% effective vs non-heroes)."
+      "description": "Heals for 25% of basic attack damage dealt.",
+      "note": "20% effective vs non-heroes."
     },
     {
       "name": "Enchanted Bracelet",
@@ -37,7 +39,8 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_39.png",
       "bonus_type": ["spell_lifesteal_per", "int_flat"],
       "bonus_value": [0.20, 4.0],
-      "description": "Heals for 20% of spell damage dealt@(20% effective vs non-heroes)."
+      "description": "Heals for 20% of spell damage dealt.",
+      "note": "20% effective vs non-heroes."
     },
     {
       "name": "Vitality Booster",
@@ -89,7 +92,8 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_10.png",
       "bonus_type": ["grievous_wounds", "venom_dps"],
       "bonus_value": [0.50, 2.0],
-      "description": "Basic attacks inflict Grievous Wounds for 4s,@cutting enemy healing & regen by 50% and@dealing 2 damage/sec (8 total; refreshes on hit)."
+      "description": "Basic attacks inflict Grievous Wounds for 4s,@cutting enemy healing & regen by 50%@and dealing 2 damage/sec (8 total).",
+      "note": "Refreshes duration on hit."
     },
     {
       "name": "Energy Booster",
@@ -104,7 +108,8 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_26.png",
       "bonus_type": ["mana_refund_per"],
       "bonus_value": [0.36],
-      "description": "Restores 36% of hero damage dealt as mana@over 5s, ticking every 1s (refreshes on hit;@20% effective vs non-heroes)."
+      "description": "Restores 36% of hero damage dealt as mana@over 5s, ticking every 1s.",
+      "note": "Refreshes on hit. 20% effective vs non-heroes."
     },
     {
       "name": "Mana Leech",
@@ -113,6 +118,7 @@
       "bonus_type": ["mana_burn_flat", "mana_burn_flat_dmg_per", "atk_speed_flat"],
       "bonus_value": [6, 0.30, 10.0],
       "description": "Burns 6 mana per basic attack hit@and deals 30% of actual mana burned@as bonus damage.",
+      "note": "Procs once per basic attack hit instance.",
       "attack_frames": "assets\\attacks\\phantom assassin\\cool x slash.png",
       "attack_count": "mana_leech_count",
       "attack_frame_duration": 28,
@@ -135,7 +141,7 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_06.png",
       "bonus_type": ["mana_reduce_per"],
       "bonus_value": [0.20],
-      "description": "Reduces mana cost of all skills@(soft-capped above 30% in PvP)."
+      "description": "Reduces mana cost of all skills by 20%."
     },
     {
       "name": "Ruby",
@@ -143,7 +149,7 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_07.png",
       "bonus_type": ["cd_reduce_per"],
       "bonus_value": [0.20],
-      "description": "Reduces skill cooldowns@(soft-capped above 30% in PvP)."
+      "description": "Reduces skill cooldowns by 20%."
     },
     {
       "name": "Princess Necklace",
@@ -223,7 +229,8 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_36.png",
       "bonus_type": ["spawn_flame"],
       "bonus_value": [1],
-      "description": "Spawns 4 flame pillars around the hero.@Deals 18 base spell damage over 6s@(1 hit per tick max). Cooldown: 10s",
+      "description": "Spawns 4 flame pillars around the hero,@dealing 18 base spell damage over 6s.",
+      "note": "Max 1 hit per tick. Scales with Spell Power. 10s CD.",
       "cooldown": 10,
       "attack_frames": "assets\\attacks_item\\Burning Desire\\activation_frames.png",
       "attack_count": "spawn_flame_count",
@@ -240,7 +247,8 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_04.png",
       "bonus_type": ["heal_when_low", "all_stats_flat"],
       "bonus_value": [1.2, 3],
-      "description": "When HP drops to 30% or below (even lethal@burst), restores 1.2x Strength smoothly@over 5s. Cooldown: 50s",
+      "description": "When HP drops to 30% or below, restores@1.2x Strength smoothly over 5s.",
+      "note": "Triggers even on lethal burst. 50s CD.",
       "cooldown": 50,
       "attack_frames": "assets/attacks_item/Last Breath/image_",
       "attack_count": 8,
@@ -257,7 +265,9 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_35.png",
       "bonus_type": ["immortality", "mana_flat", "mana_regen_flat"],
       "bonus_value": [1, 10, 0.15],
-      "description": "On lethal hit, invulnerable for 6s (5s revive@+ 1s grace), fast-recovering to 45% Max HP@during the reverse anim. Cooldown: 120s",
+      "revive_hp_ratio": 0.45,
+      "description": "On lethal hit, become invulnerable for 6s@and revive to 45% Max HP.",
+      "note": "5s revive + 1s grace; heals during reverse anim. 120s CD.",
       "cooldown": 120,
       "attack_frames": "assets\\attacks_item\\Immortality Elixir\\activation_frames.PNG",
       "attack_count": "immortality_count",
@@ -274,7 +284,9 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_34.png",
       "bonus_type": ["temp_hp_increase", "dmg_reduce_per", "hp_regen_flat"],
       "bonus_value": [10, 0.05, 0.2],
-      "description": "Grants +10 Temp HP every 10s even in combat@(5s initial delay, capped at 30 Wrench shield).@Cooldown: 10s",
+      "shield_cap": 30,
+      "description": "Grants +10 Temp HP every 10s, even in combat.",
+      "note": "5s initial delay. Capped at 30 Wrench shield.",
       "cooldown": 10,
       "attack_frames": "assets\\attacks_item\\Wrench of Protection\\activation_frames.PNG",
       "attack_count": "temp_hp_count",
@@ -291,7 +303,8 @@
       "image_path": "assets/item icons/in use/Icons_30.png",
       "bonus_type": ["elixir_restore_hp", "elixir_restore_mana", "heal_received_per", "mana_restore_per"],
       "bonus_value": [8, 15, 0.20, 0.20],
-      "description": "Passive (5s CD): Restores 8 HP and 15 Mana.@Amplifies all Healing & Mana Restoration by +20%@(stacks with other restoration items & Elixir itself).",
+      "description": "Restores 8 HP and 15 Mana every 5s.@Amplifies active Healing & Mana Restoration by +20%.",
+      "note": "Stacks with restoration items; does not boost passive regen.",
       "cooldown": 5,
       "attack_frames": "assets\\attacks\\water princess\\sp_atk3.PNG",
       "attack_count": "elixir_count",
@@ -307,7 +320,8 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_10.png",
       "bonus_type": ["unbound_shackle", "hp_flat", "move_speed_flat"],
       "bonus_value": [2.0, 8.0, 0.1],
-      "description": "Passive (15s CD): When hit by a Movement Disable@(Freeze, Stun, Slow, Root), become damage@immune for 2s while dealing 0% damage.",
+      "description": "When hit by a Movement Disable, become@damage immune for 2s.",
+      "note": "Triggers on Freeze, Stun, Slow, Root.@Deals 0% damage while active. 15s CD.",
       "cooldown": 15,
       "attack_frames": "assets/attacks/unused/starcaller/Frames/Starcaller_spell_3_frame_",
       "attack_count": 15,
@@ -323,7 +337,10 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_05.png",
       "bonus_type": ["extra_temp_hp", "banner_temp_hp", "hp_flat"],
       "bonus_value": [10.0, 20.0, 10.0],
-      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@After 5s out of combat, Banner shield@regenerates at +2/s up to 20. Cooldown: 5s",
+      "banner_ooc_delay": 5.0,
+      "banner_regen_rate": 2.0,
+      "description": "Starts with 30 Temp HP (10 static + 20 Banner).@Regenerates Banner shield at +2/s out of combat.",
+      "note": "5s out-of-combat delay. Regenerates up to 20 shield.",
       "cooldown": 5
     },
     {
@@ -332,7 +349,9 @@
       "image_path": "assets/item icons/in use/Icons_22.png",
       "bonus_type": ["physical_barrier_increase", "str_flat", "hp_flat", "hp_regen_flat"],
       "bonus_value": [15, 1.0, 8.0, 0.08],
-      "description": "Grants +15 Physical Barrier every 10s@(5s initial delay, capped at 30 shield;@absorbs basic attack damage). Cooldown: 10s",
+      "barrier_cap": 30,
+      "description": "Grants +15 Physical Barrier every 10s,@absorbing incoming basic attack damage.",
+      "note": "5s initial delay. Capped at 30 shield.",
       "cooldown": 10,
       "attack_frames": "assets\\attacks\\water princess\\3.PNG",
       "attack_count": "orb_barrier_count",
@@ -349,7 +368,9 @@
       "image_path": "assets/item icons/new items/2 Icons with back/Icons_42.png",
       "bonus_type": ["spell_barrier_increase", "int_flat", "mana_flat", "mana_regen_flat"],
       "bonus_value": [15, 2.0, 12.0, 0.1],
-      "description": "Grants +15 Spell Barrier every 10s@(5s initial delay, capped at 30 shield;@absorbs skill & spell damage). Cooldown: 10s",
+      "barrier_cap": 30,
+      "description": "Grants +15 Spell Barrier every 10s,@absorbing incoming skill & spell damage.",
+      "note": "5s initial delay. Capped at 30 shield.",
       "cooldown": 10,
       "attack_frames": "assets\\attacks\\water princess\\3.PNG",
       "attack_count": "orb_barrier_count",
@@ -366,7 +387,8 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_04.png",
       "bonus_type": ["shatter_cleaver", "dr_pierce_per", "shatter_cleaver_base"],
       "bonus_value": [0.40, 0.35, 0.10],
-      "description": "Ignores 35% of enemy Damage Reduction.@Deals +40% bonus damage (attacks & spells)@vs shielded targets (Temp HP/Barrier > 0),@or +10% base damage.",
+      "description": "Ignores 35% of enemy Damage Reduction.@Deals +40% bonus damage vs shielded targets,@or +10% base damage.",
+      "note": "Applies to attacks & spells.@Shielded = Temp HP or Barrier > 0.",
       "attack_frames": "assets\\attacks\\water princess\\unused\\explode.PNG",
       "attack_count": "siegebreaker_count",
       "attack_frame_duration": 28,
@@ -381,7 +403,14 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_21.png",
       "bonus_type": ["disable_guard", "hp_flat", "hp_regen_flat"],
       "bonus_value": [1, 16.0, 0.08],
-      "description": "Disable Guard: Reduces incoming damage while@disabled (Silence 8%, Slow 10%, Root 15%,@Freeze/Stun 20%; respects 40% total DR cap).",
+      "disable_guard_dr": {
+        "silence": 0.08,
+        "slow": 0.10,
+        "root": 0.15,
+        "freeze_stun": 0.20
+      },
+      "description": "Disable Guard: Reduces incoming damage@while disabled (Silence 8%, Slow 10%,@Root 15%, Freeze/Stun 20%).",
+      "note": "Respects 40% total Damage Reduction cap in PvP.",
       "attack_frames": "assets\\attacks_item\\Wrench of Protection\\activation_frames.PNG",
       "attack_count": "iron_bulwark_count",
       "attack_frame_duration": 24,
@@ -397,7 +426,8 @@
       "image_path": "assets/item icons/2 Icons with back/Icons_37.png",
       "bonus_type": ["max_hp_on_hit", "atk_speed_flat", "agi_flat"],
       "bonus_value": [0.015, 5.0, 2.0],
-      "description": "Basic attacks deal bonus damage equal to@1.5% of target Max HP (max 5 vs non-heroes).",
+      "description": "Basic attacks deal bonus damage equal to@1.5% of target Max HP.",
+      "note": "Max 5 bonus damage vs non-heroes.",
       "attack_frames": "assets\\attacks\\phantom assassin\\x slash.PNG",
       "attack_count": "titans_fang_count",
       "attack_frame_duration": 30,
@@ -415,7 +445,8 @@
       "flintlock_min_mod": -0.20,
       "flintlock_min_hp": 0.30,
       "flintlock_max_hp": 1.00,
-      "description": "Basic attacks deal +40% damage at 100% enemy HP,@scaling down to -20% damage at 30% HP or below.",
+      "description": "Basic attacks deal +40% damage at 100% enemy HP,@scaling down to -20% at 30% HP or below.",
+      "note": "Scales linearly between 100% and 30% target HP.",
       "attack_frames": "assets\\attacks\\fire knight\\038.PNG",
       "attack_count": "flintlock_count",
       "attack_frame_duration": 28,

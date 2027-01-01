@@ -22,6 +22,13 @@ import key
 
 #AS OF 4/23/25 (12:15 AM)
 
+# Global Damage / Mana / Cooldown Reduction caps (edit these to rebalance limits)
+PVP_MAX_DAMAGE_REDUCTION = 0.40        # Hard cap for Damage Reduction / Armor / MR in PvP (no soft cap)
+CAMPAIGN_MAX_DAMAGE_REDUCTION = 0.85   # Anti-immortality DR guardrail in Campaign mode
+PVP_MAX_MANA_REDUCE = None             # None = uncapped (clamped at 1.0 so mana cost never goes < 0)
+PVP_MAX_CD_REDUCE = None               # None = uncapped (clamped at 1.0 so cooldown never goes < 0)
+
+
 def apply_soft_cap(raw: float, soft: float, hard: float, is_campaign: bool = False, campaign_cap: float | None = None) -> float:
     """Apply linear scaling up to `soft` and hyperbolic diminishing returns toward `hard`.
 
@@ -655,8 +662,8 @@ class Player(pygame.sprite.Sprite):
         self.immortality_health_regen_multiplier = 2
         self.reviving = False
         self.revive_start_time = 0
-        self.revive_duration_ms = 4000
-        self.REVIVE_HP_RATIO = 0.35
+        self.revive_duration_ms = 5000
+        self.REVIVE_HP_RATIO = 0.45
         self._revive_last_tick_ms = 0
         self._revive_paused_total_start = 0
 
@@ -1615,22 +1622,28 @@ class Player(pygame.sprite.Sprite):
             self.banner_temp_hp += b_val
             self.temp_hp += b_val
             self.max_temp_hp = self.temp_hp
-            best_reg_mult = 1.0
-            best_delay = 6.0
+            best_reg_rate = 0.0
+            best_delay = None
             for _it in self.items:
                 if 'banner_temp_hp' in getattr(_it, 'bonus_type', ()):
-                    _it.last_used = -float(getattr(_it, 'cooldown', 6))
-                    best_reg_mult = max(best_reg_mult, float(getattr(_it, 'forge_banner_regen_mult', 1.0) or 1.0))
+                    rd = getattr(_it, 'raw_data', None) or {}
+                    base_delay = float(rd.get('banner_ooc_delay', getattr(_it, 'cooldown', 5.0) or 5.0))
+                    base_rate = float(rd.get('banner_regen_rate', 2.0))
+                    _it.last_used = -float(getattr(_it, 'cooldown', base_delay) or base_delay)
+                    reg_mult = float(getattr(_it, 'forge_banner_regen_mult', 1.0) or 1.0)
+                    best_reg_rate = max(best_reg_rate, base_rate * reg_mult)
                     fd = getattr(_it, 'forge_banner_delay', None)
-                    if fd is not None:
-                        best_delay = min(best_delay, float(fd))
-            self.banner_regen_rate = round(1.2 * best_reg_mult, 3)
-            self.banner_ooc_delay = best_delay
+                    eff_delay = float(fd) if fd is not None else base_delay
+                    best_delay = eff_delay if best_delay is None else min(best_delay, eff_delay)
+            self.banner_regen_rate = round(best_reg_rate if best_reg_rate > 0.0 else 2.0, 3)
+            self.banner_ooc_delay = best_delay if best_delay is not None else 5.0
         if 'temp_hp_increase' in bonuses:
             w_cap_total = 0.0
             for _it in self.items:
                 if 'temp_hp_increase' in getattr(_it, 'bonus_type', ()):
-                    w_cap_total += 18.0 * float(getattr(_it, 'forge_shield_cap_mult', 1.0) or 1.0)
+                    rd = getattr(_it, 'raw_data', None) or {}
+                    base_cap = float(rd.get('shield_cap', 30.0))
+                    w_cap_total += base_cap * float(getattr(_it, 'forge_shield_cap_mult', 1.0) or 1.0)
             if w_cap_total > 0.0:
                 self.wrench_temp_hp_cap = round(w_cap_total, 2)
         if 'spell_barrier_flat' in bonuses:
@@ -1645,15 +1658,19 @@ class Player(pygame.sprite.Sprite):
             orb_cap_sum = 0.0
             for _it in self.items:
                 if 'spell_barrier_increase' in getattr(_it, 'bonus_type', ()):
-                    orb_cap_sum += 20.0 * float(getattr(_it, 'forge_barrier_cap_mult', 1.0) or 1.0)
-            self.arcane_orb_cap += max(20.0, orb_cap_sum)
+                    rd = getattr(_it, 'raw_data', None) or {}
+                    base_cap = float(rd.get('barrier_cap', 30.0))
+                    orb_cap_sum += base_cap * float(getattr(_it, 'forge_barrier_cap_mult', 1.0) or 1.0)
+            self.arcane_orb_cap += max(30.0, orb_cap_sum)
             self.max_spell_barrier = self.static_spell_barrier + self.arcane_orb_cap
         if 'physical_barrier_increase' in bonuses:
             orb_cap_sum = 0.0
             for _it in self.items:
                 if 'physical_barrier_increase' in getattr(_it, 'bonus_type', ()):
-                    orb_cap_sum += 20.0 * float(getattr(_it, 'forge_barrier_cap_mult', 1.0) or 1.0)
-            self.crimson_orb_cap += max(20.0, orb_cap_sum)
+                    rd = getattr(_it, 'raw_data', None) or {}
+                    base_cap = float(rd.get('barrier_cap', 30.0))
+                    orb_cap_sum += base_cap * float(getattr(_it, 'forge_barrier_cap_mult', 1.0) or 1.0)
+            self.crimson_orb_cap += max(30.0, orb_cap_sum)
             self.max_physical_barrier = self.static_physical_barrier + self.crimson_orb_cap
 
         # ── Stage 5: Derived Percentage & Combat Modifiers ──────────────────
@@ -1712,6 +1729,11 @@ class Player(pygame.sprite.Sprite):
             self.shatter_cleaver_unshielded += bonuses['shatter_cleaver_base']
         if 'disable_guard' in bonuses:
             self.has_iron_bulwark = True
+            for _it in self.items:
+                if 'disable_guard' in getattr(_it, 'bonus_type', ()):
+                    rd = getattr(_it, 'raw_data', None) or {}
+                    if isinstance(rd.get('disable_guard_dr'), dict):
+                        self.iron_bulwark_dr_tiers = dict(rd['disable_guard_dr'])
         if 'unbound_shackle' in bonuses:
             self.has_unbound_shackle = True
             self.unbound_shackle_duration = max(self.unbound_shackle_duration, bonuses['unbound_shackle'])
@@ -1736,7 +1758,7 @@ class Player(pygame.sprite.Sprite):
                     if 'flintlock_max_hp' in rd:
                         self.mercy_flintlock_max_hp = float(rd['flintlock_max_hp'])
 
-        # ── Stage 6: Soft/Hard Caps & Derived Engine Sync ───────────────────
+        # ── Stage 6: Reduction Caps & Derived Engine Sync ───────────────────
         self.bind_skill_hero_refs()
         skill_count = min(4, len(self.attacks), len(self.attacks_special))
 
@@ -1747,58 +1769,48 @@ class Player(pygame.sprite.Sprite):
                 camp_caps = get_campaign_caps()
             except Exception:
                 camp_caps = {}
-        raw_camp_dr = camp_caps.get('dmg_reduce_per', 0.85) if is_campaign else None
-        raw_camp_cdr = camp_caps.get('cd_reduce_per', 0.85) if is_campaign else None
-        raw_camp_mcr = camp_caps.get('mana_reduce_per', 0.90) if is_campaign else None
+        raw_camp_dr = camp_caps.get('dmg_reduce_per', CAMPAIGN_MAX_DAMAGE_REDUCTION) if is_campaign else None
+        raw_camp_cdr = camp_caps.get('cd_reduce_per', None) if is_campaign else None
+        raw_camp_mcr = camp_caps.get('mana_reduce_per', None) if is_campaign else None
         camp_dr_cap = float(raw_camp_dr) if raw_camp_dr is not None else None
         camp_cdr_cap = float(raw_camp_cdr) if raw_camp_cdr is not None else None
         camp_mcr_cap = float(raw_camp_mcr) if raw_camp_mcr is not None else None
 
+        # Mana Cost Reduction: uncapped (only clamped <= 1.0 so mana cost never goes negative)
         raw_mcr = bonuses.get('mana_reduce_per', 0.0)
         if raw_mcr > 0.0:
-            eff_mcr = apply_soft_cap(raw_mcr, 0.30, 0.50, is_campaign=is_campaign, campaign_cap=camp_mcr_cap)
+            mcr_limit = camp_mcr_cap if is_campaign else PVP_MAX_MANA_REDUCE
+            eff_mcr = min(raw_mcr, float(mcr_limit)) if mcr_limit is not None else raw_mcr
+            eff_mcr = max(0.0, min(1.0, eff_mcr))
             self.mana_reduce_effective = eff_mcr
             for i in range(skill_count):
-                self.attacks[i].mana_cost = int(self.attacks[i].mana_cost * (1.0 - eff_mcr))
-                self.attacks_special[i].mana_cost = int(self.attacks_special[i].mana_cost * (1.0 - eff_mcr))
+                self.attacks[i].mana_cost = int(round(self.attacks[i].mana_cost * (1.0 - eff_mcr)))
+                self.attacks_special[i].mana_cost = int(round(self.attacks_special[i].mana_cost * (1.0 - eff_mcr)))
 
+        # Cooldown Reduction: uncapped (only clamped <= 1.0 so cooldown never goes negative)
         raw_cdr = bonuses.get('cd_reduce_per', 0.0)
         if raw_cdr > 0.0:
-            eff_cdr = apply_soft_cap(raw_cdr, 0.30, 0.50, is_campaign=is_campaign, campaign_cap=camp_cdr_cap)
+            cdr_limit = camp_cdr_cap if is_campaign else PVP_MAX_CD_REDUCE
+            eff_cdr = min(raw_cdr, float(cdr_limit)) if cdr_limit is not None else raw_cdr
+            eff_cdr = max(0.0, min(1.0, eff_cdr))
             self.cd_reduce_effective = eff_cdr
             for i in range(skill_count):
-                self.attacks[i].cooldown = int(self.attacks[i].cooldown * (1.0 - eff_cdr))
-                self.attacks_special[i].cooldown = int(self.attacks_special[i].cooldown * (1.0 - eff_cdr))
+                self.attacks[i].cooldown = int(round(self.attacks[i].cooldown * (1.0 - eff_cdr)))
+                self.attacks_special[i].cooldown = int(round(self.attacks_special[i].cooldown * (1.0 - eff_cdr)))
 
-        self.damage_reduce = apply_soft_cap(
-            self.damage_reduce + bonuses.get('dmg_reduce_per', 0.0),
-            0.12, 0.25, is_campaign=is_campaign, campaign_cap=camp_dr_cap,
-        )
-        if is_campaign:
-            if camp_dr_cap is not None:
-                self.damage_reduce = min(self.damage_reduce, camp_dr_cap)
-        else:
-            self.damage_reduce = min(self.damage_reduce, 0.25)
+        # Damage Reduction / Armor / Magic Resist: NO soft cap, hard-capped at 40% in PvP (85% in Campaign)
+        dr_limit = camp_dr_cap if is_campaign else PVP_MAX_DAMAGE_REDUCTION
+        self.damage_reduce = max(0.0, self.damage_reduce + bonuses.get('dmg_reduce_per', 0.0))
+        if dr_limit is not None:
+            self.damage_reduce = min(self.damage_reduce, dr_limit)
 
-        self.armor_per = apply_soft_cap(
-            self.armor_per + bonuses.get('armor_per', 0.0),
-            0.12, 0.25, is_campaign=is_campaign, campaign_cap=camp_dr_cap,
-        )
-        if is_campaign:
-            if camp_dr_cap is not None:
-                self.armor_per = min(self.armor_per, camp_dr_cap)
-        else:
-            self.armor_per = min(self.armor_per, 0.25)
+        self.armor_per = max(0.0, self.armor_per + bonuses.get('armor_per', 0.0))
+        if dr_limit is not None:
+            self.armor_per = min(self.armor_per, dr_limit)
 
-        self.magic_resist_per = apply_soft_cap(
-            self.magic_resist_per + bonuses.get('magic_resist_per', 0.0),
-            0.12, 0.25, is_campaign=is_campaign, campaign_cap=camp_dr_cap,
-        )
-        if is_campaign:
-            if camp_dr_cap is not None:
-                self.magic_resist_per = min(self.magic_resist_per, camp_dr_cap)
-        else:
-            self.magic_resist_per = min(self.magic_resist_per, 0.25)
+        self.magic_resist_per = max(0.0, self.magic_resist_per + bonuses.get('magic_resist_per', 0.0))
+        if dr_limit is not None:
+            self.magic_resist_per = min(self.magic_resist_per, dr_limit)
 
         if is_campaign:
             if camp_caps.get('crit_chance_per') is not None:
@@ -3090,14 +3102,15 @@ class Player(pygame.sprite.Sprite):
         """Return Iron Bulwark's highest active disable damage reduction."""
         if not getattr(self, 'has_iron_bulwark', False):
             return 0.0
+        tiers = getattr(self, 'iron_bulwark_dr_tiers', None) or {}
         if getattr(self, 'frozen', False) or getattr(self, 'stunned', False):
-            return 0.16
+            return float(tiers.get('freeze_stun', 0.20))
         if getattr(self, 'rooted', False):
-            return 0.12
+            return float(tiers.get('root', 0.15))
         if getattr(self, 'slowed', False) and getattr(self, 'speed_multiplier', 1.0) < 1.0:
-            return 0.08
+            return float(tiers.get('slow', 0.10))
         if getattr(self, 'silenced', False):
-            return 0.06
+            return float(tiers.get('silence', 0.08))
         return 0.0
 
     def _consume_temp_hp(self, amount: float) -> float:
@@ -3138,7 +3151,7 @@ class Player(pygame.sprite.Sprite):
                 _it.last_used = current_time
 
         # Combined damage reduction cap (base DR + Iron Bulwark Disable Guard + typed armor/MR)
-        # Hard-capped at 40% in PvP (55% in Campaign) so stacking DR items never makes heroes unkillable.
+        # Hard-capped at PVP_MAX_DAMAGE_REDUCTION (40% in PvP) / CAMPAIGN_MAX_DAMAGE_REDUCTION (85% in Campaign).
         dr_mult = 1.0
         if self.damage_reduce > 0:
             dr_mult *= max(0.0, 1.0 - self.damage_reduce)
@@ -3149,7 +3162,7 @@ class Player(pygame.sprite.Sprite):
             dr_mult *= max(0.0, 1.0 - self.armor_per)
         elif (not is_basic_attack) and getattr(self, 'magic_resist_per', 0.0) > 0:
             dr_mult *= max(0.0, 1.0 - self.magic_resist_per)
-        max_total_dr = 0.40 if getattr(self, 'is_campaign', False) else 0.25
+        max_total_dr = CAMPAIGN_MAX_DAMAGE_REDUCTION if getattr(self, 'is_campaign', False) else PVP_MAX_DAMAGE_REDUCTION
         effective_dr = min(max_total_dr, max(0.0, 1.0 - dr_mult))
         # Attacker Damage Reduction Pierce (e.g. Siegebreaker ignores 35% of enemy DR)
         if effective_dr > 0.0 and enemy is not None:
@@ -3699,8 +3712,10 @@ class Player(pygame.sprite.Sprite):
                 else:
                     revive_ms = 4000
                 item.last_used = current_time
+                rd = getattr(item, 'raw_data', None) or {}
+                base_rev = float(rd.get('revive_hp_ratio', 0.45))
                 forge_rev = getattr(item, 'forge_revive_hp_ratio', None)
-                self.REVIVE_HP_RATIO = float(forge_rev) if forge_rev is not None else 0.35
+                self.REVIVE_HP_RATIO = float(forge_rev) if forge_rev is not None else base_rev
                 revive_dur = max(1000, revive_ms)
                 self.health = 1.0
                 self.last_health = 1.0
@@ -4695,7 +4710,7 @@ class Player(pygame.sprite.Sprite):
                     self.take_heal(chunk)
                     self._last_breath_remaining_base = max(0.0, self._last_breath_remaining_base - chunk)
 
-        # ── Unwavering Banner out-of-combat shield regen (+1.2/s after 6.0s, capped at banner cap) ──
+        # ── Unwavering Banner out-of-combat shield regen (+2.0/s after 5.0s, capped at banner cap) ──
         if not _is_lan_p2:
             self._banner_regenerating = False
             if getattr(self, 'banner_temp_hp_cap', 0.0) > 0.0:
@@ -4703,8 +4718,8 @@ class Player(pygame.sprite.Sprite):
                     self._banner_last_tick_s = current_time
                 dt_b = max(0.0, min(0.25, current_time - self._banner_last_tick_s))
                 self._banner_last_tick_s = current_time
-                ooc_delay = float(getattr(self, 'banner_ooc_delay', 6.0) or 6.0)
-                reg_rate = float(getattr(self, 'banner_regen_rate', 1.2) or 1.2)
+                ooc_delay = float(getattr(self, 'banner_ooc_delay', 5.0) or 5.0)
+                reg_rate = float(getattr(self, 'banner_regen_rate', 2.0) or 2.0)
                 if (current_time - self.last_damage_taken_time) >= ooc_delay and self.banner_temp_hp < self.banner_temp_hp_cap - 0.05:
                     self._banner_regenerating = True
                     gain = min(reg_rate * dt_b, self.banner_temp_hp_cap - self.banner_temp_hp)
@@ -4727,7 +4742,7 @@ class Player(pygame.sprite.Sprite):
                     item._wrench_init = True
                 if not _is_lan_p2 and current_time - item.last_used >= item.cooldown:
                     temp_hp_amount = float(item.info['temp_hp_increase'])
-                    cap = float(getattr(self, 'wrench_temp_hp_cap', 18.0))
+                    cap = float(getattr(self, 'wrench_temp_hp_cap', 30.0))
                     gain = min(temp_hp_amount, max(0.0, cap - self.wrench_temp_hp))
                     item.last_used = current_time
                     if gain > 0.0:
@@ -4759,7 +4774,7 @@ class Player(pygame.sprite.Sprite):
                     item._crimson_orb_init = True
                 if not _is_lan_p2 and current_time - item.last_used >= item.cooldown:
                     pb_amount = float(item.info['physical_barrier_increase'])
-                    cap = float(getattr(self, 'max_physical_barrier', 20.0) or 20.0)
+                    cap = float(getattr(self, 'max_physical_barrier', 30.0) or 30.0)
                     gain = min(pb_amount, max(0.0, cap - self.physical_barrier))
                     item.last_used = current_time
                     if gain > 0.0:
@@ -4790,7 +4805,7 @@ class Player(pygame.sprite.Sprite):
                     item._arcane_orb_init = True
                 if not _is_lan_p2 and current_time - item.last_used >= item.cooldown:
                     sb_amount = float(item.info['spell_barrier_increase'])
-                    cap = float(getattr(self, 'max_spell_barrier', 20.0) or 20.0)
+                    cap = float(getattr(self, 'max_spell_barrier', 30.0) or 30.0)
                     gain = min(sb_amount, max(0.0, cap - self.spell_barrier))
                     item.last_used = current_time
                     if gain > 0.0:
@@ -4973,10 +4988,10 @@ class Player(pygame.sprite.Sprite):
 
         item_rows = []
 
-        # Live effective Damage Reduction (base DR + active Disable Guard, capped at 40% PvP / 55% Campaign)
+        # Live effective Damage Reduction (base DR + active Disable Guard, capped at 40% PvP / 85% Campaign)
         disable_dr = self._get_disable_guard_dr()
         dr_mult = max(0.0, 1.0 - float(getattr(self, 'damage_reduce', 0.0))) * max(0.0, 1.0 - disable_dr)
-        max_dr = 0.40 if getattr(self, 'is_campaign', False) else 0.40
+        max_dr = CAMPAIGN_MAX_DAMAGE_REDUCTION if getattr(self, 'is_campaign', False) else PVP_MAX_DAMAGE_REDUCTION
         eff_dr = min(max_dr, max(0.0, 1.0 - dr_mult))
         if eff_dr > 0.001:
             dr_icon = _icon_for('dmg_reduce_per', 'disable_guard')
@@ -5658,7 +5673,7 @@ class Player(pygame.sprite.Sprite):
         if disable_dr > 0.0:
             bulwark_pct = int(round(disable_dr * 100))
             dr_mult = max(0.0, 1.0 - float(getattr(self, 'damage_reduce', 0.0))) * max(0.0, 1.0 - disable_dr)
-            max_dr = 0.55 if getattr(self, 'is_campaign', False) else 0.25
+            max_dr = CAMPAIGN_MAX_DAMAGE_REDUCTION if getattr(self, 'is_campaign', False) else PVP_MAX_DAMAGE_REDUCTION
             total_pct = int(round(min(max_dr, max(0.0, 1.0 - dr_mult)) * 100))
             ib_name, ib_buff, ib_bmode, ib_desc = _lookup_named_status_meta(
                 'item_status_effects', 'iron_bulwark',

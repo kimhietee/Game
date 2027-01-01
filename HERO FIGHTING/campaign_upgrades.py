@@ -286,161 +286,167 @@ def build_forged_item_description(item) -> str:
     cd = float(getattr(item, "cooldown", 0) or 0)
 
     if base_name == "Curse of Warlord":
-        return f"Returns {_fup(_fpct(info.get('dmg_return_per', 0.16)))} of damage taken to the attacker."
+        return f"Returns {_fup(_fpct(info.get('dmg_return_per', 0.20)))} of damage taken to the attacker."
     if base_name == "Tough Stone":
         return (
-            f"Reduces incoming damage by {_fup(_fpct(info.get('dmg_reduce_per', 0.12)))}"
-            "@(total DR soft-capped above 12%, max 25%@in PvP) and lowers movement speed by 10%."
+            f"Reduces incoming damage by {_fup(_fpct(info.get('dmg_reduce_per', 0.20)))},"
+            "@but lowers movement speed."
         )
     if base_name == "Undead Marrow":
-        return (
-            f"Heals for {_fup(_fpct(info.get('lifesteal_per', 0.22)))} of basic attack damage dealt"
-            "@(20% effective vs non-heroes)."
-        )
+        return f"Heals for {_fup(_fpct(info.get('lifesteal_per', 0.25)))} of basic attack damage dealt."
     if base_name == "Enchanted Bracelet":
-        return (
-            f"Heals for {_fup(_fpct(info.get('spell_lifesteal_per', 0.15)))} of spell damage dealt"
-            "@(20% effective vs non-heroes)."
-        )
+        return f"Heals for {_fup(_fpct(info.get('spell_lifesteal_per', 0.20)))} of spell damage dealt."
     if base_name == "Mysterious Mushroom":
         return (
             f"Amplifies all hero damage dealt by {_fup(_fpct(info.get('outgoing_damage_per', 0.25)))},"
-            "@but increases damage taken by 14%."
+            "@but increases damage taken by 20%."
         )
     if base_name == "Cheese":
         return (
-            f"Special meter fills {_fup(_fpct(info.get('sp_increase_per', 0.80)))} faster,"
-            f"@drains {_fup(_fpct(info.get('sp_duration_per', 0.25)))} slower, and grants "
-            f"{_fup(_fpct(info.get('outgoing_damage_per', 0.05), plus=True))} outgoing damage."
+            f"Special meter fills {_fup(_fpct(info.get('sp_increase_per', 0.60)))} faster"
+            f"@and drains {_fup(_fpct(info.get('sp_duration_per', 0.20)))} slower."
         )
     if base_name == "Venom Vial":
-        dps = round(float(info.get("venom_dps", 2.5)), 2)
+        dps = round(float(info.get("venom_dps", 2.0)), 2)
         tot = round(dps * 4.0, 1)
         return (
             f"Basic attacks inflict Grievous Wounds for 4s,@cutting enemy healing & regen by "
-            f"{_fup(_fpct(info.get('grievous_wounds', 0.50)))} and@dealing {_fup(f'{dps:g}')} "
-            f"damage/sec ({_fup(f'{tot:g}')} total; refreshes on hit)."
+            f"{_fup(_fpct(info.get('grievous_wounds', 0.50)))}@and dealing {_fup(f'{dps:g}')} "
+            f"damage/sec ({_fup(f'{tot:g}')} total)."
         )
     if base_name == "Mana Essence":
         return (
             f"Restores {_fup(_fpct(info.get('mana_refund_per', 0.36)))} of hero damage dealt as mana"
-            "@over 5s, ticking every 1s (refreshes on hit;@20% effective vs non-heroes)."
+            "@over 5s, ticking every 1s."
         )
     if base_name == "Mana Leech":
-        mb = round(float(info.get("mana_burn_flat", 7.0)), 1)
+        mb = round(float(info.get("mana_burn_flat", 6.0)), 1)
         return (
             f"Burns {_fup(f'{mb:g}')} mana per basic attack hit@and deals "
-            f"{_fup(_fpct(info.get('mana_burn_flat_dmg_per', 0.35)))} of actual mana burned@as bonus damage."
+            f"{_fup(_fpct(info.get('mana_burn_flat_dmg_per', 0.30)))} of actual mana burned@as bonus damage."
         )
     if base_name == "Crimson Crystal":
         return (
             f"Increases skill damage, healing,@and Burning Fury damage by "
-            f"{_fup(_fpct(info.get('spell_power_per', 0.22)))}."
+            f"{_fup(_fpct(info.get('spell_power_per', 0.20)))}."
         )
     if base_name == "Red Crystal":
-        return (
-            f"Reduces mana cost of all skills by {_fup(_fpct(info.get('mana_reduce_per', 0.20)))}"
-            "@(soft-capped above 30% in PvP)."
-        )
+        return f"Reduces mana cost of all skills by {_fup(_fpct(info.get('mana_reduce_per', 0.20)))}."
     if base_name == "Ruby":
-        return (
-            f"Reduces skill cooldowns by {_fup(_fpct(info.get('cd_reduce_per', 0.20)))}"
-            "@(soft-capped above 30% in PvP)."
-        )
+        return f"Reduces skill cooldowns by {_fup(_fpct(info.get('cd_reduce_per', 0.20)))}."
     if base_name == "Corrupted Booster":
         return (
-            f"Sacrifices 12% Max HP for {_fup(_fpct(info.get('heal_received_per', 0.10), plus=True))} "
-            f"Healing@Received and {_fup(_fpct(info.get('outgoing_damage_per', 0.16), plus=True))} Outgoing Damage."
+            f"Sacrifices 15% Max HP for {_fup(_fpct(info.get('heal_received_per', 0.12), plus=True))} "
+            f"Healing@Received and {_fup(_fpct(info.get('outgoing_damage_per', 0.12), plus=True))} Outgoing Damage."
         )
     if base_name == "Machete":
         return (
-            f"Grants basic attacks a {_fup(_fpct(info.get('crit_chance_per', 0.22)))} chance"
-            f"@to deal {_fup(_fpct(info.get('crit_dmg_per', 0.95), plus=True))} critical damage."
+            f"Grants basic attacks a {_fup(_fpct(info.get('crit_chance_per', 0.20)))} chance"
+            f"@to deal {_fup(_fpct(info.get('crit_dmg_per', 0.90), plus=True))} critical damage."
         )
     if base_name == "Burning Fury":
         fdmg = round(18.0 * float(getattr(item, "forge_flame_dmg_mult", 1.0) or 1.0), 1)
         return (
-            f"Spawns 4 flame pillars around the hero.@Deals {_fup(f'{fdmg:g}')} base spell damage over 6s"
-            f"@(1 hit per tick max). Cooldown: {_fup(f'{cd:g}s')}"
+            f"Spawns 4 flame pillars around the hero,@dealing {_fup(f'{fdmg:g}')} base spell damage over 6s."
         )
     if base_name == "Last Breath":
-        hmul = round(float(info.get("heal_when_low", 0.85)), 2)
+        hmul = round(float(info.get("heal_when_low", 1.2)), 2)
         return (
-            f"When HP drops to 30% or below (even lethal@burst), restores {_fup(f'{hmul:g}x')} Strength smoothly"
-            f"@over 5s. Cooldown: {_fup(f'{cd:g}s')}"
+            f"When HP drops to 30% or below, restores@{_fup(f'{hmul:g}x')} Strength smoothly over 5s."
         )
     if base_name == "Ancient Elixir":
-        rev_pct = int(round(float(getattr(item, "forge_revive_hp_ratio", 0.35) or 0.35) * 100))
+        rev_pct = int(round(float(getattr(item, "forge_revive_hp_ratio", 0.45) or 0.45) * 100))
         return (
-            f"On lethal hit, invulnerable for 5s (4s revive@+ 1s grace), fast-recovering to "
-            f"{_fup(f'{rev_pct}%')} Max HP@during the reverse anim. Cooldown: {_fup(f'{cd:g}s')}"
+            f"On lethal hit, become invulnerable for 6s@and revive to {_fup(f'{rev_pct}%')} Max HP."
         )
     if base_name == "Wrench of Protection":
-        amt = round(float(info.get("temp_hp_increase", 6.0)), 1)
-        cap = round(18.0 * float(getattr(item, "forge_shield_cap_mult", 1.0) or 1.0), 1)
-        return (
-            f"Grants {_fup(f'+{amt:g}')} Temp HP every {_fup(f'{cd:g}s')} even in combat"
-            f"@(5s initial delay, capped at {_fup(f'{cap:g}')} Wrench shield).@Cooldown: {_fup(f'{cd:g}s')}"
-        )
+        amt = round(float(info.get("temp_hp_increase", 10.0)), 1)
+        return f"Grants {_fup(f'+{amt:g}')} Temp HP every {_fup(f'{cd:g}s')}, even in combat."
     if base_name == "Elixir":
-        rhp = round(float(info.get("elixir_restore_hp", 4.0)), 1)
-        rmp = round(float(info.get("elixir_restore_mana", 12.0)), 1)
+        rhp = round(float(info.get("elixir_restore_hp", 8.0)), 1)
+        rmp = round(float(info.get("elixir_restore_mana", 15.0)), 1)
         return (
-            f"Passive ({_fup(f'{cd:g}s')} CD): Restores {_fup(f'{rhp:g}')} HP and {_fup(f'{rmp:g}')} Mana."
-            f"@Amplifies active Healing & Mana Restoration by {_fup(_fpct(info.get('heal_received_per', 0.08), plus=True))}"
-            "@(does not boost passive HP regen)."
+            f"Restores {_fup(f'{rhp:g}')} HP and {_fup(f'{rmp:g}')} Mana every {_fup(f'{cd:g}s')}."
+            f"@Amplifies active Healing & Mana Restoration by {_fup(_fpct(info.get('heal_received_per', 0.20), plus=True))}."
         )
     if base_name == "Unbound Shackle":
-        return (
-            f"Passive ({_fup(f'{cd:g}s')} CD): When hit by a Movement Disable"
-            "@(Freeze, Stun, Slow, Root), become damage@immune for 1.5s while dealing 0% damage."
-        )
+        dur = round(float(info.get("unbound_shackle", 2.0)), 1)
+        return f"When hit by a Movement Disable, become@damage immune for {dur:g}s."
     if base_name == "Unwavering Banner":
-        ex = round(float(info.get("extra_temp_hp", 6.0)), 1)
-        bn = round(float(info.get("banner_temp_hp", 14.0)), 1)
+        ex = round(float(info.get("extra_temp_hp", 10.0)), 1)
+        bn = round(float(info.get("banner_temp_hp", 20.0)), 1)
         tot = round(ex + bn, 1)
-        reg = round(1.2 * float(getattr(item, "forge_banner_regen_mult", 1.0) or 1.0), 2)
-        bdel = getattr(item, "forge_banner_delay", None)
-        bdel = round(float(bdel), 1) if bdel is not None else 6.0
+        rd = getattr(item, "raw_data", None) or {}
+        base_reg = float(rd.get("banner_regen_rate", 2.0))
+        reg = round(base_reg * float(getattr(item, "forge_banner_regen_mult", 1.0) or 1.0), 2)
         return (
             f"Starts with {_fup(f'{tot:g}')} Temp HP ({_fup(f'{ex:g}')} static + {_fup(f'{bn:g}')} Banner)."
-            f"@After {_fup(f'{bdel:g}s')} out of combat, Banner shield@regenerates at {_fup(f'+{reg:g}/s')} "
-            f"up to {_fup(f'{bn:g}')}. Cooldown: {_fup(f'{cd:g}s')}"
+            f"@Regenerates Banner shield at {_fup(f'+{reg:g}/s')} out of combat."
         )
     if base_name == "Crimson Orb":
-        amt = round(float(info.get("physical_barrier_increase", 10.0)), 1)
-        cap = round(20.0 * float(getattr(item, "forge_barrier_cap_mult", 1.0) or 1.0), 1)
+        amt = round(float(info.get("physical_barrier_increase", 15.0)), 1)
         return (
-            f"Grants {_fup(f'+{amt:g}')} Physical Barrier every {_fup(f'{cd:g}s')}"
-            f"@(5s initial delay, capped at {_fup(f'{cap:g}')} shield;@absorbs basic attack damage). "
-            f"Cooldown: {_fup(f'{cd:g}s')}"
+            f"Grants {_fup(f'+{amt:g}')} Physical Barrier every {_fup(f'{cd:g}s')},"
+            "@absorbing incoming basic attack damage."
         )
     if base_name == "Arcane Orb":
-        amt = round(float(info.get("spell_barrier_increase", 10.0)), 1)
-        cap = round(20.0 * float(getattr(item, "forge_barrier_cap_mult", 1.0) or 1.0), 1)
+        amt = round(float(info.get("spell_barrier_increase", 15.0)), 1)
         return (
-            f"Grants {_fup(f'+{amt:g}')} Spell Barrier every {_fup(f'{cd:g}s')}"
-            f"@(5s initial delay, capped at {_fup(f'{cap:g}')} shield;@absorbs skill & spell damage). "
-            f"Cooldown: {_fup(f'{cd:g}s')}"
+            f"Grants {_fup(f'+{amt:g}')} Spell Barrier every {_fup(f'{cd:g}s')},"
+            "@absorbing incoming skill & spell damage."
         )
     if base_name == "Siegebreaker":
         return (
-            f"Ignores {_fup(_fpct(info.get('dr_pierce_per', 0.45)))} of enemy Damage Reduction."
-            f"@Deals {_fup(_fpct(info.get('shatter_cleaver', 0.45), plus=True))} bonus damage (attacks & spells)"
-            f"@vs shielded targets (Temp HP/Barrier > 0),@or {_fup(_fpct(info.get('shatter_cleaver_base', 0.12), plus=True))} base damage."
+            f"Ignores {_fup(_fpct(info.get('dr_pierce_per', 0.35)))} of enemy Damage Reduction."
+            f"@Deals {_fup(_fpct(info.get('shatter_cleaver', 0.40), plus=True))} bonus damage vs shielded targets,"
+            f"@or {_fup(_fpct(info.get('shatter_cleaver_base', 0.10), plus=True))} base damage."
         )
     if base_name == "Titan's Fang":
-        cap = round(float(getattr(item, "forge_titans_boss_cap", 5.0) or 5.0), 1)
         return (
-            f"Basic attacks deal bonus damage equal to@{_fup(_fpct(info.get('max_hp_on_hit', 0.022)))} "
-            f"of target Max HP (max {_fup(f'{cap:g}')} vs non-heroes)."
+            f"Basic attacks deal bonus damage equal to@{_fup(_fpct(info.get('max_hp_on_hit', 0.015)))} "
+            "of target Max HP."
         )
     if base_name == "Mercy Flintlock":
         return (
             f"Basic attacks deal {_fup(_fpct(info.get('execute_basic_atk', 0.40), plus=True))} "
-            "damage at 100% enemy HP,@scaling down to -20% damage at 30% HP or below."
+            "damage at 100% enemy HP,@scaling down to -20% at 30% HP or below."
         )
     return base_desc
+
+
+def build_forged_item_note(item) -> str:
+    """Return dim-white mechanic note synced with forged cooldown/shield/cap gains."""
+    base_name = getattr(item, "base_name", getattr(item, "name", ""))
+    base_note = getattr(item, "base_note", getattr(item, "note", "")) or ""
+    rank = int(getattr(item, "upgrade_rank", 0) or 0)
+    if rank <= 0 or not base_note:
+        return base_note
+    cd = float(getattr(item, "cooldown", 0) or 0)
+    info = getattr(item, "info", {}) or {}
+    rd = getattr(item, "raw_data", None) or {}
+    if base_name == "Burning Fury":
+        return f"Max 1 hit per tick. Scales with Spell Power. {_fup(f'{cd:g}s')} CD."
+    if base_name == "Last Breath":
+        return f"Triggers even on lethal burst. {_fup(f'{cd:g}s')} CD."
+    if base_name == "Ancient Elixir":
+        return f"5s revive + 1s grace; heals during reverse anim. {_fup(f'{cd:g}s')} CD."
+    if base_name == "Wrench of Protection":
+        cap = round(float(rd.get("shield_cap", 30.0)) * float(getattr(item, "forge_shield_cap_mult", 1.0) or 1.0), 1)
+        return f"5s initial delay. Capped at {_fup(f'{cap:g}')} Wrench shield."
+    if base_name == "Unbound Shackle":
+        return f"Triggers on Freeze, Stun, Slow, Root.@Deals 0% damage while active. {_fup(f'{cd:g}s')} CD."
+    if base_name == "Unwavering Banner":
+        bn = round(float(info.get("banner_temp_hp", 20.0)), 1)
+        bdel = getattr(item, "forge_banner_delay", None)
+        bdel = round(float(bdel), 1) if bdel is not None else float(rd.get("banner_ooc_delay", 5.0))
+        return f"{_fup(f'{bdel:g}s')} out-of-combat delay. Regenerates up to {_fup(f'{bn:g}')} shield."
+    if base_name in ("Crimson Orb", "Arcane Orb"):
+        cap = round(float(rd.get("barrier_cap", 30.0)) * float(getattr(item, "forge_barrier_cap_mult", 1.0) or 1.0), 1)
+        return f"5s initial delay. Capped at {_fup(f'{cap:g}')} shield."
+    if base_name == "Titan's Fang":
+        cap = round(float(getattr(item, "forge_titans_boss_cap", 5.0) or 5.0), 1)
+        return f"Max {_fup(f'{cap:g}')} bonus damage vs non-heroes."
+    return base_note
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -470,6 +476,7 @@ def clone_and_upgrade_item(base_item, rank: int):
     cloned.base_cooldown = base_cd
     cloned.cooldown = base_cd
     cloned.base_description = getattr(base_item, "base_description", getattr(base_item, "description", ""))
+    cloned.base_note = getattr(base_item, "base_note", getattr(base_item, "note", ""))
     cloned.base_info = getattr(base_item, "base_info", {t: float(v) for t, v in zip(cloned.bonus_type, cloned.bonus_value)})
     cloned._tooltip_bubble = None
     cloned._tooltip_cache_key = None
@@ -520,14 +527,16 @@ def clone_and_upgrade_item(base_item, rank: int):
         if "spawn_flame" in bset:
             cloned.forge_flame_dmg_mult = core_mult
         if "immortality" in bset:
-            cloned.forge_revive_hp_ratio = round(min(0.60, 0.35 + r * 0.02), 4)
+            base_rev = float(cloned.raw_data.get("revive_hp_ratio", 0.45))
+            cloned.forge_revive_hp_ratio = round(min(0.70, base_rev + r * 0.02), 4)
         if "temp_hp_increase" in bset:
             cloned.forge_shield_cap_mult = core_mult
         if "physical_barrier_increase" in bset or "spell_barrier_increase" in bset:
             cloned.forge_barrier_cap_mult = core_mult
         if "banner_temp_hp" in bset:
             cloned.forge_banner_regen_mult = core_mult
-            cloned.forge_banner_delay = round(max(3.0, 6.0 * max(0.50, 1.0 - r * cd_per)), 1)
+            base_delay = float(cloned.raw_data.get("banner_ooc_delay", base_cd or 5.0))
+            cloned.forge_banner_delay = round(max(2.5, base_delay * max(0.50, 1.0 - r * cd_per)), 1)
         if "max_hp_on_hit" in bset:
             cloned.forge_titans_boss_cap = round(5.0 + r * 0.9, 2)
     else:
@@ -535,6 +544,7 @@ def clone_and_upgrade_item(base_item, rank: int):
 
     cloned.info = {t: v for t, v in zip(cloned.bonus_type, cloned.bonus_value)}
     cloned.description = build_forged_item_description(cloned) if r > 0 else cloned.base_description
+    cloned.note = build_forged_item_note(cloned) if r > 0 else cloned.base_note
     if hasattr(cloned, "generate_display_info"):
         cloned.display_info = cloned.generate_display_info()
     return cloned
@@ -748,12 +758,12 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
 
         cdr_add = agg.get("cd_reduce_per", 0.0)
         if cdr_add > 0.0:
-            raw_cdr_cap = caps.get("cd_reduce_per", 0.85)
-            cdr_cap = float(raw_cdr_cap) if raw_cdr_cap is not None else 0.95
+            raw_cdr_cap = caps.get("cd_reduce_per", None)
+            cdr_cap = float(raw_cdr_cap) if raw_cdr_cap is not None else 1.0
             prev_cdr = float(getattr(hero, "cd_reduce_effective", 0.0) or 0.0)
             new_cdr = max(prev_cdr, min(cdr_cap, prev_cdr + cdr_add))
             if new_cdr > prev_cdr:
-                cdr_ratio = (1.0 - new_cdr) / max(0.1, 1.0 - prev_cdr)
+                cdr_ratio = max(0.0, (1.0 - new_cdr) / max(1e-6, 1.0 - prev_cdr))
                 hero.cd_reduce_effective = new_cdr
                 skill_count = min(4, len(getattr(hero, "attacks", [])), len(getattr(hero, "attacks_special", [])))
                 for i in range(skill_count):

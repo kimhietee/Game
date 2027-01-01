@@ -61,7 +61,7 @@
       "name": "Banner Regen",
       "is_buff": true,
       "border_mode": "drain",
-      "desc": "Out of combat: regenerating Banner Temp HP (+1.2/s, {cur}/{cap})."
+      "desc": "Out of combat: regenerating Banner Temp HP (+2/s, {cur}/{cap})."
     },
     "wrench_shield": {
       "name": "Safeguard",

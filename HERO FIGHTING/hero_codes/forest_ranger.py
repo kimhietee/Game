@@ -220,15 +220,21 @@ class Forest_Ranger(Player):
 
         # ----- Assets -----
         # Sound Effects
-        sound1 = [resource_path(r'assets\sound effects\wanderer_magician\shine-8-268901 1.mp3'), 0.8]
-        sound2 = [resource_path(r'assets\sound effects\wanderer_magician\wind-chimes-2-199848 2.mp3'), 0.8]
+        sound1 = [resource_path(r'assets\sound effects\forest_ranger\1st\storegraphic-soft-wind-477404.mp3'), 0.9]
+        sound2 = [resource_path(r'assets\sound effects\forest_ranger\roots\1.mp3'), 0.8]
         sound3 = [resource_path(r'assets\sound effects\wanderer_magician\elemental-magic-spell-impact-outgoing-228342 3.mp3'), 0.8]
         sound4 = [resource_path(r'assets\sound effects\wanderer_magician\Rasengan Sound Effect 4.mp3'), 0.7]
+        sound5 = [resource_path(r'assets\sound effects\forest_ranger\poison\kuzu420-angry-hissing-cockroach-252656.mp3'), 0.70]
+        sound6 = [resource_path(r'assets\sound effects\forest_ranger\poison\poison_bubble.wav'), 0.9]
+        
 
-        self.atk1_sound = self.load_sound(sound1[0], sound1[1])
-        self.atk2_sound = self.load_sound(sound2[0], sound2[1])
-        self.atk3_sound = self.load_sound(sound3[0], sound3[1])
-        self.sp_sound = self.load_sound(sound4[0], sound4[1])
+        self.atk1_sound = self.load_sound(sound1[0], sound1[1]) # wind
+        self.atk2_sound = self.load_sound(sound2[0], sound2[1]) # root
+        self.special_atk2_sound = self.load_sound(sound5[0], sound5[1]) # poison
+        self.special_atk2_sound2 = self.load_sound(sound6[0], sound6[1]) # poison
+        self.atk3_sound = self.load_sound(sound3[0], sound3[1]) # hard root
+        self.sp_sound = self.load_sound(sound4[0], sound4[1])   # laser
+        self.special_sp_sound = self.load_sound(sound4[0], sound4[1])   # special laser
 
         # Character Frame Source
         atk3_sp_ani = [resource_path(r'assets\characters\Forest Ranger\PNG\3_atk\3_atk_'), 12, 0]
@@ -368,7 +374,7 @@ class Forest_Ranger(Player):
         self.last_health_regen = self.health_regen
         self.mana_regen = self.calculate_regen(self.base_mana_regen, self.mana_regen_per_int, self.intelligence)
         self.basic_attack_damage = self.calculate_regen(self.base_attack_damage, self.agi_mult, self.agility, basic_attack=True)
-        self.arrow_stuck_damage = (self.basic_attack_damage * 0.3) - 0.05
+        self.arrow_stuck_damage = (self.basic_attack_damage * 0.3) - 0.05 
 
         self.attack_speed = self.calculate_effective_as()
         self.recalculate_resistances()
@@ -690,6 +696,7 @@ class Forest_Ranger(Player):
                         delay=(True, 500),
                     ))
 
+                    # self.atk1_sound.play()
                     self.consume_mana(self.attacks, 0)
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.modify_current_state(running=False, animation="attacking1", ani_index="player_atk1", ani_index_flipped="player_atk1")
@@ -779,7 +786,7 @@ class Forest_Ranger(Player):
                                         'who_attacks': self,
                                         'who_attacked': self.target,
                                         'moving': False,
-                                        'sound': (False, self.atk2_sound, None, None),
+                                        'sound': (False, None, None, None),
                                         'delay': (False, 0),
                                         'stop_movement': (False, 3, 2, 0.2),
                                         'follow': (False, True),
@@ -836,7 +843,7 @@ class Forest_Ranger(Player):
                                 'who_attacks': self,
                                 # Do NOT preassign who_attacked here; let the spawned attack resolve the actual collided enemy.
                                 'moving': False,
-                                'sound': (True, self.atk2_sound, None, None),
+                                'sound': (True, self.special_atk2_sound, None, None),
                                 'delay': (False, 0),
                                 'stop_movement': (True, 3, 2, self.poison_slow_1),
                                 'follow': (True, False),
@@ -856,7 +863,7 @@ class Forest_Ranger(Player):
                                         'final_dmg': self.atk2_damage_2nd[1],
                                         'who_attacks': self,
                                         # Defer who_attacked resolution to collision time
-                                        'sound': (True, self.atk2_sound, None, None),
+                                        'sound': (True, self.special_atk2_sound2, None, None),
                                         'delay': (True, 1100),
                                         'stop_movement': (True, 3, 2, self.poison_slow_2),
                                         'follow': (False, True),

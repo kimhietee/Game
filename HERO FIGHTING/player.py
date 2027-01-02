@@ -617,6 +617,11 @@ class Player(pygame.sprite.Sprite):
         self.mana_restore_per = 0.0
         self.dr_pierce_per = 0.0
         self.special_duration_per = 0.0
+        hero_cfg = getattr(self, 'HERO_CONFIG', None) or {}
+        self.base_armor = float(hero_cfg.get('base_armor', 0.0) or 0.0)
+        self.base_magic_resist = float(hero_cfg.get('base_magic_resist', 0.0) or 0.0)
+        self._item_armor_per = 0.0
+        self._item_magic_resist_per = 0.0
         self.armor_per = 0.0
         self.magic_resist_per = 0.0
         self.cd_reduce_effective = 0.0
@@ -774,6 +779,7 @@ class Player(pygame.sprite.Sprite):
 
         self.base_animation_speed = 120
         self.attack_speed = self.calculate_effective_as()
+        self.recalculate_resistances()
         self.min_animation_speed = 80
         self.attack_speed_modifier = 0.5
 
@@ -1828,13 +1834,9 @@ class Player(pygame.sprite.Sprite):
         if dr_limit is not None:
             self.damage_reduce = min(self.damage_reduce, dr_limit)
 
-        self.armor_per = max(0.0, self.armor_per + bonuses.get('armor_per', 0.0))
-        if dr_limit is not None:
-            self.armor_per = min(self.armor_per, dr_limit)
-
-        self.magic_resist_per = max(0.0, self.magic_resist_per + bonuses.get('magic_resist_per', 0.0))
-        if dr_limit is not None:
-            self.magic_resist_per = min(self.magic_resist_per, dr_limit)
+        self._item_armor_per = float(bonuses.get('armor_per', 0.0))
+        self._item_magic_resist_per = float(bonuses.get('magic_resist_per', 0.0))
+        self.recalculate_resistances(dr_limit=dr_limit)
 
         if is_campaign:
             if camp_caps.get('crit_chance_per') is not None:
@@ -3966,6 +3968,52 @@ class Player(pygame.sprite.Sprite):
                 pass
         return max(global_vars.MIN_ATTACK_SPEED, min(max_as, effective_as))
 
+    _DEFENSE_CAP_AUTO = object()
+
+    def get_defense_cap(self):
+        """Return active per-layer cap for DR, Armor, and Magic Resistance (40% PvP, 85% Campaign)."""
+        if getattr(self, 'is_campaign', False):
+            try:
+                from campaign_upgrades import get_campaign_caps
+                raw_cap = get_campaign_caps().get('dmg_reduce_per', CAMPAIGN_MAX_DAMAGE_REDUCTION)
+                return float(raw_cap) if raw_cap is not None else None
+            except Exception:
+                return CAMPAIGN_MAX_DAMAGE_REDUCTION
+        return PVP_MAX_DAMAGE_REDUCTION
+
+    def calculate_effective_armor(self, dr_limit=_DEFENSE_CAP_AUTO):
+        """Compute live Armor = clamp(base_armor + agility * AGILITY_ARMOR_BONUS + item_armor, 0, dr_limit)."""
+        if dr_limit is self._DEFENSE_CAP_AUTO:
+            dr_limit = self.get_defense_cap()
+        raw = (
+            float(getattr(self, 'base_armor', 0.0) or 0.0)
+            + float(getattr(self, 'agility', 0.0) or 0.0) * float(getattr(global_vars, 'AGILITY_ARMOR_BONUS', 0.0))
+            + float(getattr(self, '_item_armor_per', 0.0) or 0.0)
+        )
+        val = max(0.0, raw)
+        if dr_limit is not None:
+            val = min(val, float(dr_limit))
+        return val
+
+    def calculate_effective_magic_resist(self, dr_limit=_DEFENSE_CAP_AUTO):
+        """Compute live Magic Resistance = clamp(base_magic_resist + intelligence * INTELLIGENCE_MR_BONUS + item_mr, 0, dr_limit)."""
+        if dr_limit is self._DEFENSE_CAP_AUTO:
+            dr_limit = self.get_defense_cap()
+        raw = (
+            float(getattr(self, 'base_magic_resist', 0.0) or 0.0)
+            + float(getattr(self, 'intelligence', 0.0) or 0.0) * float(getattr(global_vars, 'INTELLIGENCE_MR_BONUS', 0.0))
+            + float(getattr(self, '_item_magic_resist_per', 0.0) or 0.0)
+        )
+        val = max(0.0, raw)
+        if dr_limit is not None:
+            val = min(val, float(dr_limit))
+        return val
+
+    def recalculate_resistances(self, dr_limit=_DEFENSE_CAP_AUTO):
+        """Recompute live armor_per and magic_resist_per from base values, AGI/INT scaling, and item bonuses."""
+        self.armor_per = self.calculate_effective_armor(dr_limit=dr_limit)
+        self.magic_resist_per = self.calculate_effective_magic_resist(dr_limit=dr_limit)
+
     def calculate_basic_attack_interval(self):
         """Interval in ms: BAT / (AS / 100).
         
@@ -5041,6 +5089,19 @@ class Player(pygame.sprite.Sprite):
         sp_atk_mult = global_vars.DEFAULT_BASIC_ATK_DMG_BONUS if getattr(self, 'special_active', False) else 1.0
         live_atk_dmg = float(self.basic_attack_damage) * sp_atk_mult
 
+        # Live Armor & Magic Resistance (base + AGI/INT + items, capped at 40% PvP / 85% Campaign)
+        max_dr = self.get_defense_cap()
+        if max_dr is None:
+            max_dr = CAMPAIGN_MAX_DAMAGE_REDUCTION if getattr(self, 'is_campaign', False) else PVP_MAX_DAMAGE_REDUCTION
+        armor_val = min(max_dr, max(0.0, float(getattr(self, 'armor_per', 0.0))))
+        armor_txt = f"{_fmt_num(armor_val * 100, 1)}%"
+        if armor_val >= max_dr - 0.001:
+            armor_txt += " (Max)"
+        mr_val = min(max_dr, max(0.0, float(getattr(self, 'magic_resist_per', 0.0))))
+        mr_txt = f"{_fmt_num(mr_val * 100, 1)}%"
+        if mr_val >= max_dr - 0.001:
+            mr_txt += " (Max)"
+
         top_stats = {
             'Strength': (_fmt_split(base_str, self.strength, 1), 'red'),
             'Intelligence': (_fmt_split(base_int, self.intelligence, 1), 'cyan'),
@@ -5052,6 +5113,8 @@ class Player(pygame.sprite.Sprite):
             'Mana Regeneration': (f"{_fmt_split(base_mana_regen, live_mana_regen, 2)}/s", 'cyan'),
             'Attack Speed': (_fmt_split(base_as, live_as, 1), 'white'),
             'Attack Damage': (_fmt_split(agi_atk, live_atk_dmg, 1), 'red'),
+            'Armor': (armor_txt, 'gold'),
+            'Magic Resistance': (mr_txt, 'cyan'),
         }
 
         # Damage Barrier: <temp_hp: gold> <spell_barrier: magic_blue> <physical_barrier: light_crimson>
@@ -5080,7 +5143,6 @@ class Player(pygame.sprite.Sprite):
         # Live effective Damage Reduction (base DR + active Disable Guard, capped at 40% PvP / 85% Campaign)
         disable_dr = self._get_disable_guard_dr()
         dr_mult = max(0.0, 1.0 - float(getattr(self, 'damage_reduce', 0.0))) * max(0.0, 1.0 - disable_dr)
-        max_dr = CAMPAIGN_MAX_DAMAGE_REDUCTION if getattr(self, 'is_campaign', False) else PVP_MAX_DAMAGE_REDUCTION
         eff_dr = min(max_dr, max(0.0, 1.0 - dr_mult))
         if eff_dr > 0.001:
             dr_icon = _icon_for('dmg_reduce_per', 'disable_guard')
@@ -5088,20 +5150,6 @@ class Player(pygame.sprite.Sprite):
             if eff_dr >= max_dr - 0.001:
                 dr_txt += " (Max)"
             item_rows.append((dr_icon, 'Damage Reduction', dr_txt, 'green'))
-
-        armor_val = float(getattr(self, 'armor_per', 0.0))
-        if armor_val > 0.001:
-            armor_txt = f"{_fmt_num(armor_val * 100, 1)}%"
-            if armor_val >= max_dr - 0.001:
-                armor_txt += " (Max)"
-            item_rows.append((_icon_for('armor_per'), 'Armor', armor_txt, 'gold'))
-
-        mr_val = float(getattr(self, 'magic_resist_per', 0.0))
-        if mr_val > 0.001:
-            mr_txt = f"{_fmt_num(mr_val * 100, 1)}%"
-            if mr_val >= max_dr - 0.001:
-                mr_txt += " (Max)"
-            item_rows.append((_icon_for('magic_resist_per'), 'Magic Resistance', mr_txt, 'cyan'))
 
         if float(getattr(self, 'damage_return', 0.0)) > 0.001:
             item_rows.append((_icon_for('dmg_return_per'), 'Damage Return', f"{_fmt_num(self.damage_return * 100, 1)}%", 'red'))

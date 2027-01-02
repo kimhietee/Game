@@ -24,6 +24,8 @@ class Chthulu(Player):
         "str": 37,
         "int": 40,
         "agi": 25,
+        "base_armor": 0.08,
+        "base_magic_resist": 0.04,
         "str_mult_bonus": 0.5,           # Trait: +10% STR scaling (5.0 -> 5.5 HP/STR)
         "int_mult_bonus": 0.5,           # Trait: +10% INT scaling (5.0 -> 5.5 MP/INT)
         "agi_mult_bonus": 0.05,          # Trait: +5% AGI scaling (0.20 -> 0.25 ATK/AGI)
@@ -100,6 +102,8 @@ class Chthulu(Player):
         "hp_regen": HERO_CONFIG["base_hp_regen"],
         "mana_regen": HERO_CONFIG["base_mana_regen"],
         "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
+        "base_armor": HERO_CONFIG["base_armor"],
+        "base_magic_resist": HERO_CONFIG["base_magic_resist"],
     }
 
     def __init__(self, player_type, enemy):
@@ -293,6 +297,7 @@ class Chthulu(Player):
         self.basic_attack_damage = self.calculate_regen(self.base_attack_damage, self.agi_mult, self.agility, basic_attack=True)
 
         self.attack_speed = self.calculate_effective_as()
+        self.recalculate_resistances()
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 

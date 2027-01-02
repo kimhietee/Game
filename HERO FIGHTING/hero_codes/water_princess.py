@@ -40,6 +40,8 @@ class Water_Princess(Player):
         "str": 37,
         "int": 48,
         "agi": 20,
+        "base_armor": 0.00,
+        "base_magic_resist": 0.06,
         "base_hp_regen": 0.0,
         "base_mana_regen": 6.35,
         "base_atk": 0.0,
@@ -110,6 +112,8 @@ class Water_Princess(Player):
         "hp_regen": HERO_CONFIG["base_hp_regen"],
         "mana_regen": HERO_CONFIG["base_mana_regen"],
         "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 3),
+        "base_armor": HERO_CONFIG["base_armor"],
+        "base_magic_resist": HERO_CONFIG["base_magic_resist"],
     }
 
     def __init__(self, player_type, enemy):
@@ -441,6 +445,7 @@ class Water_Princess(Player):
         self.basic_attack_damage = self.calculate_regen(self.base_attack_damage, self.agi_mult, self.agility, basic_attack=True)
 
         self.attack_speed = self.calculate_effective_as()
+        self.recalculate_resistances()
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 

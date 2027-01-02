@@ -647,7 +647,7 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
     was_full_mp = abs(hero.mana - prev_max_mp) < 1e-6
 
     if agg:
-        # Primary Attributes (STR -> HP + HP regen, INT -> Mana + Mana regen, AGI -> ATK + AS)
+        # Primary Attributes (STR -> HP + HP regen, INT -> Mana + Mana regen + MR, AGI -> ATK + AS + Armor)
         d_str = agg.get("str_flat", 0.0) + agg.get("str", 0.0)
         if d_str != 0.0:
             hero.strength += d_str
@@ -750,10 +750,16 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
         if as_flat != 0.0:
             hero.bonus_attack_speed_flat = float(getattr(hero, "bonus_attack_speed_flat", 0.0)) + as_flat
 
-        # Defense / DR
+        # Defense / DR / Armor / Magic Resistance
         dr_add = agg.get("dmg_reduce_per", 0.0)
         if dr_add > 0.0:
             hero.damage_reduce = float(getattr(hero, "damage_reduce", 0.0)) + dr_add
+        armor_add = agg.get("armor_per", 0.0)
+        if armor_add != 0.0:
+            hero._item_armor_per = float(getattr(hero, "_item_armor_per", 0.0)) + armor_add
+        mr_add = agg.get("magic_resist_per", 0.0)
+        if mr_add != 0.0:
+            hero._item_magic_resist_per = float(getattr(hero, "_item_magic_resist_per", 0.0)) + mr_add
 
         # Special Gain & CDR
         sp_gain_add = agg.get("sp_increase_per", 0.0)
@@ -774,11 +780,13 @@ def apply_campaign_hero_upgrades(hero, hero_alloc: dict, level_bonuses: dict = N
                     hero.attacks[i].cooldown = int(hero.attacks[i].cooldown * cdr_ratio)
                     hero.attacks_special[i].cooldown = int(hero.attacks_special[i].cooldown * cdr_ratio)
 
-    # Enforce only configured safety guardrails (anti-immortality DR <= 85%) when present;
-    # leave offensive/sustain stats uncapped when their campaign_caps entry is None.
+    # Enforce only configured safety guardrails (anti-immortality DR / Armor / MR <= 85%) when present;
+    # recompute Armor & Magic Resistance after any Campaign +AGI / +INT upgrades.
     raw_dr_cap = caps.get("dmg_reduce_per", 0.85)
-    if raw_dr_cap is not None:
-        dr_cap = float(raw_dr_cap)
+    dr_cap = float(raw_dr_cap) if raw_dr_cap is not None else None
+    if hasattr(hero, "recalculate_resistances"):
+        hero.recalculate_resistances(dr_limit=dr_cap)
+    if dr_cap is not None:
         hero.damage_reduce = min(dr_cap, float(getattr(hero, "damage_reduce", 0.0)))
         hero.armor_per = min(dr_cap, float(getattr(hero, "armor_per", 0.0)))
         hero.magic_resist_per = min(dr_cap, float(getattr(hero, "magic_resist_per", 0.0)))

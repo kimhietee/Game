@@ -27,6 +27,8 @@ class Forest_Ranger(Player):
         "str": 34,
         "int": 52,
         "agi": 30,
+        "base_armor": 0.00,
+        "base_magic_resist": 0.02,
         "base_hp_regen": 0.0,
         "base_mana_regen": 5.2,
         "base_atk": 0.5,
@@ -102,6 +104,8 @@ class Forest_Ranger(Player):
         "hp_regen": HERO_CONFIG["base_hp_regen"],
         "mana_regen": HERO_CONFIG["base_mana_regen"],
         "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
+        "base_armor": HERO_CONFIG["base_armor"],
+        "base_magic_resist": HERO_CONFIG["base_magic_resist"],
     }
 
     def __init__(self, player_type, enemy):
@@ -367,6 +371,7 @@ class Forest_Ranger(Player):
         self.arrow_stuck_damage = (self.basic_attack_damage * 0.3) - 0.05
 
         self.attack_speed = self.calculate_effective_as()
+        self.recalculate_resistances()
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 

@@ -3036,10 +3036,21 @@ def build_hero_display_cache():
         agi_mult = data.get("agi_mult", 0.2)
         bonus_hp = data.get("bonus_hp", 0)
         bonus_mana = data.get("bonus_mana", 0)
+        base_armor = float(data.get("base_armor", 0.0) or 0.0)
+        base_mr = float(data.get("base_magic_resist", 0.0) or 0.0)
 
         max_health = (str_val * str_mult) + bonus_hp
         max_mana = (int_val * int_mult) + bonus_mana
         basic_damage = base_atk + (agi_val * agi_mult)
+        from player import PVP_MAX_DAMAGE_REDUCTION
+        total_armor = min(
+            PVP_MAX_DAMAGE_REDUCTION,
+            max(0.0, base_armor + agi_val * float(getattr(global_vars, 'AGILITY_ARMOR_BONUS', 0.0))),
+        )
+        total_mr = min(
+            PVP_MAX_DAMAGE_REDUCTION,
+            max(0.0, base_mr + int_val * float(getattr(global_vars, 'INTELLIGENCE_MR_BONUS', 0.0))),
+        )
 
         trait_text = ""
         if hero_name in HERO_INFO:
@@ -3059,6 +3070,8 @@ def build_hero_display_cache():
             'Attack Speed': (atk_spd, 'white'),
             'Base Attack Time': (f"{atk_time // 100 / 10}s", 'white'),
             'Attack Damage': (round(basic_damage, 1), 'red'),
+            'Armor': (f"{round(total_armor * 100, 1):g}%", 'gold'),
+            'Magic Resistance': (f"{round(total_mr * 100, 1):g}%", 'cyan'),
         }
 
         HERO_DISPLAY_CACHE[hero_name] = (stats, "Trait:@" + trait_text, hero_icon)

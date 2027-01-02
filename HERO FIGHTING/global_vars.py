@@ -244,7 +244,9 @@ BASIC_ATK_DAMAGE4 = 3.2 # ranged
 # BASE_ATTACK_SPEED = 100  # Starting AS for all heroes
 MIN_ATTACK_SPEED = 20    # Minimum cap (slowest)
 MAX_ATTACK_SPEED = 700   # Maximum cap (fastest)
-AGILITY_AS_BONUS = 1     # +1 AS per agility point
+AGILITY_AS_BONUS = 1          # +1 AS per agility point
+AGILITY_ARMOR_BONUS = 0.001   # +0.1% Armor per agility point (reduces basic attack damage)
+INTELLIGENCE_MR_BONUS = 0.001 # +0.1% Magic Resistance per intelligence point (reduces skill/spell damage)
 # BASE_BAT = 1000          # Base Attack Time in ms (1s); override per hero
 
 # Miscellaneous

@@ -113,22 +113,101 @@ class _WindHashashinCloneDisplay(Attack_Display):
 
 
 class Wind_Hashashin(Player):
-    # Class-level attribute for hero display data (used by player_selector hover tooltip)
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, cost, cooldown, damage, clone, or mechanic
+    #  here! Gameplay, Hero Select tooltip, and skill tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 36,
         "int": 40,
         "agi": 32,
+        "base_hp_regen": 0.0,
+        "base_mana_regen": 5.5,
         "base_atk": 1.8,
-        "atk_time": 1450,
-        "atk_spd_mod": 0.6,
-        "atk_spd": 105,
-        "hp_regen": 0.0,
-        "mana_regen": 5.5,
-        "move_speed": 2.64,
+        "base_atk_speed": 105,
+        "base_atk_time_ms": 1450,
+        "base_anim_speed": 120,
+        "min_anim_speed": 50,
+        "atk_speed_mod": 0.6,
+        "move_speed_mult": 1.2,          # multiplied by RUNNING_SPEED (2.2 -> 2.64)
+        "special_speed_bonus": 0.1,      # +10% move speed while Special mode is active
+        # --- Trait ---
+        "mana_reduction_trait": 0.15,    # 15% Mana Cost Reduction applied to base costs below
+        # --- Base Mana Costs (before 15% trait discount) ---
+        "base_atk1_mana_cost": 50,
+        "base_atk2_mana_cost": 70,
+        "base_sp_atk2_mana_cost": 100,
+        "base_atk3_mana_cost": 130,
+        "base_sp_atk3_mana_cost": 150,
+        "base_sp_mana_cost": 200,
+        # --- Cooldowns (ms) ---
+        "atk1_cooldown": 6000,
+        "atk2_cooldown": 8500,
+        "sp_atk2_cooldown": 12000,
+        "atk3_cooldown": 17000,
+        "sp_atk3_cooldown": 19000,
+        "sp_cooldown": 48000,
+        # --- Skill Damages ---
+        "atk1_dmg": 16,                  # Basic S1 Wind Dash smoke
+        "sp_atk1_dmg": 20,               # Special S1 Wind Dash gusts
+        "atk2_tornado_dmg": 60,          # S2 Tornado DoT pool (scaled by ani frames)
+        "atk2_slash_dmg": 9,             # S2 X-slash (+5 final)
+        "atk3_circle_dmg": 10,           # S3 Enslice circle (+5 final)
+        "atk3_slash_dmg": 13,            # S3 Enslice X-slash (+5 final)
+        "sp_atk3_dmg": 50,               # Special S3 Flaming Tornado
+        "atk4_dmg_per_hit": 16.5,        # Basic S4 Omnislash (x omnislash_hits = 66.0)
+        "sp_atk4_main_dmg_per_hit": 11.0,# Special S4 hero flurry (x omnislash_hits = 44.0)
+        "sp_atk4_clone_dmg_per_hit": 2.5,# Special S4 per clone (x omnislash_hits = 10.0 each)
+        # --- S1/S2/S3 Ranges, Speeds & CC ---
+        "dash_speed": 12,
+        "dash_max_distance": 500,
+        "sp_dash_speed": 15,
+        "sp_dash_max_distance": 700,
+        "tornado_speed": 10,
+        "tornado_cast_range": 30,
+        "tornado_slow": 0.5,             # 50% speed remaining (50% slow)
+        "tornado_slow_duration_ms": 1400,
+        "enslice_stun_duration_ms": 1400,
+        "sp_tornado_speed": 7,
+        "sp_tornado_cast_range": 130,
+        "sp_tornado_airborne_duration_ms": 1800,
+        # --- S4 Omnislash & Mark of Death Clone Settings ---
+        "omnislash_hits": 4,                          # Slash repeats for hero & each clone
+        "mark_of_death_clone_delays_ms": [500, 1500, 2500],  # Length = main-target clone count (3); values = spawn delays (ms)
+        "max_rush_pass_clones": 5,                    # Max extra clones spawned on passed non-heroes during Special S4 rush
+        "clone_retarget_range": 300.0,                # Max px a clone jumps to another target of same class on kill
+        "ult_rush_range": 450.0,                      # Basic S4 rush distance (px)
+        "sp_ult_rush_range": 550.0,                   # Special S4 rush distance (px)
+        "ult_rush_speed": 24.0,                       # Rush speed (px/frame)
+        "ult_retarget_range": 350.0,                  # Mid-ult retarget distance when current victim dies
+        "ult_campaign_cleave_radius": 95.0,           # Basic S4 AoE wave cleave radius on non-heroes
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": False,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": True,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
     }
 
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type
         self.name = "Wind Hashashin"
@@ -138,31 +217,30 @@ class Wind_Hashashin(Player):
         self.width = 200
         self.char_size = DEFAULT_CHAR_SIZE_2
 
-        # ----- Hero Specifications -----
-        # Stats
-        self.strength = 36
-        self.intelligence = 40
-        self.agility = 32
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
 
-        self.base_health_regen = 0.0
-        self.base_mana_regen = 5.5
-        self.base_attack_damage = 1.8
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 105
-        self.base_attack_time = 1450
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
 
-        self.base_animation_speed = 120
-        self.min_animation_speed = 50
-        self.attack_speed_modifier = 0.6
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
 
         # Costs & Cooldowns (15% mana cost reduction trait)
-        percen = 0.15
-        base1 = 50
-        base2 = 70
-        special_base2 = 100
-        base3 = 130
-        special_base3 = 150
-        base4 = 200
+        percen = cfg["mana_reduction_trait"]
+        base1 = cfg["base_atk1_mana_cost"]
+        base2 = cfg["base_atk2_mana_cost"]
+        special_base2 = cfg["base_sp_atk2_mana_cost"]
+        base3 = cfg["base_atk3_mana_cost"]
+        special_base3 = cfg["base_sp_atk3_mana_cost"]
+        base4 = cfg["base_sp_mana_cost"]
 
         self.atk1_mana_cost = int(base1 - (base1 * percen))
         self.atk2_mana_cost = int(base2 - (base2 * percen))
@@ -171,36 +249,43 @@ class Wind_Hashashin(Player):
         self.special_atk3_mana_cost = int(special_base3 - (special_base3 * percen))
         self.sp_mana_cost = int(base4 - (base4 * percen))
 
-        self.atk1_cooldown = 6000
-        self.atk2_cooldown = 8500
-        self.special_atk2_cooldown = 12000
-        self.atk3_cooldown = 17000
-        self.special_atk3_cooldown = 19000
-        self.sp_cooldown = 48000
+        self.atk1_cooldown = cfg["atk1_cooldown"]
+        self.atk2_cooldown = cfg["atk2_cooldown"]
+        self.special_atk2_cooldown = cfg["sp_atk2_cooldown"]
+        self.atk3_cooldown = cfg["atk3_cooldown"]
+        self.special_atk3_cooldown = cfg["sp_atk3_cooldown"]
+        self.sp_cooldown = cfg["sp_cooldown"]
 
         # Skill Settings
-        self.dash_speed = 12
-        self.dash_max_distance = 500
-        self.special_dash_speed = 15
-        self.special_dash_max_distance = 700
-        self.tornado_speed = 10
-        self.tornado_cast_range = 30
-        self.tornado_slow = 0.5
-        self.tornado_slow_duration = 1400
-        self.enslice_stun_duration = 1400
-        self.special_tornado_speed = 7
-        self.special_tornado_cast_range = 130
-        self.special_tornado_airborne_duration = 1800
-        self.omnislash_count = 4  # same for the special version
-        self.mark_of_death_count = [500, 1500, 2500]
+        self.dash_speed = cfg["dash_speed"]
+        self.dash_max_distance = cfg["dash_max_distance"]
+        self.special_dash_speed = cfg["sp_dash_speed"]
+        self.special_dash_max_distance = cfg["sp_dash_max_distance"]
+        self.tornado_speed = cfg["tornado_speed"]
+        self.tornado_cast_range = cfg["tornado_cast_range"]
+        self.tornado_slow = cfg["tornado_slow"]
+        self.tornado_slow_duration = cfg["tornado_slow_duration_ms"]
+        self.enslice_stun_duration = cfg["enslice_stun_duration_ms"]
+        self.special_tornado_speed = cfg["sp_tornado_speed"]
+        self.special_tornado_cast_range = cfg["sp_tornado_cast_range"]
+        self.special_tornado_airborne_duration = cfg["sp_tornado_airborne_duration_ms"]
+        self.omnislash_count = cfg["omnislash_hits"]
+        self.mark_of_death_count = list(cfg["mark_of_death_clone_delays_ms"])
+        self.max_rush_pass_clones = int(cfg["max_rush_pass_clones"])
+        self.clone_retarget_range = float(cfg["clone_retarget_range"])
+        self.ult_rush_range = float(cfg["ult_rush_range"])
+        self.sp_ult_rush_range = float(cfg["sp_ult_rush_range"])
+        self.ult_rush_speed = float(cfg["ult_rush_speed"])
+        self.ult_retarget_range = float(cfg["ult_retarget_range"])
+        self.ult_campaign_cleave_radius = float(cfg["ult_campaign_cleave_radius"])
 
         # Damage Setup
-        self.raw_atk1_dmg = 16
-        self.raw_atk2_dmg = 60
-        self.raw_atk2_dmg_2nd = 9   # x slash
-        self.raw_atk3_dmg = 10      # circle
-        self.raw_atk3_dmg_2nd = 13  # x slash
-        self.raw_atk4_dmg = 16.5    # * 4 = 66 total
+        self.raw_atk1_dmg = cfg["atk1_dmg"]
+        self.raw_atk2_dmg = cfg["atk2_tornado_dmg"]
+        self.raw_atk2_dmg_2nd = cfg["atk2_slash_dmg"]
+        self.raw_atk3_dmg = cfg["atk3_circle_dmg"]
+        self.raw_atk3_dmg_2nd = cfg["atk3_slash_dmg"]
+        self.raw_atk4_dmg = cfg["atk4_dmg_per_hit"]
 
         self.atk1_ani_count = None
         self.atk2_ani_count = 45
@@ -210,11 +295,11 @@ class Wind_Hashashin(Player):
         self.atk4_ani_count = None
         self.tornado_frame_duration = round(self.tornado_slow_duration / self.atk2_ani_count, 2)
 
-        self.raw_sp_atk1_dmg = 20
+        self.raw_sp_atk1_dmg = cfg["sp_atk1_dmg"]
         self.raw_sp_atk2_dmg = 26
-        self.raw_sp_atk3_dmg = 50
-        self.raw_sp_atk4_dmg = 11.0   # times 4 = 44 main flurry (+30 clone = 74 total)
-        self.raw_sp_atk4_dmg_2nd = 2.5  # times 4 = 10 per clone (3 main = 30 -> 74 total)
+        self.raw_sp_atk3_dmg = cfg["sp_atk3_dmg"]
+        self.raw_sp_atk4_dmg = cfg["sp_atk4_main_dmg_per_hit"]
+        self.raw_sp_atk4_dmg_2nd = cfg["sp_atk4_clone_dmg_per_hit"]
 
         self.sp_atk3_ani_count = 20
         self.sp_atk4_ani_count = 10
@@ -369,7 +454,7 @@ class Wind_Hashashin(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        self.speed = RUNNING_SPEED * 1.2  # speed_modifier: +0.2
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
 
         # Set to new hp/mana
@@ -399,8 +484,8 @@ class Wind_Hashashin(Player):
         self._ult_rushing = False
         self._ult_rush_is_special = False
         self._ult_rush_start_x = 0.0
-        self._ult_rush_max = 450.0
-        self._ult_rush_speed = 24.0
+        self._ult_rush_max = self.ult_rush_range
+        self._ult_rush_speed = self.ult_rush_speed
         self._ult_rush_frame_idx = 4
         self._ult_rush_last_anim = 0
         self._ult_tracked_fallback = None
@@ -518,9 +603,9 @@ class Wind_Hashashin(Player):
                     'Lv': [1, 'blueviolet'],
                     'Invulnerability': ['True', 'green'],
                     'Damage': [0, 'red'],
-                    'Range': ['450 units', 'green'],
+                    'Range': [f'{int(self.ult_rush_range)} units', 'green'],
                 },
-                skill_desc='Dashes forward up to 450 units. Locks onto the@first Hero/Boss hit (or last enemy passed)@and unleashes rapid Omnislash strikes.'
+                skill_desc=f'Dashes forward up to {int(self.ult_rush_range)} units. Locks onto the@first Hero/Boss hit (or last enemy passed)@and unleashes rapid Omnislash strikes.'
             ),
             Attacks(
                 mana_cost=0,
@@ -617,9 +702,9 @@ class Wind_Hashashin(Player):
                     'Lv': [2, 'magenta'],
                     'Invulnerability': ['True', 'green'],
                     'Damage': [0, 'red'],
-                    'Range': ['550 units', 'green'],
+                    'Range': [f'{int(self.sp_ult_rush_range)} units', 'green'],
                 },
-                skill_desc='Dashes up to 550 units, spawning Shadow Clones@(max 5) on passed enemies until stopping on a@Hero/Boss to execute with 3 fatal clones.'
+                skill_desc=f'Dashes up to {int(self.sp_ult_rush_range)} units, spawning Shadow Clones@(max {self.max_rush_pass_clones}) on passed enemies until stopping on a@Hero/Boss to execute with {len(self.mark_of_death_count)} fatal clones.'
             ),
             Attacks(
                 mana_cost=0,
@@ -634,12 +719,7 @@ class Wind_Hashashin(Player):
             ),
         ]
 
-        self.skill_iframes_config = {
-            'attacking1': False,
-            'attacking2': False,
-            'attacking3': False,
-            'sp_attacking': True,
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
     def is_invulnerable(self) -> bool:
         return bool(
@@ -681,8 +761,8 @@ class Wind_Hashashin(Player):
         self._ult_rushing = True
         self._ult_rush_is_special = bool(is_special)
         self._ult_rush_start_x = float(self.x_pos)
-        self._ult_rush_max = 550.0 if is_special else 450.0
-        self._ult_rush_speed = 24.0
+        self._ult_rush_max = self.sp_ult_rush_range if is_special else self.ult_rush_range
+        self._ult_rush_speed = self.ult_rush_speed
         self._ult_rush_frame_idx = 4
         self._ult_rush_last_anim = pygame.time.get_ticks()
         self._ult_tracked_fallback = None
@@ -716,6 +796,7 @@ class Wind_Hashashin(Player):
             repeat_sound=not is_extra_clone,
             delay=(delay_ms > 0, delay_ms),
             expects_primary=is_primary,
+            max_transfer_range=self.clone_retarget_range,
         )
         vis_atk = _WindHashashinCloneDisplay(
             x=target.x_pos if hasattr(target, 'x_pos') else target.rect.centerx,
@@ -738,6 +819,7 @@ class Wind_Hashashin(Player):
             status_effect='enemy_stick',
             expects_primary=is_primary,
             paired_atk=slash_atk,
+            max_transfer_range=self.clone_retarget_range,
         )
         self._stamp_ult_meta(slash_atk, True)
         self._stamp_ult_meta(vis_atk, True)
@@ -766,7 +848,7 @@ class Wind_Hashashin(Player):
             sound=(True, self.sp_sound, self.x_slash_sound, self.sp_sound2),
             repeat_sound=True,
             damage_mode='single',
-            campaign_cleave_radius=0.0 if is_special else 95.0,
+            campaign_cleave_radius=0.0 if is_special else self.ult_campaign_cleave_radius,
         )
         self._stamp_ult_meta(flurry, is_special)
         self._active_ult_flurry_atk = flurry
@@ -838,7 +920,7 @@ class Wind_Hashashin(Player):
 
         for cand in colliding:
             self._ult_tracked_fallback = cand
-            if self._ult_rush_is_special and id(cand) not in self._ult_clone_spawned_ids and self._ult_non_hero_clones < 5:
+            if self._ult_rush_is_special and id(cand) not in self._ult_clone_spawned_ids and self._ult_non_hero_clones < self.max_rush_pass_clones:
                 self._ult_clone_spawned_ids.add(id(cand))
                 self._ult_non_hero_clones += 1
                 self._spawn_mark_clone(cand, delay_ms=0, is_extra_clone=True)
@@ -870,7 +952,7 @@ class Wind_Hashashin(Player):
             self.player_movement(
                 right_hotkey, left_hotkey, jump_hotkey, current_time,
                 speed_modifier=0,
-                special_active_speed=0.1,
+                special_active_speed=self.HERO_CONFIG["special_speed_bonus"],
                 jump_force=self.jump_force,
                 jump_force_modifier=0.1
             )
@@ -1155,7 +1237,7 @@ class Wind_Hashashin(Player):
         elif self.sp_attacking:
             # Lock onto target (or hop within 350px if target dies mid-ult) without forcing facing flip
             if self.target is None or self.target.is_dead():
-                nxt = self._find_next_ult_target(max_range=350.0)
+                nxt = self._find_next_ult_target(max_range=self.ult_retarget_range)
                 if nxt is not None:
                     self.target = nxt
                     fl = getattr(self, '_active_ult_flurry_atk', None)

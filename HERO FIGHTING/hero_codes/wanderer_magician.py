@@ -40,22 +40,97 @@ WANDERER_MAGICIAN_SPECIAL_BASICATK1_SIZE = 2
 
 
 class Wanderer_Magician(Player):
-    # Class-level attribute for hero display data (used by player_selector hover tooltip)
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, trait, cost, cooldown, damage, heal, or
+    #  skill setting here! Gameplay, Hero Select, and tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 37,
         "int": 36,
         "agi": 35,
+        "base_hp_regen": 0.0,
+        "base_mana_regen": 5.80,
         "base_atk": 0.6,
-        "atk_time": 1600,
-        "atk_spd_mod": 0.5,
-        "atk_spd": 100,
-        "hp_regen": 0.0,
-        "mana_regen": 5.80,
-        "move_speed": 2.2,
+        "base_atk_speed": 100,
+        "base_atk_time_ms": 1600,
+        "base_anim_speed": 120,
+        "min_anim_speed": 60,
+        "atk_speed_mod": 0.5,
+        "move_speed_mult": 1.0,          # multiplied by RUNNING_SPEED (2.2 -> 2.20)
+        "special_speed_bonus": 0.1,      # +10% move speed while Special mode is active
+        # --- Trait: Mana Regen Multiplier ---
+        "mana_regen_mult_basic": 1.20,   # +20% Mana Regen in Basic mode
+        "mana_regen_mult_special": 1.30, # +30% Mana Regen in Special mode
+        # --- Mana Costs (Basic = Special) ---
+        "atk1_mana_cost": 55,
+        "atk2_mana_cost": 125,
+        "atk3_mana_cost": 110,
+        "sp_mana_cost": 155,
+        # --- Cooldowns (ms, Basic = Special) ---
+        "atk1_cooldown": 6000,
+        "atk2_cooldown": 20000,
+        "atk3_cooldown": 13000,
+        "sp_cooldown": 44000,
+        # --- Skill Damages & Heals ---
+        "atk1_dmg": 9.5,                 # Starlight base damage (multiplied by starlight_chance)
+        "atk2_heal": 28,                 # Healing Wind Basic total heal
+        "sp_atk2_heal": 35,              # Healing Wind Special total heal
+        "atk3_dmg": 29,                  # Energy Blast DoT (+atk3_final_dmg 8 = 37)
+        "sp_atk3_dmg": 37,               # Special Energy Blast DoT (+atk3_final_dmg 8 = 45)
+        "atk3_final_dmg": 8,
+        "atk4_dmg": 46,                  # Arcane Orb direct damage
+        "curse_total_dmg": 74,           # Special S4 Curse of Affliction total DoT
+        # --- Skill Mechanics, Ranges & CC ---
+        "starlight_chance": [1.4, 1.6, 1.8, 2.0, 2.0, 2.0, 2.0, 2.2, 2.4, 2.6],
+        "starlight_mult": 3,
+        "starlight_frame_duration": 100,
+        "starlight_repeat": 5,
+        "starlight_speed": 7,
+        "sp_starlight_offsets": [(0, 30), (40, 60), (40, 0)],  # 3 stars in Special S1
+        "sp_starlight_damage_mult": 0.5,
+        "energy_blast_delay_ms": 800,
+        "energy_blast_slow": 0.2,        # 20% Slow
+        "sp_energy_blast_slow": 0.4,     # 40% Slow
+        "arcane_orb_speed": 5,
+        "arcane_orb_frame_duration": 40,
+        "arcane_orb_repeat": 30,
+        "arcane_orb_delay_ms": 2700,     # 2.7s channel (3.0s cast)
+        "arcane_orb_radius_dmg_mult": 0.03,
+        "magic_bullets_dmg_ratio": 0.3333,  # Special 3-bullet basic attack ratio
+        "curse_duration_ms": 14000,      # 14.0s DoT duration
+        "curse_repeat": 30,
+        "curse_slow": 0.2,               # 20% Slow
+        "basic_attack_frame_duration": 100,
+        "basic_attack_repeat": 5,
+        "basic_attack_speed": 7,
+        "sp_basic_attack_speed": 8,
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": False,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": True,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
     }
 
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type
         self.name = "Wanderer Magician"
@@ -66,38 +141,37 @@ class Wanderer_Magician(Player):
         self.height = 20
         self.char_size = DEFAULT_CHAR_SIZE
 
-        # ----- Hero Specifications -----
-        # Stats
-        self.strength = 37
-        self.intelligence = 36
-        self.agility = 35
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
 
-        self.base_health_regen = 0.0
-        self.base_mana_regen = 5.80
-        self.base_attack_damage = 0.6
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 100
-        self.base_attack_time = 1600
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
 
-        self.base_animation_speed = 120
-        self.min_animation_speed = 60
-        self.attack_speed_modifier = 0.5
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
 
         # Costs & Cooldowns
-        self.atk1_mana_cost = 55
-        self.atk2_mana_cost = 125
-        self.atk3_mana_cost = 110
-        self.sp_mana_cost = 155
+        self.atk1_mana_cost = cfg["atk1_mana_cost"]
+        self.atk2_mana_cost = cfg["atk2_mana_cost"]
+        self.atk3_mana_cost = cfg["atk3_mana_cost"]
+        self.sp_mana_cost = cfg["sp_mana_cost"]
 
         self.sp_atk1_mana_cost = self.atk1_mana_cost
         self.sp_atk2_mana_cost = self.atk2_mana_cost
         self.sp_atk3_mana_cost = self.atk3_mana_cost
         self.sp_atk4_mana_cost = self.sp_mana_cost
 
-        self.atk1_cooldown = 6000
-        self.atk2_cooldown = 20000
-        self.atk3_cooldown = 13000
-        self.sp_cooldown = 44000
+        self.atk1_cooldown = cfg["atk1_cooldown"]
+        self.atk2_cooldown = cfg["atk2_cooldown"]
+        self.atk3_cooldown = cfg["atk3_cooldown"]
+        self.sp_cooldown = cfg["sp_cooldown"]
 
         self.special_atk1_cooldown = self.atk1_cooldown
         self.special_atk2_cooldown = self.atk2_cooldown
@@ -105,51 +179,51 @@ class Wanderer_Magician(Player):
         self.special_atk4_cooldown = self.sp_cooldown
 
         # Projectile & Skill Settings
-        self.starlight_chance = [1.4, 1.6, 1.8, 2.0, 2.0, 2.0, 2.0, 2.2, 2.4, 2.6]
-        self.starlight_mult = 3
-        self.starlight_frame_duration = 100
-        self.starlight_repeat = 5
-        self.starlight_speed = 7
-        self.special_starlight_count = [(0, 30), (40, 60), (40, 0)]
-        self.special_starlight_damage_mult = 0.5
+        self.starlight_chance = list(cfg["starlight_chance"])
+        self.starlight_mult = cfg["starlight_mult"]
+        self.starlight_frame_duration = cfg["starlight_frame_duration"]
+        self.starlight_repeat = cfg["starlight_repeat"]
+        self.starlight_speed = cfg["starlight_speed"]
+        self.special_starlight_count = list(cfg["sp_starlight_offsets"])
+        self.special_starlight_damage_mult = cfg["sp_starlight_damage_mult"]
 
-        self.energy_blast_delay = 800
-        self.energy_blast_slow = 0.2
-        self.special_energy_blast_slow = 0.4
+        self.energy_blast_delay = cfg["energy_blast_delay_ms"]
+        self.energy_blast_slow = cfg["energy_blast_slow"]
+        self.special_energy_blast_slow = cfg["sp_energy_blast_slow"]
 
-        self.arcane_orb_speed = 5
-        self.arcane_orb_frame_duration = 40
-        self.arcane_orb_repeat = 30
-        self.arcane_orb_delay = 2700
-        self.arcane_orb_radius_damage_mult = 0.03
+        self.arcane_orb_speed = cfg["arcane_orb_speed"]
+        self.arcane_orb_frame_duration = cfg["arcane_orb_frame_duration"]
+        self.arcane_orb_repeat = cfg["arcane_orb_repeat"]
+        self.arcane_orb_delay = cfg["arcane_orb_delay_ms"]
+        self.arcane_orb_radius_damage_mult = cfg["arcane_orb_radius_dmg_mult"]
 
-        self.magic_bullets_damage = 0.3333
-        self.curse_of_affliction_duration = 14000
-        self.curse_of_affliction_repeat = 30
-        self.curse_of_affliction_slow = 0.2
-        self.curse_of_affliction_total_damage = 74
+        self.magic_bullets_damage = cfg["magic_bullets_dmg_ratio"]
+        self.curse_of_affliction_duration = cfg["curse_duration_ms"]
+        self.curse_of_affliction_repeat = cfg["curse_repeat"]
+        self.curse_of_affliction_slow = cfg["curse_slow"]
+        self.curse_of_affliction_total_damage = cfg["curse_total_dmg"]
         self.curse_of_affliction_damage_per_repeat = self.curse_of_affliction_total_damage / self.curse_of_affliction_repeat
 
-        self.basic_attack_frame_duration = 100
-        self.basic_attack_repeat = 5
-        self.basic_attack_speed = 7
-        self.special_basic_attack_speed = 8
+        self.basic_attack_frame_duration = cfg["basic_attack_frame_duration"]
+        self.basic_attack_repeat = cfg["basic_attack_repeat"]
+        self.basic_attack_speed = cfg["basic_attack_speed"]
+        self.special_basic_attack_speed = cfg["sp_basic_attack_speed"]
         self.basic_attack_count = WANDERER_MAGICIAN_BASIC
         self.special_basic_attack_count = 4
 
         # Damage Setup
-        self.raw_atk1_dmg = 9.5
-        self.raw_atk2_dmg = 28
-        self.raw_atk3_dmg = 29
-        self.raw_atk4_dmg = 46
+        self.raw_atk1_dmg = cfg["atk1_dmg"]
+        self.raw_atk2_dmg = cfg["atk2_heal"]
+        self.raw_atk3_dmg = cfg["atk3_dmg"]
+        self.raw_atk4_dmg = cfg["atk4_dmg"]
 
         self.atk1_ani_count = WANDERER_MAGICIAN_ATK1
         self.atk2_ani_count = WANDERER_MAGICIAN_ATK2
         self.atk3_ani_count = WANDERER_MAGICIAN_ATK3
         self.atk4_ani_count = WANDERER_MAGICIAN_SP
 
-        self.raw_sp_atk2_dmg = 35
-        self.raw_sp_atk3_dmg = 37
+        self.raw_sp_atk2_dmg = cfg["sp_atk2_heal"]
+        self.raw_sp_atk3_dmg = cfg["sp_atk3_dmg"]
         self.raw_sp_atk4_dmg = self.curse_of_affliction_damage_per_repeat * 0.2
 
         self.sp_atk3_ani_count = WANDERER_MAGICIAN_SPECIAL_ATK3
@@ -158,8 +232,8 @@ class Wanderer_Magician(Player):
         self.atk1_damage = (self.raw_atk1_dmg, 0)
         self.atk2_damage = (self.raw_atk2_dmg / self.atk2_ani_count, 0)
         self.atk2_damage_2nd = (self.raw_sp_atk2_dmg / self.atk2_ani_count, 0)
-        self.atk3_damage = (self.raw_atk3_dmg / self.atk3_ani_count, 8)
-        self.sp_atk3_damage = (self.raw_sp_atk3_dmg / self.sp_atk3_ani_count, 8)
+        self.atk3_damage = (self.raw_atk3_dmg / self.atk3_ani_count, cfg["atk3_final_dmg"])
+        self.sp_atk3_damage = (self.raw_sp_atk3_dmg / self.sp_atk3_ani_count, cfg["atk3_final_dmg"])
         self.sp_damage = (self.raw_atk4_dmg, 0)
         self.sp_damage_3rd = (self.raw_atk4_dmg * self.arcane_orb_radius_damage_mult / self.atk4_ani_count, 0)
         self.sp_damage_2nd = (self.raw_sp_atk4_dmg / self.sp_atk4_ani_count, self.curse_of_affliction_damage_per_repeat * 0.8)
@@ -306,7 +380,7 @@ class Wanderer_Magician(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        self.speed = RUNNING_SPEED * 1.0  # speed_modifier: 0 (no change)
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
 
         self.hp_regen_rate = DEFAULT_HEALTH_REGENERATION
@@ -481,15 +555,10 @@ class Wanderer_Magician(Player):
             ),
         ]
 
-        self.skill_iframes_config = {
-            'attacking1': False,
-            'attacking2': False,
-            'attacking3': False,
-            'sp_attacking': True,
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
     def get_trait_mana_regen_mult(self) -> float:
-        return 1.20 if not getattr(self, 'special_active', False) else 1.30
+        return self.HERO_CONFIG["mana_regen_mult_basic"] if not getattr(self, 'special_active', False) else self.HERO_CONFIG["mana_regen_mult_special"]
 
     def sp_animation(self, animation_speed=0):
         # Pace 16 charge frames evenly across 3.0s (187.5ms/frame) independent of FPS
@@ -531,7 +600,7 @@ class Wanderer_Magician(Player):
             self.player_movement(
                 right_hotkey, left_hotkey, jump_hotkey, current_time,
                 speed_modifier=0,
-                special_active_speed=0.1,
+                special_active_speed=self.HERO_CONFIG["special_speed_bonus"],
                 jump_force=self.jump_force,
                 jump_force_modifier=0,
             )
@@ -845,7 +914,7 @@ class Wanderer_Magician(Player):
         if not getattr(self, 'reviving', False):
             if self.health != 0:
                 if not global_vars.DISABLE_MANA_REGEN:
-                    self.mana += self.mana_regen * (1.20 if not self.special_active else 1.30)
+                    self.mana += self.mana_regen * self.get_trait_mana_regen_mult()
                 if not global_vars.DISABLE_HEAL_REGEN:
                     self.health += self.get_effective_health_regen()
             else:

@@ -29,23 +29,93 @@ FIRE_KNIGHT_SP_SIZE = 2.5
 
 
 class Fire_Knight(Player):
-    # Class-level attribute for hero display data (used by player_selector hover tooltip)
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, bonus HP, cost, cooldown, damage, burn, or
+    #  airborne setting here! Gameplay, Hero Select, and tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 35,
         "int": 36,
         "agi": 33,
-        "bonus_hp": 5,
+        "bonus_hp": 5,                   # Flat bonus Max HP added on top of STR * 5
+        "base_hp_regen": 0.15,           # Trait: +15% base HP regen
+        "base_mana_regen": 5.05,
         "base_atk": 1.6,
-        "atk_time": 1800,
-        "atk_spd_mod": 0.5,
-        "atk_spd": 60,
-        "hp_regen": 0.15,
-        "mana_regen": 5.05,
-        "move_speed": 1.94,
+        "base_atk_speed": 60,
+        "base_atk_time_ms": 1800,
+        "base_anim_speed": 120,
+        "min_anim_speed": 80,
+        "atk_speed_mod": 0.5,
+        "move_speed_mult": 0.88,         # multiplied by RUNNING_SPEED (2.2 -> 1.94)
+        "special_speed_bonus": 0.1,      # +10% move speed while Special mode is active
+        # --- Mana Costs (Basic / Special) ---
+        "atk1_mana_cost": 30,
+        "sp_atk1_mana_discount": 0.30,   # Special S1 costs 30% less (30 -> 21)
+        "atk2_mana_cost": 80,
+        "atk3_mana_cost": 150,
+        "sp_mana_cost": 180,
+        # --- Cooldowns (ms, Basic / Special) ---
+        "atk1_cooldown": 6500,
+        "sp_atk1_cooldown": 3500,
+        "atk2_cooldown": 17000,
+        "atk3_cooldown": 22000,
+        "sp_cooldown": 50000,
+        # --- Skill Damages (DoT + final burst) ---
+        "atk1_dmg": 10,                  # + atk1_final_dmg (2) = 12
+        "atk1_final_dmg": 2,
+        "atk2_dmg": 22,                  # + atk2_final_dmg (2) = 24
+        "atk2_final_dmg": 2,
+        "atk3_dmg": 25,                  # + atk3_final_dmg (5) = 30
+        "atk3_final_dmg": 5,
+        "atk4_dmg": 40,                  # + atk4_final_dmg (10) = 50
+        "atk4_final_dmg": 10,
+        "sp_atk1_dmg": 12,               # + sp_atk1_final_dmg (2) = 14
+        "sp_atk1_final_dmg": 2,
+        "sp_atk2_dmg_mult": 0.4,         # Each pillar = atk2_dmg * 0.4 + 2 = 10.8 (x3 = 32.4)
+        "sp_atk2_final_dmg": 2,
+        "sp_atk3_dmg": 30,               # + sp_atk3_final_dmg (10) = 40 Scorching Tornado
+        "sp_atk3_final_dmg": 10,
+        "sp_atk4_wave_dmg": 18,          # Hellfire Blast wave
+        "sp_atk4_blast_dmg": 46,         # Hellfire Blast explosion (total 64)
+        # --- Airborne, Cascading Pillars & Special Mode Burn ---
+        "eruption_airborne_ms": 1600,
+        "eruption_airborne_height": 50,
+        "sp_eruption_pillars": [(120, 700), (220, 1300), (320, 1900)],  # (x_offset, delay_ms)
+        "sp_eruption_frame_duration": 50,
+        "sp_eruption_speed": 0,
+        "scorching_tornado_airborne_ms": 2000,
+        "scorching_tornado_airborne_height": 50,
+        "burn_damage": 5,                # Base burn per repeat (x2 repeats = 10 total on S3/S4)
+        "burn_duration_ms": 5000,        # Per repeat (x2 repeats = 10.0s total)
+        "burn_repeat": 2,
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": False,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": True,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "bonus_hp": HERO_CONFIG["bonus_hp"],
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
     }
 
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type
         self.name = "Fire Knight"
@@ -55,93 +125,93 @@ class Fire_Knight(Player):
         self.width = 200
         self.char_size = DEFAULT_CHAR_SIZE_2
 
-        # ----- Hero Specifications -----
-        # Stats
-        self.strength = 35
-        self.intelligence = 36
-        self.agility = 33
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
+        self.bonus_hp = cfg["bonus_hp"]
 
-        self.base_health_regen = 0.15  # +15% base HP regen trait
-        self.base_mana_regen = 5.05
-        self.base_attack_damage = 1.6
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 60
-        self.base_attack_time = 1800
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
 
-        self.base_animation_speed = 120
-        self.min_animation_speed = 80
-        self.attack_speed_modifier = 0.5
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
 
         # Costs & Cooldowns
-        self.atk1_mana_cost = 30
-        self.atk2_mana_cost = 80
-        self.atk3_mana_cost = 150
-        self.sp_mana_cost = 180
+        self.atk1_mana_cost = cfg["atk1_mana_cost"]
+        self.atk2_mana_cost = cfg["atk2_mana_cost"]
+        self.atk3_mana_cost = cfg["atk3_mana_cost"]
+        self.sp_mana_cost = cfg["sp_mana_cost"]
 
-        self.sp_atk1_mana_cost = int(self.atk1_mana_cost - (self.atk1_mana_cost * 0.3))
+        self.sp_atk1_mana_cost = int(self.atk1_mana_cost - (self.atk1_mana_cost * cfg["sp_atk1_mana_discount"]))
         self.sp_atk2_mana_cost = self.atk2_mana_cost
         self.sp_atk3_mana_cost = self.atk3_mana_cost
         self.sp_atk4_mana_cost = self.sp_mana_cost
 
-        self.atk1_cooldown = 6500
-        self.atk2_cooldown = 17000
-        self.atk3_cooldown = 22000
-        self.sp_cooldown = 50000
+        self.atk1_cooldown = cfg["atk1_cooldown"]
+        self.atk2_cooldown = cfg["atk2_cooldown"]
+        self.atk3_cooldown = cfg["atk3_cooldown"]
+        self.sp_cooldown = cfg["sp_cooldown"]
 
-        self.special_atk1_cooldown = 3500
+        self.special_atk1_cooldown = cfg["sp_atk1_cooldown"]
         self.special_atk2_cooldown = self.atk2_cooldown
         self.special_atk3_cooldown = self.atk3_cooldown
         self.special_atk4_cooldown = self.sp_cooldown
 
         # Skill Settings
-        self.eruption_airborne_duration = 1600
-        self.eruption_airborne_distance = 50  # y distance enemies are lifted up in the air
-        self.special_eruption_count = [(120, 700), (220, 1300), (320, 1900)]
-        self.special_eruption_damage_mult = 0.4
+        self.eruption_airborne_duration = cfg["eruption_airborne_ms"]
+        self.eruption_airborne_distance = cfg["eruption_airborne_height"]
+        self.special_eruption_count = list(cfg["sp_eruption_pillars"])
+        self.special_eruption_damage_mult = cfg["sp_atk2_dmg_mult"]
         self.special_eruption_cast_range = self.special_eruption_count[-1][0]
-        self.special_eruption_frame_duration = 50
-        self.special_eruption_speed = 0
-        self.scorching_tornado_airborne_duration = 2000
-        self.scorching_tornado_airborne_distance = 50
+        self.special_eruption_frame_duration = cfg["sp_eruption_frame_duration"]
+        self.special_eruption_speed = cfg["sp_eruption_speed"]
+        self.scorching_tornado_airborne_duration = cfg["scorching_tornado_airborne_ms"]
+        self.scorching_tornado_airborne_distance = cfg["scorching_tornado_airborne_height"]
 
-        self.burn_damage = 5
-        self.burn_duration = 5000
-        self.burn_repeat = 2
+        self.burn_damage = cfg["burn_damage"]
+        self.burn_duration = cfg["burn_duration_ms"]
+        self.burn_repeat = cfg["burn_repeat"]
         self.basic_attack_burn_damage = self.burn_damage * 0.1
         self.atk1_burn_damage = self.burn_damage * 0.2
         self.atk2_burn_damage = self.burn_damage * 0.4
         self.atk3_burn_damage = self.atk4_burn_damage = self.burn_damage
 
         # Damage Setup
-        self.raw_atk1_dmg = 10
-        self.raw_atk2_dmg = 22
-        self.raw_atk3_dmg = 25
-        self.raw_atk4_dmg = 40
+        self.raw_atk1_dmg = cfg["atk1_dmg"]
+        self.raw_atk2_dmg = cfg["atk2_dmg"]
+        self.raw_atk3_dmg = cfg["atk3_dmg"]
+        self.raw_atk4_dmg = cfg["atk4_dmg"]
 
         self.atk1_ani_count = 49
         self.atk2_ani_count = 20
         self.atk3_ani_count = 60
         self.atk4_ani_count = 65
 
-        self.raw_sp_atk1_dmg = 12
-        self.raw_sp_atk2_dmg = 22 * self.special_eruption_damage_mult
-        self.raw_sp_atk3_dmg = 30
-        self.raw_sp_atk4_dmg = 18
-        self.raw_sp_atk4_dmg_2nd = 46
+        self.raw_sp_atk1_dmg = cfg["sp_atk1_dmg"]
+        self.raw_sp_atk2_dmg = cfg["atk2_dmg"] * self.special_eruption_damage_mult
+        self.raw_sp_atk3_dmg = cfg["sp_atk3_dmg"]
+        self.raw_sp_atk4_dmg = cfg["sp_atk4_wave_dmg"]
+        self.raw_sp_atk4_dmg_2nd = cfg["sp_atk4_blast_dmg"]
 
         self.sp_atk3_ani_count = 20
         self.sp_atk4_ani_count = 10
         self.sp_atk4_ani_count_2nd = 10
 
         self.base_damage = {
-            'atk1dmg': (self.raw_atk1_dmg, 2),
-            'atk2dmg': (self.raw_atk2_dmg, 2),
-            'atk3dmg': (self.raw_atk3_dmg, 5),
-            'atk4dmg': (self.raw_atk4_dmg, 10),
+            'atk1dmg': (self.raw_atk1_dmg, cfg["atk1_final_dmg"]),
+            'atk2dmg': (self.raw_atk2_dmg, cfg["atk2_final_dmg"]),
+            'atk3dmg': (self.raw_atk3_dmg, cfg["atk3_final_dmg"]),
+            'atk4dmg': (self.raw_atk4_dmg, cfg["atk4_final_dmg"]),
 
-            'sp_atk1dmg': (self.raw_sp_atk1_dmg, 2),
-            'sp_atk2dmg': (self.raw_sp_atk2_dmg, 2),
-            'sp_atk3dmg': (self.raw_sp_atk3_dmg, 10),
+            'sp_atk1dmg': (self.raw_sp_atk1_dmg, cfg["sp_atk1_final_dmg"]),
+            'sp_atk2dmg': (self.raw_sp_atk2_dmg, cfg["sp_atk2_final_dmg"]),
+            'sp_atk3dmg': (self.raw_sp_atk3_dmg, cfg["sp_atk3_final_dmg"]),
             'sp_atk4dmg': (self.raw_sp_atk4_dmg, 0),
             'sp_atk4dmg_2nd': (self.raw_sp_atk4_dmg_2nd, 0),
         }
@@ -299,7 +369,7 @@ class Fire_Knight(Player):
         special_skill_4_icon = self.load_img_scaled(resource_path(r'assets\skill icons\fire knight\FireShieldIcon.webp'), (ICON_WIDTH, ICON_HEIGHT))
 
         # ----- Application -----
-        self.max_health = (self.strength * self.str_mult) + 5
+        self.max_health = (self.strength * self.str_mult) + self.bonus_hp
         self.max_mana = (self.intelligence * self.int_mult)
         self.health = self.max_health
         self.mana = self.max_mana
@@ -313,7 +383,7 @@ class Fire_Knight(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        self.speed = RUNNING_SPEED * 0.88  # speed_modifier: -0.12
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
 
         # Set to new hp/mana
@@ -507,12 +577,7 @@ class Fire_Knight(Player):
             ),
         ]
 
-        self.skill_iframes_config = {
-            'attacking1': False,
-            'attacking2': False,
-            'attacking3': False,
-            'sp_attacking': True,
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
     def atk1_animation(self, animation_speed=0):
         if self.facing_right:
@@ -547,7 +612,7 @@ class Fire_Knight(Player):
             self.player_movement(
                 right_hotkey, left_hotkey, jump_hotkey, current_time,
                 speed_modifier=0,
-                special_active_speed=0.1,
+                special_active_speed=self.HERO_CONFIG["special_speed_bonus"],
                 jump_force=self.jump_force,
                 jump_force_modifier=-0.05
             )

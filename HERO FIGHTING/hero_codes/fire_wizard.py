@@ -14,22 +14,112 @@ from global_vars import (
 )
 
 class Fire_Wizard(Player):
-    # Class-level attribute for hero display data (used by player_selector hover tooltip)
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, trait, cost, cooldown, damage, or skill
+    #  setting here! Gameplay, Hero Select tooltip, and skill tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 36,
         "int": 46,
         "agi": 22,
+        "base_hp_regen": 0.0,
+        "base_mana_regen": 5.45,
         "base_atk": 0.8,
-        "atk_time": 1750,
-        "atk_spd_mod": 0.5,
-        "atk_spd": 100,
-        "hp_regen": 0.0,
-        "mana_regen": 5.45,
-        "move_speed": 2.2,
+        "base_atk_speed": 100,
+        "base_atk_time_ms": 1750,
+        "base_anim_speed": 120,
+        "min_anim_speed": 70,
+        "atk_speed_mod": 0.5,
+        "move_speed_mult": 1.0,          # multiplied by RUNNING_SPEED (2.2 -> 2.20)
+        "special_speed_bonus": 0.1,      # +10% move speed while Special mode is active
+        # --- Trait: Spell Power + Slow Burn ---
+        "has_slow_burn_trait": True,
+        "spell_power_trait": 0.10,       # +10% Spell Power on all spells
+        "slow_burn_instant_pct": 1.00,   # 1.00 = full 100% instant spell dmg (0.80 = 80/20 split)
+        "slow_burn_damage_pct": 0.20,    # +20% bonus Slow Burn damage over slow_burn_duration_ms
+        "slow_burn_duration_ms": 5000,   # Slow Burn total duration (ms)
+        "slow_burn_tick_interval_ms": 500,  # Slow Burn tick interval (ms -> 10 ticks)
+        "cast_anim_speed": 88,
+        # --- Mana Costs (Basic / Special) ---
+        "atk1_mana_cost": 50,
+        "atk2_mana_cost": 75,
+        "atk3_mana_cost": 100,
+        "sp_mana_cost": 200,
+        "sp_atk1_mana_cost": 50,
+        "sp_atk2_mana_cost": 80,
+        "sp_atk3_mana_cost": 80,
+        "sp_atk4_mana_cost": 200,
+        # --- Cooldowns (ms, Basic / Special) ---
+        "atk1_cooldown": 7000,
+        "atk2_cooldown": 11500,
+        "atk3_cooldown": 20000,
+        "atk4_cooldown": 48000,
+        "sp_atk1_cooldown": 7000,
+        "sp_atk2_cooldown": 15000,
+        "sp_atk3_cooldown": 20000,
+        "sp_atk4_cooldown": 54000,
+        # --- Raw Skill Damages (before +10% Spell Power trait & +20% Slow Burn) ---
+        "atk1_raw_dmg": 11,
+        "atk2_raw_dmg": 16,
+        "atk3_raw_dmg": 30,
+        "atk4_raw_dmg": 38,              # + atk4_raw_final (8) = 46 * 1.10 = 50.6
+        "atk4_raw_final": 8,
+        "sp_atk3_raw_dmg": 34,           # * fire_spire_damage_mult (0.7) * 1.10 = 26.18
+        "sp_atk4_blast_raw_dmg": 30,     # + sp_atk4_blast_final (7) = 37
+        "sp_atk4_blast_final": 7,
+        "sp_atk4_ball_raw_dmg": 14,      # Giant fireball impact (total 51 * 1.10 = 56.1)
+        "sp_atk4_aura_raw_dmg": 10,      # Burning aura ticks (/ 22 frames)
+        # --- Projectile & Skill Settings ---
+        "fireball_cast_range": 20,
+        "sp_fireball_cast_range": 20,
+        "fire_spire_cast_range": 120,
+        "fireblast_cast_range": 200,
+        "fireball_speed": 6,
+        "sp_fireball_speed": 7,
+        "fire_spire_speed": 1,
+        "fireball_frame_duration": 100,
+        "fireball_hitbox_size_mod": 0.4,
+        "sp_fireball_offsets": [0, 33, 67, 100],
+        "sp_fireball_damage_mult": 0.33,
+        "fire_repeat_default": 6,
+        "fire_total_duration_ms": 20000,
+        "sp_fire_total_duration_ms": 15000,
+        "sp_fire_delay_interval": 50,
+        "sp_fire_damage_mult": 0.5,
+        "fire_count_offsets": [120, 240, 360],
+        "sp_fire_count_offsets": [-600, -480, -360, -240, -120, 0, 120, 240, 360, 480, 600],
+        "fire_spire_repeat": 2,
+        "fire_spire_frame_duration": 60,
+        "fire_spire_damage_mult": 0.7,
+        "sp_ult_trail_blast_delays_ms": [360, 720, 1080, 1440],  # 4 trailing Fireblasts
+        "fire_blast_damage_mult": 0.9,
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": False,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": True,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
     }
     
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type
         self.name = "Fire Wizard"
@@ -39,95 +129,94 @@ class Fire_Wizard(Player):
         self.width = 200
         self.char_size = DEFAULT_CHAR_SIZE
         
-        # ----- Hero Specifications -----
-        # Stats
-        self.strength = 36
-        self.intelligence = 46
-        self.agility = 22
-        # Trait: Spell Power + Slow Burn config (edit these directly to rebalance!)
-        self.has_slow_burn_trait = True
-        self.spell_power_trait = 0.10             # +10% Spell Power on all spells
-        self.slow_burn_instant_pct = 1.00         # 1.00 = full 100% instant spell damage (set 0.80 to split 80/20)
-        self.slow_burn_damage_pct = 0.20          # +20% bonus Slow Burn damage over slow_burn_duration_ms
-        self.slow_burn_duration_ms = 5000         # Slow Burn duration in ms (5.0s)
-        self.slow_burn_tick_interval_ms = 500     # Slow Burn tick interval in ms (0.5s -> 10 ticks)
-        self.cast_animation_speed = 88
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
+        # Trait: Spell Power + Slow Burn config
+        self.has_slow_burn_trait = cfg["has_slow_burn_trait"]
+        self.spell_power_trait = cfg["spell_power_trait"]
+        self.slow_burn_instant_pct = cfg["slow_burn_instant_pct"]
+        self.slow_burn_damage_pct = cfg["slow_burn_damage_pct"]
+        self.slow_burn_duration_ms = cfg["slow_burn_duration_ms"]
+        self.slow_burn_tick_interval_ms = cfg["slow_burn_tick_interval_ms"]
+        self.cast_animation_speed = cfg["cast_anim_speed"]
 
-        self.base_health_regen = 0.0
-        self.base_mana_regen = 5.45
-        self.base_attack_damage = 0.8
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 100
-        self.base_attack_time = 1750
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
         
-        self.base_animation_speed = 120
-        self.min_animation_speed = 70
-        self.attack_speed_modifier = 0.5
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
         
         # Costs & Cooldowns
-        self.atk1_mana_cost = 50
-        self.atk2_mana_cost = 75
-        self.atk3_mana_cost = 100
-        self.sp_mana_cost = 200
+        self.atk1_mana_cost = cfg["atk1_mana_cost"]
+        self.atk2_mana_cost = cfg["atk2_mana_cost"]
+        self.atk3_mana_cost = cfg["atk3_mana_cost"]
+        self.sp_mana_cost = cfg["sp_mana_cost"]
         
-        self.sp_atk1_mana_cost = 50
-        self.sp_atk2_mana_cost = 80
-        self.sp_atk3_mana_cost = 80  # 100 - 20%
-        self.sp_atk4_mana_cost = 200
+        self.sp_atk1_mana_cost = cfg["sp_atk1_mana_cost"]
+        self.sp_atk2_mana_cost = cfg["sp_atk2_mana_cost"]
+        self.sp_atk3_mana_cost = cfg["sp_atk3_mana_cost"]
+        self.sp_atk4_mana_cost = cfg["sp_atk4_mana_cost"]
         
-        self.atk1_cooldown = 7000
-        self.atk2_cooldown = 11500
-        self.atk3_cooldown = 20000
-        self.atk4_cooldown = 48000
+        self.atk1_cooldown = cfg["atk1_cooldown"]
+        self.atk2_cooldown = cfg["atk2_cooldown"]
+        self.atk3_cooldown = cfg["atk3_cooldown"]
+        self.atk4_cooldown = cfg["atk4_cooldown"]
 
-        self.special_atk1_cooldown = 7000
-        self.special_atk2_cooldown = 15000 # 5000 + 10000
-        self.special_atk3_cooldown = 20000
-        self.special_atk4_cooldown = 54000
+        self.special_atk1_cooldown = cfg["sp_atk1_cooldown"]
+        self.special_atk2_cooldown = cfg["sp_atk2_cooldown"]
+        self.special_atk3_cooldown = cfg["sp_atk3_cooldown"]
+        self.special_atk4_cooldown = cfg["sp_atk4_cooldown"]
 
         # Projectile & Skill Settings
-        self.fireball_cast_range = 20
-        self.special_fireball_cast_range = 20
-        self.fire_spire_cast_range = 120
-        self.fireblast_cast_range = 200
+        self.fireball_cast_range = cfg["fireball_cast_range"]
+        self.special_fireball_cast_range = cfg["sp_fireball_cast_range"]
+        self.fire_spire_cast_range = cfg["fire_spire_cast_range"]
+        self.fireblast_cast_range = cfg["fireblast_cast_range"]
 
-        self.fireball_speed = 6
-        self.special_fireball_speed = 7
-        self.fire_spire_speed = 1
+        self.fireball_speed = cfg["fireball_speed"]
+        self.special_fireball_speed = cfg["sp_fireball_speed"]
+        self.fire_spire_speed = cfg["fire_spire_speed"]
         
-        self.fireball_frame_duration = 100
-        self.fireball_hitbox_size_modifier = 0.4
-        self.special_fireball_offsets = [0, 33, 67, 100]
-        self.special_fireball_damage_mult = 0.33
+        self.fireball_frame_duration = cfg["fireball_frame_duration"]
+        self.fireball_hitbox_size_modifier = cfg["fireball_hitbox_size_mod"]
+        self.special_fireball_offsets = list(cfg["sp_fireball_offsets"])
+        self.special_fireball_damage_mult = cfg["sp_fireball_damage_mult"]
         
-        self.fire_repeat_default = 6
-        self.fire_duration = 20000 / self.fire_repeat_default
-        self.special_fire_duration = 15000 / self.fire_repeat_default
-        self.special_fire_delay_interval = 50
-        self.special_fire_damage_mult = 0.5
-        self.fire_count = [60*2, 120*2, 180*2]
-        self.special_fire_count = [-200*3, -160*3, -120*3, -80*3, -40*3, 0, 40*3, 80*3, 120*3, 160*3, 200*3]
+        self.fire_repeat_default = cfg["fire_repeat_default"]
+        self.fire_duration = cfg["fire_total_duration_ms"] / self.fire_repeat_default
+        self.special_fire_duration = cfg["sp_fire_total_duration_ms"] / self.fire_repeat_default
+        self.special_fire_delay_interval = cfg["sp_fire_delay_interval"]
+        self.special_fire_damage_mult = cfg["sp_fire_damage_mult"]
+        self.fire_count = list(cfg["fire_count_offsets"])
+        self.special_fire_count = list(cfg["sp_fire_count_offsets"])
         
-        self.fire_spire_repeat = 2
-        self.fire_spire_frame_duration = 60
-        self.fire_spire_damage_mult = 0.7
+        self.fire_spire_repeat = cfg["fire_spire_repeat"]
+        self.fire_spire_frame_duration = cfg["fire_spire_frame_duration"]
+        self.fire_spire_damage_mult = cfg["fire_spire_damage_mult"]
         
-        self.fire_blast_count = [360, 720, 1080, 1440]  # 4 trailing Fireblast delays (ms after fireball launch)
-        self.fire_blast_damage_mult = 0.9
+        self.fire_blast_count = list(cfg["sp_ult_trail_blast_delays_ms"])
+        self.fire_blast_damage_mult = cfg["fire_blast_damage_mult"]
 
-        # Damage Setup (Trait: +10% Spell Power; 100% instant + 20% bonus Slow Burn over 5.0s)
+        # Damage Setup (Trait: Spell Power + Slow Burn)
         dmg_mult = self.spell_power_trait
         self.base_damage = {
-            'atk1dmg': (11 * (1 + dmg_mult), 0),
-            'atk2dmg': (16 * (1 + dmg_mult), 0),
-            'atk3dmg': (30 * (1 + dmg_mult), 0),
-            'atk4dmg': (38 * (1 + dmg_mult), 8 * (1 + dmg_mult)),
+            'atk1dmg': (cfg["atk1_raw_dmg"] * (1 + dmg_mult), 0),
+            'atk2dmg': (cfg["atk2_raw_dmg"] * (1 + dmg_mult), 0),
+            'atk3dmg': (cfg["atk3_raw_dmg"] * (1 + dmg_mult), 0),
+            'atk4dmg': (cfg["atk4_raw_dmg"] * (1 + dmg_mult), cfg["atk4_raw_final"] * (1 + dmg_mult)),
 
-            'sp_atk1dmg': ((11 * self.special_fireball_damage_mult) * (1 + dmg_mult), 0),
-            'sp_atk2dmg': ((16 * self.special_fire_damage_mult) * (1 + dmg_mult), 0),
-            'sp_atk3dmg': ((34 * self.fire_spire_damage_mult) * (1 + dmg_mult), 0),
-            'sp_atk4dmg': (30 * (1 + dmg_mult), 7 * (1 + dmg_mult)),
-            'sp_atk4dmg_2nd': (14 * (1 + dmg_mult), (10 * (1 + dmg_mult)) / 22.0),
+            'sp_atk1dmg': ((cfg["atk1_raw_dmg"] * self.special_fireball_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk2dmg': ((cfg["atk2_raw_dmg"] * self.special_fire_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk3dmg': ((cfg["sp_atk3_raw_dmg"] * self.fire_spire_damage_mult) * (1 + dmg_mult), 0),
+            'sp_atk4dmg': (cfg["sp_atk4_blast_raw_dmg"] * (1 + dmg_mult), cfg["sp_atk4_blast_final"] * (1 + dmg_mult)),
+            'sp_atk4dmg_2nd': (cfg["sp_atk4_ball_raw_dmg"] * (1 + dmg_mult), (cfg["sp_atk4_aura_raw_dmg"] * (1 + dmg_mult)) / 22.0),
         }
 
         # Sound Effects
@@ -217,7 +306,7 @@ class Fire_Wizard(Player):
         self.bonus_type = "strength"
         self.bonus_value = self.strength
 
-        self.speed = RUNNING_SPEED * 1.0  # speed_modifier: 0 (no change)
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
         # Set to new hp/mana
         self.white_health_p1 = self.health
@@ -366,12 +455,7 @@ class Fire_Wizard(Player):
             )
         ]
 
-        self.skill_iframes_config = {
-            'attacking1': False,   
-            'attacking2': False,  
-            'attacking3': False,  
-            'sp_attacking': True,      
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
     def _run_fast_cast(self, fn, animation_speed=0):
         prev = self.default_animation_speed
@@ -401,7 +485,7 @@ class Fire_Wizard(Player):
         # ---------- Moving ----------
         if self.can_move():
             self.player_movement(right_hotkey, left_hotkey, jump_hotkey, current_time,
-                speed_modifier = 0, special_active_speed = 0.1, jump_force = self.jump_force, jump_force_modifier = 0)
+                speed_modifier = 0, special_active_speed = self.HERO_CONFIG["special_speed_bonus"], jump_force = self.jump_force, jump_force_modifier = 0)
             
         # ---------- Casting ----------
         if self.is_frozen(): return

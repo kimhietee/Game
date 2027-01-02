@@ -30,21 +30,104 @@ from global_vars import (
     attack_display
 )
 class Phantom_Assassin(Player):
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, trait, cost, cooldown, damage, dash, or
+    #  CC setting here! Gameplay, Hero Select, and tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 37,
         "int": 40,
         "agi": 34,
+        "base_hp_regen": 0.0,
+        "base_mana_regen": 5.7,
         "base_atk": 1.8,
-        "atk_time": 1450,
-        "atk_spd_mod": 1.2,
-        "atk_spd": 110,
-        "hp_regen": 0.0,
-        "mana_regen": 5.7,
-        "move_speed": round(RUNNING_SPEED * 1.1, 2),
+        "base_atk_speed": 110,
+        "base_atk_time_ms": 1450,
+        "base_anim_speed": 120,
+        "min_anim_speed": 50,
+        "atk_speed_mod": 1.2,
+        "move_speed_mult": 1.1,          # multiplied by RUNNING_SPEED (2.2 -> 2.42)
+        "special_speed_bonus": 0.1,      # +10% move speed while Special mode is active
+        # --- Trait: Innate Critical Strike (stacks with Machete) ---
+        "crit_chance": 0.18,             # 18% Crit Chance
+        "crit_damage": 0.85,             # +85% Crit Damage (185% total crits)
+        # --- Mana Costs (Basic / Special) ---
+        "atk1_mana_cost": 40,
+        "atk2_mana_cost": 70,
+        "atk3_mana_cost": 90,
+        "sp_mana_cost": 150,
+        "sp_atk1_mana_cost": 40,
+        "sp_atk2_mana_cost": 70,
+        "sp_atk3_mana_cost": 90,
+        "sp_atk4_mana_cost": 150,
+        # --- Cooldowns (ms, Basic / Special) ---
+        "atk1_cooldown": 5500,
+        "atk2_cooldown": 12000,
+        "atk3_cooldown": 16000,
+        "atk4_cooldown": 35000,
+        "sp_atk1_cooldown": 5500,
+        "sp_atk2_cooldown": 10000,
+        "sp_atk3_cooldown": 14000,
+        "sp_atk4_cooldown": 35000,
+        # --- Skill Damages ---
+        "atk1_dmg": 18,                  # Void Slash (Special S1 adds secondary_mult * atk1_dmg)
+        "sp_atk1_secondary_dmg_mult": 0.7,  # +70% second slash (18 + 12.6 = 30.6)
+        "atk2_dmg": 14,                  # Step Back DoT (+ atk2_final_dmg 5 = 19)
+        "atk2_final_dmg": 5,
+        "sp_atk2_dmg": 15,               # Special Step Back DoT (+ sp_atk2_final_dmg 10 = 25)
+        "sp_atk2_final_dmg": 10,
+        "atk3_dmg": 20,                  # Iaido Casualty DoT (+ atk3_final_dmg 5 = 25)
+        "atk3_final_dmg": 5,
+        "sp_atk3_dmg": 25,               # Special Iaijutsu DoT (+ sp_atk3_final_dmg 5 = 30)
+        "sp_atk3_final_dmg": 5,
+        "atk4_dmg": 56,                  # Basic S4 Thousand Cuts
+        "sp_atk4_dmg": 64,               # Special S4 Thousand Cuts
+        # --- Dashes, Projectiles & CC Durations ---
+        "void_slash_hitbox_mod": 0.4,
+        "void_slash_cast_range": 30,
+        "void_slash_speed": 10,
+        "sp_void_slash_speed_mult": 0.5,
+        "void_slash_delay_ms": 500,
+        "sp_void_slash_extra_delay_ms": 500,
+        "iaido_delay_ms": 500,
+        "step_back_max_distance": 200,
+        "iaido_max_distance": 400,
+        "thousand_cuts_max_distance": 500,
+        "step_back_speed": 7,
+        "iaido_speed": 50,
+        "thousand_cuts_speed": 80,
+        "step_back_slow_speed_mult": 0.3,    # 0.3 = 30% speed remaining (70% Slow)
+        "step_back_duration_ms": 1500,
+        "sp_step_back_duration_ms": 1500,
+        "iaido_freeze_duration_ms": 1300,
+        "thousand_cuts_airborne_ms": 1300,
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": False,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": True,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
     }
 
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type
         self.name = "Phantom Assassin"
@@ -57,92 +140,85 @@ class Phantom_Assassin(Player):
         self.char_size = 1.4    
 
 
-        # ----- Hero Specifications -----
-        # Stats (Strength 40 -> 37 to balance innate Crit Trait)
-        self.strength = 37
-        self.intelligence = 40
-        self.agility = 34
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
 
-        # Trait: Innate Critical Strike (+18% crit chance, +85% crit damage -> 185% crits, stacks with Machete)
-        self.crit_chance = 0.18
-        self.crit_damage = 0.85
+        # Trait: Innate Critical Strike
+        self.crit_chance = cfg["crit_chance"]
+        self.crit_damage = cfg["crit_damage"]
 
-        self.base_health_regen = 0.0
-        self.base_mana_regen = 5.7
-        self.base_attack_damage = 1.8
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 110
-        self.base_attack_time = 1450
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
         
-        self.base_animation_speed = 120
-        self.min_animation_speed = 50
-        self.attack_speed_modifier = 1.2
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
         
-        self.atk1_mana_cost = 40
-        self.atk2_mana_cost = 70
-        self.atk3_mana_cost = 90
-        self.sp_mana_cost = 150
+        self.atk1_mana_cost = cfg["atk1_mana_cost"]
+        self.atk2_mana_cost = cfg["atk2_mana_cost"]
+        self.atk3_mana_cost = cfg["atk3_mana_cost"]
+        self.sp_mana_cost = cfg["sp_mana_cost"]
         
-        self.atk1_cooldown = 5500
-        self.atk2_cooldown = 12000
-        self.atk3_cooldown = 16000
-        self.atk4_cooldown = 35000
+        self.atk1_cooldown = cfg["atk1_cooldown"]
+        self.atk2_cooldown = cfg["atk2_cooldown"]
+        self.atk3_cooldown = cfg["atk3_cooldown"]
+        self.atk4_cooldown = cfg["atk4_cooldown"]
                 
-        self.sp_atk1_mana_cost = 40
-        self.sp_atk2_mana_cost = 70
-        self.sp_atk3_mana_cost = 90
-        self.sp_atk4_mana_cost = 150
+        self.sp_atk1_mana_cost = cfg["sp_atk1_mana_cost"]
+        self.sp_atk2_mana_cost = cfg["sp_atk2_mana_cost"]
+        self.sp_atk3_mana_cost = cfg["sp_atk3_mana_cost"]
+        self.sp_atk4_mana_cost = cfg["sp_atk4_mana_cost"]
 
-        self.special_atk1_cooldown = 5500
-        self.special_atk2_cooldown = 10000
-        self.special_atk3_cooldown = 14000
-        self.special_atk4_cooldown = 35000
+        self.special_atk1_cooldown = cfg["sp_atk1_cooldown"]
+        self.special_atk2_cooldown = cfg["sp_atk2_cooldown"]
+        self.special_atk3_cooldown = cfg["sp_atk3_cooldown"]
+        self.special_atk4_cooldown = cfg["sp_atk4_cooldown"]
 
-        self.void_slash_hitbox_size_modifier = 0.4
-        self.void_slash_cast_range = 30
-        self.void_slash_speed = 10
-        self.secondary_void_slash_speed_multiplier = 0.5
-        self.void_slash_delay = 500
-        self.secondary_void_slash_raw_delay = 500
+        self.void_slash_hitbox_size_modifier = cfg["void_slash_hitbox_mod"]
+        self.void_slash_cast_range = cfg["void_slash_cast_range"]
+        self.void_slash_speed = cfg["void_slash_speed"]
+        self.secondary_void_slash_speed_multiplier = cfg["sp_void_slash_speed_mult"]
+        self.void_slash_delay = cfg["void_slash_delay_ms"]
+        self.secondary_void_slash_raw_delay = cfg["sp_void_slash_extra_delay_ms"]
         self.secondary_void_slash_delay = self.void_slash_delay + self.secondary_void_slash_raw_delay
-        self.void_slash_damage = 18
-        self.secondary_void_slash_damage_multiplier = 0.7
+        self.void_slash_damage = cfg["atk1_dmg"]
+        self.secondary_void_slash_damage_multiplier = cfg["sp_atk1_secondary_dmg_mult"]
 
-        self.iaido_delay = 500
+        self.iaido_delay = cfg["iaido_delay_ms"]
 
-        self.step_back_max_distance = 200
-        self.iaido_max_distance = 400
-        self.thousand_cuts_max_distance = 500
+        self.step_back_max_distance = cfg["step_back_max_distance"]
+        self.iaido_max_distance = cfg["iaido_max_distance"]
+        self.thousand_cuts_max_distance = cfg["thousand_cuts_max_distance"]
 
-        self.step_back_speed = 7
-        self.iaido_speed = 50
-        self.thousan_cuts_speed = 80
+        self.step_back_speed = cfg["step_back_speed"]
+        self.iaido_speed = cfg["iaido_speed"]
+        self.thousan_cuts_speed = cfg["thousand_cuts_speed"]
 
-        self.step_back_stun_duration = 1500
-        self.iaido_stun_duration = 1300
-        self.thousan_cuts_airborne_duration = 1300
+        self.step_back_stun_duration = cfg["step_back_duration_ms"]
+        self.iaido_stun_duration = cfg["iaido_freeze_duration_ms"]
+        self.thousan_cuts_airborne_duration = cfg["thousand_cuts_airborne_ms"]
 
-        self.special_step_back_stun_duration = 1500
+        self.special_step_back_stun_duration = cfg["sp_step_back_duration_ms"]
 
         
 
-        # Add more if damage list is not sufficient
-        #   - base_damage, attack_frames, *variable
-        #       *refer to the Player's existing variables, or create one if not enough
-        #   - [0] = damage, [1] = final damage (applies at last frame)
+        # Damage table
         self.base_damage = {
-            'atk1dmg': (self.void_slash_damage, 0), # 18
-            'atk2dmg': (14, 5), # 19
-            'atk3dmg': (20, 5), # 25
-            'atk4dmg': (56, 0), #
+            'atk1dmg': (self.void_slash_damage, 0),
+            'atk2dmg': (cfg["atk2_dmg"], cfg["atk2_final_dmg"]),
+            'atk3dmg': (cfg["atk3_dmg"], cfg["atk3_final_dmg"]),
+            'atk4dmg': (cfg["atk4_dmg"], 0),
 
-            'atk5dmg': (self.void_slash_damage * self.secondary_void_slash_damage_multiplier, 0), # 18 * 0.7 = 12.6 -> 30.6
-            'atk6dmg': (15, 10), # 25
-            'atk7dmg': (25, 5), # 30
-            'atk8dmg': (64, 0), # 
-
-            # For projectile damage
-            #'sample': 20
+            'atk5dmg': (self.void_slash_damage * self.secondary_void_slash_damage_multiplier, 0),
+            'atk6dmg': (cfg["sp_atk2_dmg"], cfg["sp_atk2_final_dmg"]),
+            'atk7dmg': (cfg["sp_atk3_dmg"], cfg["sp_atk3_final_dmg"]),
+            'atk8dmg': (cfg["sp_atk4_dmg"], 0),
         }
 
         # Sound Effects
@@ -543,15 +619,10 @@ class Phantom_Assassin(Player):
         ]
 
         # Define which skills have i-frames (invulnerability)
-        self.skill_iframes_config = {
-            'attacking1': False,   
-            'attacking2': False,  
-            'attacking3': False,  
-            'sp_attacking': True,      
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
         # Apply speed modifier to base speed
-        self.speed = RUNNING_SPEED * 1.1  # speed_modifier: 0.1
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
 
         self.skill_1 = self.attacks[0]
@@ -601,7 +672,7 @@ class Phantom_Assassin(Player):
         if self.can_move():
             self.player_movement(right_hotkey, left_hotkey, jump_hotkey, current_time,
                 speed_modifier = 0,
-                special_active_speed = 0.1,
+                special_active_speed = self.HERO_CONFIG["special_speed_bonus"],
                 jump_force = self.jump_force,
                 jump_force_modifier = 0.04
                 )
@@ -737,7 +808,7 @@ class Phantom_Assassin(Player):
                         sound=(True, self.sound2, None, None),
                         follow=(False,True),
                         follow_self=True,
-                        stop_movement=(True, 3, 2, 0.3),
+                        stop_movement=(True, 3, 2, self.HERO_CONFIG["step_back_slow_speed_mult"]),
                         stun=(True, 10),
                         slow_group_id=s2_slow_grp,
 
@@ -807,7 +878,7 @@ class Phantom_Assassin(Player):
                         sound=(True, self.sound2, None, None),
                         follow=(False,True),
                         follow_self=True,
-                        stop_movement=(True, 3, 2, 0.3),
+                        stop_movement=(True, 3, 2, self.HERO_CONFIG["step_back_slow_speed_mult"]),
                         slow_group_id=sp_s2_slow_grp,
 
 

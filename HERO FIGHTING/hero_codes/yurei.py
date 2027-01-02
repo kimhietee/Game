@@ -1,6 +1,6 @@
 from path_helper import resource_path
 import pygame
-from player import Player
+from player import Player, NON_DIRECT_DAMAGE_SOURCES
 from heroes import Attacks, Attack_Display
 from sprite_loader import load_attack, load_attack_flipped
 import global_vars
@@ -28,7 +28,10 @@ class _YureiCloneDisplay(Attack_Display):
         self._burst_final_dmg = burst_final_dmg
         self._burst_sound = burst_sound
         self._burst_targets = list(self.who_attacked)
-        self._lifetime_ms = 7000
+        _cfg = getattr(self.who_attacks, 'HERO_CONFIG', {})
+        self._lifetime_ms = int(_cfg.get("clone_hunt_duration_ms", 7000))
+        self._reverse_delay_ms = int(_cfg.get("clone_reverse_delay_ms", 1000))
+        self._freeze_duration_ms = float(_cfg.get("clone_freeze_duration_ms", 1500))
         self._spawn_adj_ms = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
         self._behind_since_ms = None
         self._exploded = False
@@ -69,7 +72,7 @@ class _YureiCloneDisplay(Attack_Display):
                 x=self.rect.centerx,
                 y=self.rect.centery,
                 frames=self._burst_frames,
-                frame_duration=100,  # 15 frames * 100ms = 1.5s freeze
+                frame_duration=self._freeze_duration_ms / max(1, len(self._burst_frames)),
                 repeat_animation=1,
                 speed=0,
                 dmg=self._burst_dmg,
@@ -103,7 +106,7 @@ class _YureiCloneDisplay(Attack_Display):
                 if behind:
                     if self._behind_since_ms is None:
                         self._behind_since_ms = now_adj
-                    elif now_adj - self._behind_since_ms >= 1000:
+                    elif now_adj - self._behind_since_ms >= self._reverse_delay_ms:
                         self._flip_direction(now_adj)
                 else:
                     self._behind_since_ms = None
@@ -244,22 +247,82 @@ class _YureiSpiritLine(pygame.sprite.Sprite):
 
 
 class Yurei(Player):
-    # Class-level attribute for hero display data (used by player_selector hover tooltip)
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, trait, cost, cooldown, damage, clone, or
+    #  stealth/CC duration here! Gameplay, Hero Select, and tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 37,
         "int": 40,
         "agi": 33,
+        "base_hp_regen": 0.0,
+        "base_mana_regen": 5.7,
         "base_atk": 1.8,
-        "atk_time": 1500,
-        "atk_spd_mod": 0.55,
-        "atk_spd": 100,
-        "hp_regen": 0.0,
-        "mana_regen": 5.7,
-        "move_speed": 2.31,
+        "base_atk_speed": 100,
+        "base_atk_time_ms": 1500,
+        "base_anim_speed": 120,
+        "min_anim_speed": 70,
+        "atk_speed_mod": 0.55,
+        "move_speed_mult": 1.05,         # multiplied by RUNNING_SPEED (2.2 -> 2.31)
+        "special_speed_bonus": 0.15,     # +15% move speed while Special mode is active
+        # --- Trait: Cooldown Reduction ---
+        "cdr_trait": 0.15,               # 15% CDR applied to raw cooldowns below
+        # --- Mana Costs (Basic / Special) ---
+        "atk1_mana_cost": 50,
+        "sp_atk1_mana_cost": 80,
+        "atk2_mana_cost": 70,
+        "atk3_mana_cost": 110,
+        "sp_mana_cost": 120,
+        # --- Raw Cooldowns in ms (before 15% CDR trait) ---
+        "raw_atk1_cooldown": 11000,      # -> 9350ms
+        "raw_sp_atk1_cooldown": 17000,   # -> 14450ms
+        "raw_atk2_cooldown": 14000,      # -> 11900ms
+        "raw_atk3_cooldown": 23000,      # -> 19550ms
+        "raw_sp_cooldown": 24000,        # -> 20400ms
+        # --- Skill Damages ---
+        "atk1_dmg": 19,                  # Cursed Seal
+        "sp_atk1_dmg": 29,               # Abyssal Seal
+        "atk2_dot_dmg": 14,              # Phantom Apparition DoT (+ atk2_final_dmg 6 = 20)
+        "atk2_final_dmg": 6,
+        "atk3_dmg": 30,                  # Banshee's Wail
+        "sp_atk3_dmg_mult": 1.4,         # Soul Shatter multiplier (30 * 1.4 = 42)
+        "sp_atk4_ghost_dot_mult": 1.35,  # Haunting Vanish ghost DoT mult (14 * 1.35 + 6 = 24.9)
+        # --- CC, Clone & Stealth Durations (ms) ---
+        "atk1_root_duration_ms": 2000,   # 2.0s Root (20 frames)
+        "sp_atk1_root_duration_ms": 2500,# 2.5s Root (20 frames)
+        "clone_hunt_duration_ms": 7000,  # 7.0s hunting ghost lifetime before exploding
+        "clone_reverse_delay_ms": 1000,  # 1.0s turnaround delay after target passes behind
+        "clone_freeze_duration_ms": 1500,# 1.5s Freeze burst (15 frames)
+        "atk3_freeze_duration_ms": 2000, # 2.0s Freeze (30 frames)
+        "sp_atk3_freeze_duration_ms": 2400,  # 2.4s Freeze (30 frames)
+        "stealth_duration_ms": 5000,     # 5.0s Spectral Veil / Haunting Vanish duration
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": False,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": False,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
     }
 
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type  # 1 for player 1, 2 for player 2
         self.name = "Yurei"
@@ -269,36 +332,35 @@ class Yurei(Player):
         self.width = 200
         self.height = 20
 
-        # ----- Hero Specifications -----
-        # Stats
-        self.strength = 37
-        self.intelligence = 40
-        self.agility = 33
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
 
-        self.base_health_regen = 0.0
-        self.base_mana_regen = 5.7
-        self.base_attack_damage = 1.8
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 100
-        self.base_attack_time = 1500
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
 
-        self.base_animation_speed = 120
-        self.min_animation_speed = 70
-        self.attack_speed_modifier = 0.55
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
 
-        # Costs & Cooldowns (Trait: 15% cooldown reduction on base skills)
-        self.atk1_mana_cost = 50
-        self.atk2_mana_cost = 70
-        self.atk3_mana_cost = 110
-        self.sp_mana_cost = 120
-        self.sp_atk1_mana_cost = 80
+        # Costs & Cooldowns (Trait: CDR on base skills)
+        self.atk1_mana_cost = cfg["atk1_mana_cost"]
+        self.atk2_mana_cost = cfg["atk2_mana_cost"]
+        self.atk3_mana_cost = cfg["atk3_mana_cost"]
+        self.sp_mana_cost = cfg["sp_mana_cost"]
+        self.sp_atk1_mana_cost = cfg["sp_atk1_mana_cost"]
 
-        cooldown_reduction = 1 - 0.15
-        self.atk1_cooldown = int((9000 + 2000) * cooldown_reduction)
-        self.atk2_cooldown = int((12000 + 2000) * cooldown_reduction)
-        self.atk3_cooldown = int((20000 + 3000) * cooldown_reduction)
-        self.sp_cooldown = int(24000 * cooldown_reduction)
-        self.sp_atk1_cooldown = int((15000 + 2000) * cooldown_reduction)
+        cooldown_reduction = 1 - cfg["cdr_trait"]
+        self.atk1_cooldown = int(cfg["raw_atk1_cooldown"] * cooldown_reduction)
+        self.atk2_cooldown = int(cfg["raw_atk2_cooldown"] * cooldown_reduction)
+        self.atk3_cooldown = int(cfg["raw_atk3_cooldown"] * cooldown_reduction)
+        self.sp_cooldown = int(cfg["raw_sp_cooldown"] * cooldown_reduction)
+        self.sp_atk1_cooldown = int(cfg["raw_sp_atk1_cooldown"] * cooldown_reduction)
 
         # Skill Durations & State Flags
         self.invisible = False
@@ -307,14 +369,14 @@ class Yurei(Player):
         self._invi_pause_aware = True
         self._invi_vulnerable_until = 0
         self._invisible_is_special = False
-        self._invisible_max_s = 5.0
+        self._invisible_max_s = cfg["stealth_duration_ms"] / 1000.0
 
         # Damage Setup
-        self.atk1_damage = (19 / 20, 0)
-        self.atk2_damage = (14 / 15, 6)
-        self.atk3_damage = (30 / 30, 0)
+        self.atk1_damage = (cfg["atk1_dmg"] / 20, 0)
+        self.atk2_damage = (cfg["atk2_dot_dmg"] / 15, cfg["atk2_final_dmg"])
+        self.atk3_damage = (cfg["atk3_dmg"] / 30, 0)
         self.sp_damage = (0, 0)
-        self.sp_atk2_damage_2nd = (29 / 20, 0)  # For Skill 1 special mode
+        self.sp_atk2_damage_2nd = (cfg["sp_atk1_dmg"] / 20, 0)  # For Skill 1 special mode
 
         # ----- Assets -----
         # Sound Effects
@@ -527,7 +589,7 @@ class Yurei(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        self.speed = RUNNING_SPEED * 1.05  # speed_modifier: 0.05
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
 
         self.hp_regen_rate = DEFAULT_HEALTH_REGENERATION
@@ -564,37 +626,45 @@ class Yurei(Player):
         self.lowest_mana_cost = self.mana_cost_list[0]
 
         # ----- Basic Skills -----
+        _r1_s = cfg["atk1_root_duration_ms"] / 1000.0
+        _sr1_s = cfg["sp_atk1_root_duration_ms"] / 1000.0
+        _ch_s = cfg["clone_hunt_duration_ms"] / 1000.0
+        _cr_s = cfg["clone_reverse_delay_ms"] / 1000.0
+        _cf_s = cfg["clone_freeze_duration_ms"] / 1000.0
+        _f3_s = cfg["atk3_freeze_duration_ms"] / 1000.0
+        _sf3_s = cfg["sp_atk3_freeze_duration_ms"] / 1000.0
+        _st_s = cfg["stealth_duration_ms"] / 1000.0
         self.attacks = [
             Attacks(
                 skill_rect=self.skill_1_rect, skill_img=skill_1_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[0], cooldown=self.atk1_cooldown,
-                damage=[19, 0],
+                damage=[cfg["atk1_dmg"], 0],
                 skill_name='Cursed Seal',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['2.0s', 'white']},
-                skill_desc='Summons a cursed seal beneath Yurei,@dealing damage and rooting enemies.@- Root duration: 2.0s'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': [f'{_r1_s:.1f}s', 'white']},
+                skill_desc=f'Summons a cursed seal beneath Yurei,@dealing damage and rooting enemies.@- Root duration: {_r1_s:.1f}s'
             ),
             Attacks(
                 skill_rect=self.skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[1], cooldown=self.atk2_cooldown,
-                damage=[14, 6],
+                damage=[cfg["atk2_dot_dmg"], cfg["atk2_final_dmg"]],
                 skill_name='Phantom Apparition',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['1.5s', 'white']},
-                skill_desc='Sends a ghostly decoy that hunts for 7.0s,@reverses 1.0s if passed, and explodes in a@1.5s freeze burst on contact or expiry.'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': [f'{_cf_s:.1f}s', 'white']},
+                skill_desc=f'Sends a ghostly decoy that hunts for {_ch_s:.1f}s,@reverses {_cr_s:.1f}s if passed, and explodes in a@{_cf_s:.1f}s freeze burst on contact or expiry.'
             ),
             Attacks(
                 skill_rect=self.skill_3_rect, skill_img=skill_3_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[2], cooldown=self.atk3_cooldown,
-                damage=[30, 0],
+                damage=[cfg["atk3_dmg"], 0],
                 skill_name="Banshee's Wail",
-                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['2.0s', 'white']},
-                skill_desc="Fires a sweeping spirit line across the lane@that pierces to strike a hero (or nearest hit@non-hero on retract), freezing for 2.0s."
+                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': [f'{_f3_s:.1f}s', 'white']},
+                skill_desc=f"Fires a sweeping spirit line across the lane@that pierces to strike a hero (or nearest hit@non-hero on retract), freezing for {_f3_s:.1f}s."
             ),
             Attacks(
                 skill_rect=self.skill_4_rect, skill_img=skill_4_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[3], cooldown=self.sp_cooldown,
                 skill_name='Spectral Veil',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Stealth', 'white'], 'Invulnerability': ['True', 'green'], 'Duration': ['5.0s', 'white']},
-                skill_desc='Vanishes for 5.0s while immune to damage.@Basic attacks keep stealth but expose you@briefly; casting a skill or taking damage breaks it.'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Stealth', 'white'], 'Invulnerability': ['True', 'green'], 'Duration': [f'{_st_s:.1f}s', 'white']},
+                skill_desc=f'Vanishes for {_st_s:.1f}s while immune to damage.@Basic attacks keep stealth but expose you@briefly; casting a skill or taking damage breaks it.'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -606,8 +676,8 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.special_rect, skill_img=special_icon, mana=0, mana_cost=0, special_skill=True, cooldown=0,
                 skill_name='Activate Special',
-                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'], 'Move Speed': ['+ 15%', 'green'], 'Duration': ['20s', 'white']},
-                skill_desc='Empowers spectral abilities and grants@bonus attack damage and movement speed.@Trait: 15% cooldown reduction on base skills.@Invisibility persists while moving and casting.'
+                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'], 'Move Speed': [f'+ {int(round(cfg["special_speed_bonus"] * 100))}%', 'green'], 'Duration': ['20s', 'white']},
+                skill_desc=f'Empowers spectral abilities and grants@bonus attack damage and movement speed.@Trait: {int(round(cfg["cdr_trait"] * 100))}% cooldown reduction on base skills.@Invisibility persists while moving and casting.'
             ),
         ]
 
@@ -616,34 +686,34 @@ class Yurei(Player):
             Attacks(
                 skill_rect=self.special_skill_1_rect, skill_img=special_skill_1_icon, mana=self.mana,
                 mana_cost=self.special_mana_cost_list[0], cooldown=self.sp_atk1_cooldown,
-                damage=[29, 0],
+                damage=[cfg["sp_atk1_dmg"], 0],
                 skill_name='Abyssal Seal',
-                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['2.5s', 'white']},
-                skill_desc='Summons an enlarged cursed seal dealing@higher damage and rooting nearby enemies.@- Root duration: 2.5s'
+                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': [f'{_sr1_s:.1f}s', 'white']},
+                skill_desc=f'Summons an enlarged cursed seal dealing@higher damage and rooting nearby enemies.@- Root duration: {_sr1_s:.1f}s'
             ),
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=special_skill_2_icon, mana=self.mana,
                 mana_cost=self.special_mana_cost_list[1], cooldown=self.atk2_cooldown,
-                damage=[14, 6],
+                damage=[cfg["atk2_dot_dmg"], cfg["atk2_final_dmg"]],
                 skill_name='Twin Apparitions',
-                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['1.5s', 'white']},
-                skill_desc='Sends decoys forward and backward for 7.0s@that reverse 1.0s if passed, exploding in@1.5s freeze bursts on contact or expiry.'
+                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': [f'{_cf_s:.1f}s', 'white']},
+                skill_desc=f'Sends decoys forward and backward for {_ch_s:.1f}s@that reverse {_cr_s:.1f}s if passed, exploding in@{_cf_s:.1f}s freeze bursts on contact or expiry.'
             ),
             Attacks(
                 skill_rect=self.special_skill_3_rect, skill_img=special_skill_3_icon, mana=self.mana,
                 mana_cost=self.special_mana_cost_list[2], cooldown=self.atk3_cooldown,
-                damage=[30 * 1.4, 0],
+                damage=[cfg["atk3_dmg"] * cfg["sp_atk3_dmg_mult"], 0],
                 skill_name='Soul Shatter',
-                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['2.4s', 'white']},
-                skill_desc="Sweeps an amplified spirit line across the@lane dealing 1.4x damage and freezing for 2.4s.@Targets heroes first, or nearest hit unit."
+                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': [f'{_sf3_s:.1f}s', 'white']},
+                skill_desc=f"Sweeps an amplified spirit line across the@lane dealing {cfg['sp_atk3_dmg_mult']}x damage and freezing for {_sf3_s:.1f}s.@Targets heroes first, or nearest hit unit."
             ),
             Attacks(
                 skill_rect=self.special_skill_4_rect, skill_img=special_skill_4_icon, mana=self.mana,
                 mana_cost=self.special_mana_cost_list[3], cooldown=self.sp_cooldown,
-                damage=[14 * 1.35, 6],
+                damage=[cfg["atk2_dot_dmg"] * cfg["sp_atk4_ghost_dot_mult"], cfg["atk2_final_dmg"]],
                 skill_name='Haunting Vanish',
-                skill_stats={'Lv': [2, 'magenta'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red'], 'Duration': ['5.0s', 'white']},
-                skill_desc='Vanishes for 5.0s and releases a haunting@apparition (7.0s hunt, 1.5s freeze on hit/expiry).@Skills or damage while attacking break stealth.'
+                skill_stats={'Lv': [2, 'magenta'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red'], 'Duration': [f'{_st_s:.1f}s', 'white']},
+                skill_desc=f'Vanishes for {_st_s:.1f}s and releases a haunting@apparition ({_ch_s:.1f}s hunt, {_cf_s:.1f}s freeze on hit/expiry).@Skills or damage while attacking break stealth.'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -655,12 +725,7 @@ class Yurei(Player):
         ]
 
         # Define which skills have i-frames (invulnerability)
-        self.skill_iframes_config = {
-            'attacking1': False,
-            'attacking2': False,
-            'attacking3': False,
-            'sp_attacking': False,
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
     def atk1_animation(self, animation_speed=0):
         if self.facing_right:
@@ -762,12 +827,11 @@ class Yurei(Player):
         self.last_atk_time -= animation_speed
 
     def take_damage(self, damage, add_mana_to_self=False, enemy:object=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
-        now_adj = self._now_ms()
-        if self.invisible and now_adj >= getattr(self, '_invi_vulnerable_until', 0):
+        if self.is_damage_immune(damage_source):
             return 0.0
-        if super().is_invulnerable():
-            return 0.0
-        if self.invisible and damage is not None and damage > 0:
+        # Only direct hits during startup vulnerability break stealth;
+        # non-direct effects (return / already-ticking DoT / self_cost) still damage HP without breaking invisibility.
+        if self.invisible and damage_source not in NON_DIRECT_DAMAGE_SOURCES and damage is not None and damage > 0:
             self._break_invisibility()
         return super().take_damage(
             damage,
@@ -800,7 +864,7 @@ class Yurei(Player):
             self.player_movement(
                 right_hotkey, left_hotkey, jump_hotkey, current_time,
                 speed_modifier=0,
-                special_active_speed=0.15,
+                special_active_speed=self.HERO_CONFIG["special_speed_bonus"],
                 jump_force=self.jump_force,
                 jump_force_modifier=0
             )
@@ -815,6 +879,7 @@ class Yurei(Player):
                 return
 
         if self.is_pressing(hotkey1) and not self.is_busy_attacking():
+            cfg = self.HERO_CONFIG
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 0):
                     self._break_invisibility()
@@ -822,7 +887,7 @@ class Yurei(Player):
                         x=self.rect.centerx,
                         y=self.attack_position(self.rect, 'y', 30, False),
                         frames=self.atk1,
-                        frame_duration=100,  # 2 seconds, 20 frames
+                        frame_duration=cfg["atk1_root_duration_ms"] / max(1, len(self.atk1)),
                         repeat_animation=1,
                         speed=0,
                         dmg=self.atk1_damage[0],
@@ -844,7 +909,7 @@ class Yurei(Player):
                         x=self.rect.centerx,
                         y=self.attack_position(self.rect, 'y', -30, False),
                         frames=self.atk1_sp,
-                        frame_duration=125,  # 2.5 seconds, 20 frames
+                        frame_duration=cfg["sp_atk1_root_duration_ms"] / max(1, len(self.atk1_sp)),
                         repeat_animation=1,
                         speed=0,
                         dmg=self.sp_atk2_damage_2nd[0],
@@ -860,6 +925,7 @@ class Yurei(Player):
                     self.modify_current_state(running=False, animation="attacking1", ani_index="player_atk1", ani_index_flipped="player_atk1")
 
         elif self.is_pressing(hotkey2) and not self.is_busy_attacking():
+            _clone_fd = self.HERO_CONFIG["clone_freeze_duration_ms"] / max(1, len(self.atk2))
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 1):
                     self._break_invisibility()
@@ -890,7 +956,7 @@ class Yurei(Player):
                             'use_attack_onhit_pos': True,
                             'attack_kwargs': {
                                 'frames': self.atk2,
-                                'frame_duration': 100,  # freeze for 1.5s (15 frames)
+                                'frame_duration': _clone_fd,
                                 'repeat_animation': 1,
                                 'speed': 0,
                                 'dmg': self.atk2_damage[0],
@@ -938,7 +1004,7 @@ class Yurei(Player):
                                 'use_attack_onhit_pos': True,
                                 'attack_kwargs': {
                                     'frames': self.atk2,
-                                    'frame_duration': 100,  # freeze for 1.5s (15 frames)
+                                    'frame_duration': _clone_fd,
                                     'repeat_animation': 1,
                                     'speed': 0,
                                     'dmg': self.atk2_damage[0],
@@ -956,6 +1022,7 @@ class Yurei(Player):
                     self.running = False
 
         elif self.is_pressing(hotkey3) and not self.is_busy_attacking():
+            cfg = self.HERO_CONFIG
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 2):
                     self._break_invisibility()
@@ -965,7 +1032,7 @@ class Yurei(Player):
                         who_attacked=self.enemy,
                         facing_right=self.facing_right,
                         atk3_frames=self.atk3,
-                        frame_duration=2000.0 / 30.0,  # 2.0s freeze
+                        frame_duration=cfg["atk3_freeze_duration_ms"] / max(1, len(self.atk3)),
                         dmg=self.atk3_damage[0],
                         final_dmg=self.atk3_damage[1],
                         sound=self.atk3_sound,
@@ -981,14 +1048,15 @@ class Yurei(Player):
                 if self.is_skill_ready(self.attacks_special, 2):
                     self._break_invisibility()
                     sk3 = self.attacks_special[2]
+                    sp3_mult = cfg["sp_atk3_dmg_mult"]
                     attack_display.add(_YureiSpiritLine(
                         who_attacks=self,
                         who_attacked=self.enemy,
                         facing_right=self.facing_right,
                         atk3_frames=self.atk3,
-                        frame_duration=2400.0 / 30.0,  # 2.4s freeze
-                        dmg=self.atk3_damage[0] * 1.4,
-                        final_dmg=self.atk3_damage[1] * 1.4,
+                        frame_duration=cfg["sp_atk3_freeze_duration_ms"] / max(1, len(self.atk3)),
+                        dmg=self.atk3_damage[0] * sp3_mult,
+                        final_dmg=self.atk3_damage[1] * sp3_mult,
                         sound=self.atk3_sound,
                         skill_icon=getattr(sk3, 'skill_img', None),
                         skill_name=getattr(sk3, 'skill_name', 'Soul Shatter'),
@@ -999,6 +1067,8 @@ class Yurei(Player):
                     self.modify_current_state(running=False, animation="attacking3", ani_index="player_atk3", ani_index_flipped="player_atk3")
 
         elif self.is_pressing(hotkey4) and not self.is_busy_attacking() and not self.sp_attacking:
+            cfg = self.HERO_CONFIG
+            stealth_ms = int(cfg["stealth_duration_ms"])
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 3):
                     self.sp_sound.play()
@@ -1008,20 +1078,22 @@ class Yurei(Player):
 
                     vanish_ms = max(0, (len(self.player_sp) - 1) * int(self.default_animation_speed))
                     self.invisible = True
-                    self.invisible_duration = self._now_ms() + vanish_ms + 5000
+                    self.invisible_duration = self._now_ms() + vanish_ms + stealth_ms
                     self.casting_invisible = True
                     self._invi_vulnerable_until = 0
                     self._invisible_is_special = False
-                    self._invisible_max_s = (vanish_ms + 5000) / 1000.0
+                    self._invisible_max_s = (vanish_ms + stealth_ms) / 1000.0
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 3):
+                    _clone_fd = cfg["clone_freeze_duration_ms"] / max(1, len(self.atk2))
+                    _sp4_mult = cfg["sp_atk4_ghost_dot_mult"]
                     attack_display.add(_YureiCloneDisplay(
                         frames_right=self.player_run,
                         frames_left=self.player_run_flipped,
                         direction=1 if self.facing_right else -1,
                         burst_frames=self.atk2,
-                        burst_dmg=self.atk2_damage[0] * 1.35,
+                        burst_dmg=self.atk2_damage[0] * _sp4_mult,
                         burst_final_dmg=self.atk2_damage[1],
                         burst_sound=self.atk2_sound,
                         x=self.rect.centerx,
@@ -1043,10 +1115,10 @@ class Yurei(Player):
                             'use_attack_onhit_pos': True,
                             'attack_kwargs': {
                                 'frames': self.atk2,
-                                'frame_duration': 100,  # freeze for 1.5s (15 frames)
+                                'frame_duration': _clone_fd,
                                 'repeat_animation': 1,
                                 'speed': 0,
-                                'dmg': self.atk2_damage[0] * 1.35,
+                                'dmg': self.atk2_damage[0] * _sp4_mult,
                                 'final_dmg': self.atk2_damage[1],
                                 'who_attacks': self,
                                 'moving': False,
@@ -1063,11 +1135,11 @@ class Yurei(Player):
 
                     vanish_ms = max(0, (len(self.player_sp) - 1) * int(self.default_animation_speed))
                     self.invisible = True
-                    self.invisible_duration = self._now_ms() + vanish_ms + 5000
+                    self.invisible_duration = self._now_ms() + vanish_ms + stealth_ms
                     self.casting_invisible = True
                     self._invi_vulnerable_until = 0
                     self._invisible_is_special = True
-                    self._invisible_max_s = (vanish_ms + 5000) / 1000.0
+                    self._invisible_max_s = (vanish_ms + stealth_ms) / 1000.0
 
         elif self.is_pressing(basic_hotkey) and not self.is_busy_attacking():
             if self.is_in_basic_mode() and not self.is_jumping():

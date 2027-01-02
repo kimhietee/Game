@@ -1169,7 +1169,7 @@ def campaign_hero_select(level: int, difficulty: str = None,
             cnt = tier_info.get(d_key, {}).get('enemies', base_enemies)
             n_stars = d_idx + 1
             stars_w = n_stars * 13
-            txt_s = _fit_pixel_text(f"{d_label.upper()} ({cnt})", d_rect.width - stars_w - 16, d_color if is_sel else (225, 218, 202), sizes=(13, 12, 11))
+            txt_s = _fit_pixel_text(f"{d_label.upper()} ({cnt})", d_rect.width - stars_w - 14, d_color if is_sel else (225, 218, 202), sizes=(16, 14, 13, 12))
             total_w = stars_w + 4 + txt_s.get_width()
             sx = d_rect.centerx - total_w // 2
             sy = d_rect.centery - diff_star_ic.get_height() // 2

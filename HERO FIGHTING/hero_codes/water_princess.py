@@ -31,22 +31,90 @@ WATER_PRINCESS_SP_SIZE = 4
 
 
 class Water_Princess(Player):
-    # Class-level attribute for hero display data (used by player_selector hover tooltip)
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, trait, cost, cooldown, damage, heal, or
+    #  skill setting here! Gameplay, Hero Select, and tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 37,
         "int": 48,
         "agi": 20,
+        "base_hp_regen": 0.0,
+        "base_mana_regen": 6.35,
         "base_atk": 0.0,
-        "atk_time": 2700,
-        "atk_spd_mod": 0.55,
-        "atk_spd": 90,
-        "hp_regen": 0.0,
-        "mana_regen": 6.35,
-        "move_speed": 2.035,
+        "base_atk_speed": 90,
+        "base_atk_time_ms": 2700,
+        "base_anim_speed": 120,
+        "min_anim_speed": 65,
+        "atk_speed_mod": 0.55,
+        "move_speed_mult": 0.925,        # multiplied by RUNNING_SPEED (2.2 -> 2.035)
+        "special_speed_bonus": 0.325,    # +32.5% move speed while surfing in Special mode
+        "basic_combo_mults": [0.9, 0.8, 1.9],  # 3-hit combo damage multipliers (sum = 3.6x)
+        # --- Trait: Delayed Mana Drain & Cost Discount ---
+        "mana_discount_basic": 0.20,     # 20% Mana Cost Reduction in Basic mode
+        "mana_discount_special": 0.25,   # 25% Mana Cost Reduction in Special mode
+        # --- Displayed Mana Costs (real cost = displayed * (1 - discount)) ---
+        "atk1_mana_cost": 80,            # Real: 64 Basic / 60 Special
+        "atk2_mana_cost": 160,           # Real: 128 Basic / 120 Special
+        "atk3_mana_cost": 200,           # Real: 160 Basic / 150 Special
+        "sp_mana_cost": 240,             # Real: 192 Basic / 180 Special
+        # --- Cooldowns (ms, Basic = Special) ---
+        "atk1_cooldown": 8500,
+        "atk2_cooldown": 20000,
+        "atk3_cooldown": 26000,
+        "sp_cooldown": 52000,
+        # --- S1 Aqua Mend / Glacial Surge ---
+        "atk1_burst_dmg": 16,            # Basic S1 burst damage (also Special S1 burst part)
+        "atk1_rain_duration_ms": 3000,   # Rain aura duration (3.0s)
+        "atk1_heal_restore_bonus": 0.20, # +20% Healing Restoration while standing still in rain
+        "atk1_hp_regen_bonus": 0.20,     # +20% Health Regeneration while standing still in rain
+        "sp_atk1_surge_tick_dmg": 0.2,   # Special S1 surge DoT per frame (x 25 frames = 5.0 + 16 = 21.0)
+        # --- S2 Monsoon Torrent / Abyssal Deluge (non-stacking waves) ---
+        "atk2_rain_dmg": 24.0,           # Basic S2 rainstorm damage
+        "atk2_vortex_dot": 5.0,          # Basic S2 vortex DoT (+5 final = 10; total 34)
+        "atk2_vortex_final": 5,
+        "sp_atk2_rain_dmg": 28.0,        # Special S2 rainstorm damage
+        "sp_atk2_vortex_dot": 5.0,       # Special S2 vortex DoT (+4 final = 9)
+        "sp_atk2_vortex_final": 4,
+        "sp_atk2_shot_dot": 6.0,         # Special S2 water shot DoT (+5 final = 11; total 48)
+        "sp_atk2_shot_final": 5,
+        "sp_atk2_slow_speed_mult": 0.5,  # 0.5 = 50% speed remaining (50% Slow)
+        # --- S3 Tidal Blessing / Oceanic Renewal (Self-Only Heals) ---
+        "atk3_instant_heal": 14,         # Basic S3 instant heal (Special S3 uses half = 7)
+        "atk3_hot_heal": 12,             # Basic S3 HoT over 2.5s (total 26)
+        "sp_atk3_tide_heal": 11.5,       # Special S3 per tide (x 2 tides = 23 + 7 instant = 30)
+        # --- S4 Leviathan's Vortex / Maelstrom Surge ---
+        "sp_bubble_dmg": 20,             # Freezing bubble DoT (35 frames)
+        "sp_spiral_dot": 10,             # Spiraling surge DoT (+20 final = 30)
+        "sp_spiral_final": 20,
+        "sp_splash_dmg": 10,             # Delayed tidal splash (total Basic S4 ~60.7 / Sp S4 ~70.7)
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": False,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": True,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 3),
     }
 
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type
         self.name = "Water Princess"
@@ -56,52 +124,51 @@ class Water_Princess(Player):
         self.width = 200
         self.char_size = DEFAULT_CHAR_SIZE_2
 
-        # ----- Hero Specifications -----
-        # Stats
-        self.strength = 37
-        self.intelligence = 48
-        self.agility = 20
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
 
-        self.base_health_regen = 0.0
-        self.base_mana_regen = 6.35
-        self.base_attack_damage = 0.0
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 90
-        self.base_attack_time = 2700
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
 
-        self.base_animation_speed = 120
-        self.min_animation_speed = 65
-        self.attack_speed_modifier = 0.55
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
 
-        # Basic & Special Attack Multipliers (balanced for faster 2.45s combo cadence)
-        self.atk_instance = [0.9, 0.8, 1.9]
+        # Basic & Special Attack Multipliers
+        self.atk_instance = list(cfg["basic_combo_mults"])
         sp_mult_atk = DEFAULT_BASIC_ATK_DMG_BONUS
         self.special_instance = [round(m * sp_mult_atk, 2) for m in self.atk_instance]
 
-        # Costs & Cooldowns (Trait: Delayed mana drain with 20% reduction; 25% in Special mode)
-        self.atk1_mana_cost = 80
-        self.atk2_mana_cost = 160
-        self.atk3_mana_cost = 200
-        self.sp_mana_cost = 240
+        # Costs & Cooldowns (Trait: Delayed mana drain with discount)
+        self.atk1_mana_cost = cfg["atk1_mana_cost"]
+        self.atk2_mana_cost = cfg["atk2_mana_cost"]
+        self.atk3_mana_cost = cfg["atk3_mana_cost"]
+        self.sp_mana_cost = cfg["sp_mana_cost"]
 
-        self.atk1_cooldown = 8500
-        self.atk2_cooldown = 20000
-        self.atk3_cooldown = 26000
-        self.sp_cooldown = 52000
+        self.atk1_cooldown = cfg["atk1_cooldown"]
+        self.atk2_cooldown = cfg["atk2_cooldown"]
+        self.atk3_cooldown = cfg["atk3_cooldown"]
+        self.sp_cooldown = cfg["sp_cooldown"]
 
-        # Skill 1 (Aqua Mend) rain zone config (edit these directly to rebalance S1!)
-        self.atk1_rain_duration_ms = 3000       # Rain duration in milliseconds (3.0s)
-        self.atk1_heal_restore_bonus = 0.20     # +20% Healing Restoration while standing still in rain
-        self.atk1_hp_regen_bonus = 0.20         # +20% Health Regeneration while standing still in rain
+        # Skill 1 (Aqua Mend) rain zone config
+        self.atk1_rain_duration_ms = cfg["atk1_rain_duration_ms"]
+        self.atk1_heal_restore_bonus = cfg["atk1_heal_restore_bonus"]
+        self.atk1_hp_regen_bonus = cfg["atk1_hp_regen_bonus"]
         self._aqua_mend_zones = []
         self._aqua_mend_prev_x = None
         self._aqua_mend_moved = False
 
         # Raw Damage & Frame Count Setup
         self.raw_atk1_dmg = 0
-        self.raw_atk1_dmg_2nd = 16
-        self.raw_atk2_dmg = 24
-        self.raw_atk2_dmg_2nd = 10
+        self.raw_atk1_dmg_2nd = cfg["atk1_burst_dmg"]
+        self.raw_atk2_dmg = cfg["atk2_rain_dmg"]
+        self.raw_atk2_dmg_2nd = cfg["atk2_vortex_dot"] + cfg["atk2_vortex_final"]
         self.raw_atk3_dmg = 10
         self.raw_atk3_dmg_2nd = 13
         self.raw_atk4_dmg = 15
@@ -114,7 +181,7 @@ class Water_Princess(Player):
         self.atk4_ani_count = None
 
         self.raw_sp_atk1_dmg = 12
-        self.raw_sp_atk2_dmg = 28
+        self.raw_sp_atk2_dmg = cfg["sp_atk2_rain_dmg"]
         self.raw_sp_atk3_dmg = 50
         self.raw_sp_atk4_dmg = 10
         self.raw_sp_atk4_dmg_2nd = 3
@@ -126,20 +193,20 @@ class Water_Princess(Player):
         # Inherited Attack Damages
         self.atk1_damage = (self.raw_atk1_dmg / self.atk1_ani_count, 0)
         self.atk1_damage_2nd = self.raw_atk1_dmg_2nd
-        self.atk2_damage = (24.0 / 40, 0)
-        self.atk2_damage_2nd = (5.0 / 40, 5)
-        self.atk3_damage = (12 / 25, 0)
-        self.atk3_damage_2nd = 14
+        self.atk2_damage = (cfg["atk2_rain_dmg"] / 40, 0)
+        self.atk2_damage_2nd = (cfg["atk2_vortex_dot"] / 40, cfg["atk2_vortex_final"])
+        self.atk3_damage = (cfg["atk3_hot_heal"] / 25, 0)
+        self.atk3_damage_2nd = cfg["atk3_instant_heal"]
 
-        self.sp_damage = (20 / 35, 0)
-        self.sp_damage_2nd = (10 / 42, 20)
-        self.sp_damage_3rd = (10 / 15, 0)
+        self.sp_damage = (cfg["sp_bubble_dmg"] / 35, 0)
+        self.sp_damage_2nd = (cfg["sp_spiral_dot"] / 42, cfg["sp_spiral_final"])
+        self.sp_damage_3rd = (cfg["sp_splash_dmg"] / 15, 0)
 
-        self.sp_atk1_damage = 0.2
-        self.sp_atk2_damage = 28.0 / 40
-        self.sp_atk2_damage_2nd = (5.0 / 30, 4)
-        self.sp_atk2_damage_3rd = (6.0 / 15, 5)
-        self.sp_atk3_damage = (11.5 / 20, 0)
+        self.sp_atk1_damage = cfg["sp_atk1_surge_tick_dmg"]
+        self.sp_atk2_damage = cfg["sp_atk2_rain_dmg"] / 40
+        self.sp_atk2_damage_2nd = (cfg["sp_atk2_vortex_dot"] / 30, cfg["sp_atk2_vortex_final"])
+        self.sp_atk2_damage_3rd = (cfg["sp_atk2_shot_dot"] / 15, cfg["sp_atk2_shot_final"])
+        self.sp_atk3_damage = (cfg["sp_atk3_tide_heal"] / 20, 0)
 
         # Custom Animation & Delayed Mana States
         self.player_surf_index = 0
@@ -377,7 +444,7 @@ class Water_Princess(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        self.speed = RUNNING_SPEED * 0.925  # speed_modifier: -0.075
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
 
         self.hp_regen_rate = DEFAULT_HEALTH_REGENERATION
@@ -662,18 +729,13 @@ class Water_Princess(Player):
 
         self.bind_skill_hero_refs()
 
-        self.skill_iframes_config = {
-            'attacking1': False,
-            'attacking2': False,
-            'attacking3': False,
-            'sp_attacking': True,
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
     def draw_movement_status(self, screen, display=True):
         super().draw_movement_status(screen, display)
 
     def update_mana_values(self):
-        self.mana_mult = 0.2 if not self.special_active else 0.25
+        self.mana_mult = self.HERO_CONFIG["mana_discount_basic"] if not self.special_active else self.HERO_CONFIG["mana_discount_special"]
         self.atk1_mana_consume = (self.attacks[0].mana_cost / 40) - ((self.attacks[0].mana_cost / 40) * self.mana_mult)
         self.atk2_mana_consume = (self.attacks[1].mana_cost / 40) - ((self.attacks[1].mana_cost / 40) * self.mana_mult)
         self.atk3_mana_consume = (self.attacks[2].mana_cost / 25) - ((self.attacks[2].mana_cost / 25) * self.mana_mult)
@@ -742,7 +804,7 @@ class Water_Princess(Player):
             self.player_movement(
                 right_hotkey, left_hotkey, jump_hotkey, current_time,
                 speed_modifier=0,
-                special_active_speed=0.325,
+                special_active_speed=self.HERO_CONFIG["special_speed_bonus"],
                 jump_force=self.jump_force,
                 jump_force_modifier=-0.05,
             )
@@ -953,7 +1015,7 @@ class Water_Princess(Player):
                             sound=(True, self.atk1_sound, None, None),
                             hitbox_scale_x=0.4,
                             hitbox_scale_y=0.4,
-                            stop_movement=(True, 3, 1, 0.5),
+                            stop_movement=(True, 3, 1, self.HERO_CONFIG["sp_atk2_slow_speed_mult"]),
                             damage_group_id=sp_s2_vortex_dg,
                             damage_group_mode='first_sprite',
                             slow_group_id=sp_s2_slow_grp,
@@ -977,7 +1039,7 @@ class Water_Princess(Player):
                             sound=(True, self.atk1_sound, None, None),
                             hitbox_scale_x=0.7,
                             hitbox_scale_y=0.7,
-                            stop_movement=(True, 3, 1, 0.5),
+                            stop_movement=(True, 3, 1, self.HERO_CONFIG["sp_atk2_slow_speed_mult"]),
                             damage_group_id=sp_s2_shot_dg,
                             damage_group_mode='first_sprite',
                             slow_group_id=sp_s2_slow_grp,
@@ -1001,7 +1063,7 @@ class Water_Princess(Player):
                             sound=(False, None, None, None),
                             hitbox_scale_x=0.7,
                             hitbox_scale_y=0.7,
-                            stop_movement=(True, 3, 1, 0.5),
+                            stop_movement=(True, 3, 1, self.HERO_CONFIG["sp_atk2_slow_speed_mult"]),
                             damage_group_id=sp_s2_shot_dg,
                             damage_group_mode='first_sprite',
                             slow_group_id=sp_s2_slow_grp,

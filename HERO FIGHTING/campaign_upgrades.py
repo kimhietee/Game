@@ -858,18 +858,18 @@ class CampaignUpgradesPanel:
         self.item_alloc = {}
         self._load_initial_allocations(initial_hero_alloc, initial_item_alloc)
 
-        # Readable pixel fonts (crisp >=12px base hierarchy)
+        # Readable pixel fonts (16px = native 2x grid of Silkscreen slkscr.ttf for razor-sharp digits)
         self._pts_font = global_vars.get_font(16)
         self._title_font = global_vars.get_font(16)
-        self._row_font = global_vars.get_font(14)
-        self._desc_font = global_vars.get_font(13)
-        self._small_font = global_vars.get_font(12)
+        self._row_font = global_vars.get_font(16)
+        self._desc_font = global_vars.get_font(16)
+        self._small_font = global_vars.get_font(16)
 
-        # Interactive rects inside self.rect (top header y+8..y+46)
-        self.tab_hero_rect = pygame.Rect(self.rect.x + 12, self.rect.y + 10, 154, 34)
-        self.tab_item_rect = pygame.Rect(self.rect.x + 172, self.rect.y + 10, 154, 34)
-        self.pts_badge_rect = pygame.Rect(self.rect.x + 334, self.rect.y + 8, 260, 38)
-        self.reset_rect = pygame.Rect(self.rect.right - 88, self.rect.y + 10, 76, 34)
+        # Interactive rects inside self.rect (top header y+8..y+46, total width 696px)
+        self.tab_hero_rect = pygame.Rect(self.rect.x + 10, self.rect.y + 10, 166, 34)
+        self.tab_item_rect = pygame.Rect(self.rect.x + 182, self.rect.y + 10, 166, 34)
+        self.pts_badge_rect = pygame.Rect(self.rect.x + 354, self.rect.y + 8, 248, 38)
+        self.reset_rect = pygame.Rect(self.rect.right - 88, self.rect.y + 10, 78, 34)
 
         self._hero_btn_rects = []  # [(stat_id, minus_rect, plus_rect, row_rect)]
         self._rebuild_hero_row_rects()
@@ -1041,7 +1041,34 @@ class CampaignUpgradesPanel:
                 return True
         return False
 
-    def _fit_text(self, text: str, max_width: int, color: tuple, sizes=(14, 13, 12, 11)) -> pygame.Surface:
+    @staticmethod
+    def _format_hero_stat_total(sdef: dict, rank: int) -> str:
+        """Format live total bonus string for a Hero Stat row (e.g. '+90%', '+30', '+0.90')."""
+        if rank <= 0:
+            return ""
+        effects = sdef.get("effects") or {}
+        parts = []
+        for eff_key, per_pt in effects.items():
+            try:
+                val = float(per_pt) * int(rank)
+            except Exception:
+                continue
+            if eff_key.endswith("_per"):
+                pct = val * 100.0
+                if abs(pct - round(pct)) < 1e-6:
+                    parts.append(f"+{int(round(pct))}%")
+                else:
+                    parts.append(f"+{pct:.1f}%")
+            else:
+                if abs(float(per_pt)) < 0.1:
+                    parts.append(f"+{val:.2f}")
+                elif abs(val - round(val)) < 1e-6:
+                    parts.append(f"+{int(round(val))}")
+                else:
+                    parts.append(f"+{val:.1f}")
+        return " ".join(parts)
+
+    def _fit_text(self, text: str, max_width: int, color: tuple, sizes=(16, 14, 13, 12)) -> pygame.Surface:
         for sz in sizes:
             f = global_vars.get_font(sz)
             surf = f.render(text, TEXT_ANTI_ALIASING, color)
@@ -1062,8 +1089,10 @@ class CampaignUpgradesPanel:
         elif hov:
             _blit_tinted_overlay(surface, rect, (235, 195, 90, 42))
         fg = (255, 228, 130) if hov else ((238, 226, 190) if enabled else (95, 92, 85))
-        font = self._title_font if square else self._small_font
-        txt = font.render(label, TEXT_ANTI_ALIASING, fg)
+        if square:
+            txt = self._title_font.render(label, TEXT_ANTI_ALIASING, fg)
+        else:
+            txt = self._fit_text(label, rect.width - 10, fg, sizes=(16, 14, 13, 12))
         surface.blit(txt, txt.get_rect(center=rect.center))
 
     def draw(self, surface: pygame.Surface, mouse_pos: tuple, equipped_items: list):
@@ -1086,7 +1115,7 @@ class CampaignUpgradesPanel:
                 _blit_tinted_overlay(surface, rect, (200, 185, 140, 26))
             full_lbl = f"{label} ({spent_here})"
             fg = (255, 228, 120) if is_act else ((238, 232, 212) if is_hov else (182, 176, 162))
-            ts = self._fit_text(full_lbl, rect.width - 12, fg, sizes=(13, 12, 11))
+            ts = self._fit_text(full_lbl, rect.width - 10, fg, sizes=(16, 14, 13, 12))
             surface.blit(ts, ts.get_rect(center=rect.center))
 
         # Emphasized Upgrade Points badge (native Button BG shadow plaque + high-contrast text)
@@ -1099,9 +1128,9 @@ class CampaignUpgradesPanel:
         else:
             _blit_tinted_overlay(surface, self.pts_badge_rect, (24, 24, 28, 45))
             pts_col = (212, 204, 178)
-            pts_lbl = f"PTS: 0/{self.total_points}  |  MAX +{self.max_item_rank}"
+            pts_lbl = f"PTS: 0/{self.total_points} | MAX +{self.max_item_rank}"
 
-        pts_s = self._fit_text(pts_lbl, self.pts_badge_rect.width - 14, pts_col, sizes=(16, 14, 13, 12))
+        pts_s = self._fit_text(pts_lbl, self.pts_badge_rect.width - 10, pts_col, sizes=(16, 14, 13, 12))
         surface.blit(pts_s, pts_s.get_rect(center=self.pts_badge_rect.center))
 
         # Reset button
@@ -1130,23 +1159,40 @@ class CampaignUpgradesPanel:
                     text_x = row_r.x + 36
 
                 name_s = self._fit_text(
-                    sdef["label"], 172,
+                    sdef["label"], 146,
                     (255, 228, 128) if cur > 0 else (238, 232, 220),
-                    sizes=(14, 13, 12),
+                    sizes=(16, 14, 13),
                 )
                 surface.blit(name_s, name_s.get_rect(midleft=(text_x, row_r.centery)))
 
-                rank_s = self._row_font.render(f"{cur}/{max_r}", TEXT_ANTI_ALIASING, gold if cur > 0 else (175, 170, 158))
-                rank_rect = rank_s.get_rect(midright=(minus_r.x - 10, row_r.centery))
+                rank_s = self._row_font.render(f"{cur}/{max_r}", TEXT_ANTI_ALIASING, gold if cur > 0 else (188, 182, 168))
+                rank_rect = rank_s.get_rect(midright=(minus_r.x - 8, row_r.centery))
 
-                desc_x = row_r.x + 212
-                desc_max_w = max(80, rank_rect.left - desc_x - 10)
-                desc_s = self._fit_text(
-                    sdef.get("short_desc", ""), desc_max_w,
-                    (205, 200, 186),
-                    sizes=(13, 12, 11),
-                )
-                surface.blit(desc_s, desc_s.get_rect(midleft=(desc_x, row_r.centery)))
+                desc_x = row_r.x + 186
+                desc_max_w = max(90, rank_rect.left - desc_x - 8)
+                short_desc = sdef.get("short_desc", "")
+                total_str = self._format_hero_stat_total(sdef, cur)
+                if total_str:
+                    # Try crisp 16px for both per-pt description and live total badge; step down together only if needed
+                    chosen_sz = 12
+                    for sz in (16, 14, 13, 12):
+                        f_try = global_vars.get_font(sz)
+                        if f_try.size(short_desc)[0] + 8 + f_try.size(f"({total_str})")[0] <= desc_max_w:
+                            chosen_sz = sz
+                            break
+                    f_use = global_vars.get_font(chosen_sz)
+                    desc_s = f_use.render(short_desc, TEXT_ANTI_ALIASING, (224, 218, 204))
+                    tot_s = f_use.render(f"({total_str})", TEXT_ANTI_ALIASING, (135, 255, 175))
+                    desc_rect = desc_s.get_rect(midleft=(desc_x, row_r.centery))
+                    surface.blit(desc_s, desc_rect)
+                    surface.blit(tot_s, tot_s.get_rect(midleft=(desc_rect.right + 8, row_r.centery)))
+                else:
+                    desc_s = self._fit_text(
+                        short_desc, desc_max_w,
+                        (220, 214, 200),
+                        sizes=(16, 14, 13, 12),
+                    )
+                    surface.blit(desc_s, desc_s.get_rect(midleft=(desc_x, row_r.centery)))
                 surface.blit(rank_s, rank_rect)
 
                 self._draw_png_btn(surface, minus_r, "-", cur > 0, mouse_pos, square=True)
@@ -1156,12 +1202,13 @@ class CampaignUpgradesPanel:
         # Item Forge tab (pure PNG cards, NO synthetic borders)
         cards = self._compute_item_cards(equipped_items)
         if not cards:
-            msg = self._row_font.render("Equip items from the left panel to forge them here.", TEXT_ANTI_ALIASING, (224, 216, 196))
+            msg = self._fit_text("Equip items from the left panel to forge them here.", self.rect.width - 28, (224, 216, 196), sizes=(16, 14, 13))
             surface.blit(msg, msg.get_rect(center=(self.rect.centerx, self.rect.y + 168)))
-            sub = self._desc_font.render(
-                f"Upgrade Points Available: {self.points_remaining}/{self.total_points}   |   Max Forge Rank: +{self.max_item_rank}",
-                TEXT_ANTI_ALIASING,
+            sub = self._fit_text(
+                f"Upgrade Points Available: {self.points_remaining}/{self.total_points} | Max Forge Rank: +{self.max_item_rank}",
+                self.rect.width - 28,
                 (140, 255, 175) if self.points_remaining > 0 else (235, 205, 120),
+                sizes=(16, 14, 13),
             )
             surface.blit(sub, sub.get_rect(center=(self.rect.centerx, self.rect.y + 200)))
             return
@@ -1197,19 +1244,19 @@ class CampaignUpgradesPanel:
             ns = self._fit_text(
                 disp_name, text_max_w,
                 (255, 228, 122) if rank > 0 else white,
-                sizes=(14, 13, 12),
+                sizes=(16, 14, 13, 12),
             )
-            name_y = card_r.y + (10 if card_r.height >= 58 else 7)
+            name_y = card_r.y + (9 if card_r.height >= 58 else 6)
             surface.blit(ns, (text_x, name_y))
 
             summary = summarize_item_forge_delta(item, rank)
             delta_txt = f"MAX (+{rank}) | {summary}" if rank >= self.max_item_rank else summary
             ds = self._fit_text(
                 delta_txt, text_max_w,
-                (170, 245, 185) if rank > 0 else (196, 192, 178),
-                sizes=(12, 11),
+                (170, 245, 185) if rank > 0 else (206, 202, 188),
+                sizes=(16, 14, 13, 12),
             )
-            delta_y = card_r.y + (34 if card_r.height >= 58 else 27)
+            delta_y = card_r.y + (33 if card_r.height >= 58 else 26)
             surface.blit(ds, (text_x, delta_y))
 
             self._draw_png_btn(surface, minus_r, "-", rank > 0, mouse_pos, square=True)

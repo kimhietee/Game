@@ -15,25 +15,96 @@ from global_vars import (
 
 
 class Chthulu(Player):
-    # Class-level attribute for hero display data (used by player_selector hover tooltip)
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, trait scaling, cost, cooldown, damage,
+    #  flight/slow/silence/self-cost setting here! Gameplay & tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 37,
         "int": 40,
         "agi": 25,
-        "str_mult": 5.5,
-        "int_mult": 5.5,
-        "agi_mult": 0.25,
+        "str_mult_bonus": 0.5,           # Trait: +10% STR scaling (5.0 -> 5.5 HP/STR)
+        "int_mult_bonus": 0.5,           # Trait: +10% INT scaling (5.0 -> 5.5 MP/INT)
+        "agi_mult_bonus": 0.05,          # Trait: +5% AGI scaling (0.20 -> 0.25 ATK/AGI)
+        "base_hp_regen": 0.05,
+        "base_mana_regen": 5.2,
         "base_atk": 2.5,
-        "atk_time": 1900,
-        "atk_spd_mod": 0.5,
-        "atk_spd": 100,
-        "hp_regen": 0.05,
-        "mana_regen": 5.2,
-        "move_speed": round(RUNNING_SPEED * 0.70, 2),
+        "base_atk_speed": 100,
+        "base_atk_time_ms": 1900,
+        "base_anim_speed": 120,
+        "min_anim_speed": 80,
+        "atk_speed_mod": 0.5,
+        "move_speed_mult": 0.70,         # multiplied by RUNNING_SPEED (2.2 -> 1.54)
+        "special_speed_bonus": 0.1,      # +10% move speed while Special mode is active
+        # --- Mana Costs (Basic = Special) ---
+        "atk1_mana_cost": 50,
+        "atk2_mana_cost": 80,
+        "atk3_mana_cost": 100,
+        "sp_mana_cost": 200,
+        # --- Cooldowns (ms, Basic = Special) ---
+        "atk1_cooldown": 18000,
+        "atk2_cooldown": 17000,
+        "atk3_cooldown": 24000,
+        "sp_cooldown": 50000,
+        # --- S1 Eldritch Flight ---
+        "flight_duration_ms": 8000,      # Basic S1 Flight duration (8.0s)
+        "sp_flight_duration_ms": 11000,  # Special S1 Flight duration (11.0s)
+        "flight_speed_bonus": 1.0,       # +100% Move Speed while flying (1.54 -> 3.08)
+        # --- S2 Abyssal Mire / Tide of Dread ---
+        "atk2_dmg": 15.0,                # Basic S2 mire damage
+        "atk2_duration_ms": 4000,        # 4.0s duration (55 frames)
+        "sp_atk2_dmg": 22.0,             # Special S2 Tide of Dread damage
+        "sp_atk2_duration_ms": 5500,     # 5.5s duration (55 frames)
+        "atk2_slow_speed_mult": 0.3,     # 0.3 = 30% speed remaining (70% Slow)
+        "sp_atk2_max_pools": 10,         # Max static mires spawned in Special S2
+        "sp_atk2_single_target_pools": 7,# Pool count around a single enemy in 1v1
+        # --- S3 Void Miasma / Plague of Silence ---
+        "atk3_shroud_dmg": 10.0,         # Shroud DoT (20 frames)
+        "atk3_cloud_dmg": 2.0,           # Periodic cloud DoT
+        "atk3_tooltip_dmg": 20,          # Displayed S3 total damage
+        "atk3_cloud_count": 10,          # Basic S3 cloud count (500ms interval)
+        "sp_atk3_cloud_count": 20,       # Special S3 cloud count (300ms interval)
+        # --- S4 Cataclysmic Burst / Eldritch Cataclysm ---
+        "sp_self_hp_cost": 10.0,         # Basic S4 self-HP cost (scales with Spell Power)
+        "sp_ult_self_hp_cost": 15.0,     # Special S4 self-HP cost (scales with Spell Power)
+        "atk4_gas_dmg": 16.0,            # Basic S4 stage 1 gas
+        "atk4_burst_dmg": 24.0,          # Basic S4 stage 2 burst
+        "atk4_aftermath_dmg": 18.0,      # Basic S4 stage 3 aftermath (Total = 58.0)
+        "sp_atk4_gas_dmg": 18.0,         # Special S4 stage 1 gas
+        "sp_atk4_burst_dmg": 26.0,       # Special S4 stage 2 burst
+        "sp_atk4_aftermath_dmg": 22.0,   # Special S4 stage 3 aftermath (Total = 66.0)
+        "atk4_windup_slow_mult": 0.70,   # 0.70 = 30% Slow during charge
+        "atk4_blast_slow_mult": 0.55,    # 0.55 = 45% Slow during blast/aftermath
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": False,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": False,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "str_mult": 5.0 + HERO_CONFIG["str_mult_bonus"],
+        "int_mult": 5.0 + HERO_CONFIG["int_mult_bonus"],
+        "agi_mult": round(0.20 + HERO_CONFIG["agi_mult_bonus"], 2),
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
     }
 
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type
         self.name = "Chthulu"
@@ -43,54 +114,53 @@ class Chthulu(Player):
         self.width = 200
         self.y_visual_offset = 36
 
-        # ----- Hero Specifications -----
-        # Stats (Trait: Increased str/int/agi potency)
-        self.strength = 37
-        self.intelligence = 40
-        self.agility = 25
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
 
-        self.str_mult += 0.5
-        self.int_mult += 0.5
-        self.agi_mult += 0.05  # 0.15
+        self.str_mult += cfg["str_mult_bonus"]
+        self.int_mult += cfg["int_mult_bonus"]
+        self.agi_mult += cfg["agi_mult_bonus"]
 
-        self.base_health_regen = 0.05
-        self.base_mana_regen = 5.2
-        self.base_attack_damage = 2.5
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 100
-        self.base_attack_time = 1900
-        self.base_animation_speed = 120
-        self.min_animation_speed = 80
-        self.attack_speed_modifier = 0.5
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
 
         # Costs & Cooldowns
-        self.atk1_mana_cost = 50
-        self.atk2_mana_cost = 80
-        self.atk3_mana_cost = 100
-        self.sp_mana_cost = 200
+        self.atk1_mana_cost = cfg["atk1_mana_cost"]
+        self.atk2_mana_cost = cfg["atk2_mana_cost"]
+        self.atk3_mana_cost = cfg["atk3_mana_cost"]
+        self.sp_mana_cost = cfg["sp_mana_cost"]
 
         import random
         self._random = random
-        self.atk1_cooldown = 18000
-        self.atk2_cooldown = 17000
-        self.atk3_cooldown = 24000
-        self.sp_cooldown = 50000
+        self.atk1_cooldown = cfg["atk1_cooldown"]
+        self.atk2_cooldown = cfg["atk2_cooldown"]
+        self.atk3_cooldown = cfg["atk3_cooldown"]
+        self.sp_cooldown = cfg["sp_cooldown"]
 
         # Damage Setup
-        self.atk1_damage_2nd = 10             # Legacy wave attribute
-        self.atk2_damage = (15 / 55, 0)       # Skill 2 slow mire
-        self.atk2_damage_2nd = (2 / 40, 5)    # Skill 3 periodic poison clouds
-        self.atk3_damage = (10 / 20, 0)       # Skill 3 silence shroud
-        self.sp_atk2_damage = (22.0 / 55, 0)  # Special Skill 2 Tide of Dread pools (22 dmg / 5.5s)
+        self.atk1_damage_2nd = 10                                  # Legacy wave attribute
+        self.atk2_damage = (cfg["atk2_dmg"] / 55, 0)               # Skill 2 slow mire
+        self.atk2_damage_2nd = (cfg["atk3_cloud_dmg"] / 40, 5)     # Skill 3 periodic poison clouds
+        self.atk3_damage = (cfg["atk3_shroud_dmg"] / 20, 0)        # Skill 3 silence shroud
+        self.sp_atk2_damage = (cfg["sp_atk2_dmg"] / 55, 0)         # Special Skill 2 Tide of Dread pools
 
-        self.sp_damage = (0, 0)               # Skill 4 charge slow only (self HP paid directly)
-        self.sp_atk1_damage = (16.0 / 10, 0)  # Skill 4 explosion gas 16
-        self.sp_damage_2nd = (24.0, 0)        # Skill 4 explosion burst 24
-        self.sp_damage_3rd = (18.0 / 25, 0)   # Skill 4 explosion aftermath 18 (Total Base: 58)
+        self.sp_damage = (0, 0)                                    # Skill 4 charge slow only (self HP paid directly)
+        self.sp_atk1_damage = (cfg["atk4_gas_dmg"] / 10, 0)        # Skill 4 explosion gas
+        self.sp_damage_2nd = (cfg["atk4_burst_dmg"], 0)            # Skill 4 explosion burst
+        self.sp_damage_3rd = (cfg["atk4_aftermath_dmg"] / 25, 0)   # Skill 4 explosion aftermath
 
-        self.sp_atk4_damage = (18.0 / 10, 0)      # Special Skill 4 explosion gas 18
-        self.sp_atk4_damage_2nd = (26.0, 0)       # Special Skill 4 explosion burst 26
-        self.special_sp_damage1 = (22.0 / 25, 0)  # Special Skill 4 aftermath 22 (Total Special: 66)
+        self.sp_atk4_damage = (cfg["sp_atk4_gas_dmg"] / 10, 0)          # Special Skill 4 explosion gas
+        self.sp_atk4_damage_2nd = (cfg["sp_atk4_burst_dmg"], 0)         # Special Skill 4 explosion burst
+        self.special_sp_damage1 = (cfg["sp_atk4_aftermath_dmg"] / 25, 0)# Special Skill 4 aftermath
 
         # Chthulu-specific Animation & State Flags
         self.player_fly_index = 0
@@ -102,7 +172,7 @@ class Chthulu(Player):
         self.flying_duration = 0
         self._fly_pause_aware = True
         self._flying_is_special = False
-        self._flying_max_s = 8.0
+        self._flying_max_s = cfg["flight_duration_ms"] / 1000.0
 
         # ----- Assets -----
         # Sound Effects
@@ -226,7 +296,7 @@ class Chthulu(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        self.speed = RUNNING_SPEED * 0.70  # speed_modifier: -0.30
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
 
         self.hp_regen_rate = DEFAULT_HEALTH_REGENERATION
@@ -257,37 +327,47 @@ class Chthulu(Player):
         self.lowest_mana_cost = self.mana_cost_list[0]
 
         # ----- Basic Skills -----
+        _fl_s = cfg["flight_duration_ms"] / 1000.0
+        _sp_fl_s = cfg["sp_flight_duration_ms"] / 1000.0
+        _fl_pct = int(round(cfg["flight_speed_bonus"] * 100))
+        _m2_s = cfg["atk2_duration_ms"] / 1000.0
+        _spm2_s = cfg["sp_atk2_duration_ms"] / 1000.0
+        _m2_slow = int(round((1.0 - cfg["atk2_slow_speed_mult"]) * 100))
+        _s4_tot = cfg["atk4_gas_dmg"] + cfg["atk4_burst_dmg"] + cfg["atk4_aftermath_dmg"]
+        _sps4_tot = cfg["sp_atk4_gas_dmg"] + cfg["sp_atk4_burst_dmg"] + cfg["sp_atk4_aftermath_dmg"]
+        _w_slow = int(round((1.0 - cfg["atk4_windup_slow_mult"]) * 100))
+        _b_slow = int(round((1.0 - cfg["atk4_blast_slow_mult"]) * 100))
         self.attacks = [
             Attacks(
                 skill_rect=self.skill_1_rect, skill_img=skill_1_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[0], cooldown=self.atk1_cooldown,
                 skill_name='Eldritch Flight',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 100%', 'green'], 'Duration': ['8.0s', 'white']},
-                skill_desc='Spreads eldritch wings to take flight@for 8.0 seconds, gaining +100% move speed.'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Type': ['Buff', 'white'], 'Move Speed': [f'+ {_fl_pct}%', 'green'], 'Duration': [f'{_fl_s:.1f}s', 'white']},
+                skill_desc=f'Spreads eldritch wings to take flight@for {_fl_s:.1f} seconds, gaining +{_fl_pct}% move speed.'
             ),
             Attacks(
                 skill_rect=self.skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[1], cooldown=self.atk2_cooldown,
-                damage=[15, 0],
+                damage=[cfg["atk2_dmg"], 0],
                 skill_name='Abyssal Mire',
-                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['4.0s', 'white']},
-                skill_desc='Curses the targeted enemy with creeping@darkness that damages and slows by 70%.@- Slow: 70%@- Slow duration: 4.0s'
+                skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': [f'{_m2_s:.1f}s', 'white']},
+                skill_desc=f'Curses the targeted enemy with creeping@darkness that damages and slows by {_m2_slow}%.@- Slow: {_m2_slow}%@- Slow duration: {_m2_s:.1f}s'
             ),
             Attacks(
                 skill_rect=self.skill_3_rect, skill_img=skill_3_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[2], cooldown=self.atk3_cooldown,
-                damage=[20, 0],
+                damage=[cfg["atk3_tooltip_dmg"], 0],
                 skill_name='Void Miasma',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Damage': [0, 'red'], 'Duration': ['5.0s', 'white']},
-                skill_desc='Shrouds self in silence fog for 5.0 seconds@that periodically emits 10 toxic clouds,@damaging and silencing nearby enemies.@- Cloud count: 10'
+                skill_desc=f'Shrouds self in silence fog for 5.0 seconds@that periodically emits {cfg["atk3_cloud_count"]} toxic clouds,@damaging and silencing nearby enemies.@- Cloud count: {cfg["atk3_cloud_count"]}'
             ),
             Attacks(
                 skill_rect=self.skill_4_rect, skill_img=skill_4_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[3], cooldown=self.sp_cooldown,
-                damage=[58, 0],
+                damage=[_s4_tot, 0],
                 skill_name='Cataclysmic Burst',
                 skill_stats={'Lv': [1, 'blueviolet'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red']},
-                skill_desc='Pays 10 HP (scales with Spell Power) with brief@windup I-frames (30% slow), erupting into a@3-stage blast (45% slow for 3.0s).'
+                skill_desc=f'Pays {cfg["sp_self_hp_cost"]:g} HP (scales with Spell Power) with brief@windup I-frames ({_w_slow}% slow), erupting into a@3-stage blast ({_b_slow}% slow for 3.0s).'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -299,7 +379,7 @@ class Chthulu(Player):
             Attacks(
                 skill_rect=self.special_rect, skill_img=special_icon, mana=0, mana_cost=0, special_skill=True, cooldown=0,
                 skill_name='Activate Special',
-                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'], 'Move Speed': ['+ 10%', 'green'], 'Duration': ['20s', 'white']},
+                skill_stats={'Type': ['Special', 'white'], 'Attack Increase': [f'{round((DEFAULT_BASIC_ATK_DMG_BONUS - 1) * 100, 1)}%', 'green'], 'Move Speed': [f'+ {int(round(cfg["special_speed_bonus"] * 100))}%', 'green'], 'Duration': ['20s', 'white']},
                 skill_desc='Unleashes eldritch power, empowering skills@and granting bonus attack and move speed.@Trait: +10% Str/Int & +5% Agi scaling.'
             ),
         ]
@@ -310,32 +390,32 @@ class Chthulu(Player):
                 skill_rect=self.special_skill_1_rect, skill_img=skill_1_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[0], cooldown=self.atk1_cooldown,
                 skill_name='Eldritch Flight',
-                skill_stats={'Lv': [2, 'magenta'], 'Type': ['Buff', 'white'], 'Move Speed': ['+ 100%', 'green'], 'Duration': ['11.0s', 'white']},
-                skill_desc='Spreads eldritch wings for an extended@11.0 seconds, gaining +100% move speed.'
+                skill_stats={'Lv': [2, 'magenta'], 'Type': ['Buff', 'white'], 'Move Speed': [f'+ {_fl_pct}%', 'green'], 'Duration': [f'{_sp_fl_s:.1f}s', 'white']},
+                skill_desc=f'Spreads eldritch wings for an extended@{_sp_fl_s:.1f} seconds, gaining +{_fl_pct}% move speed.'
             ),
             Attacks(
                 skill_rect=self.special_skill_2_rect, skill_img=skill_2_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[1], cooldown=self.atk2_cooldown,
-                damage=[22, 0],
+                damage=[cfg["sp_atk2_dmg"], 0],
                 skill_name='Tide of Dread',
-                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['5.5s', 'white']},
-                skill_desc='Spawns up to 10 static abyssal mires across@and around enemies in front (non-stacking,@slows new units too).@- Slow: 70% | Duration: 5.5s'
+                skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': [f'{_spm2_s:.1f}s', 'white']},
+                skill_desc=f'Spawns up to {cfg["sp_atk2_max_pools"]} static abyssal mires across@and around enemies in front (non-stacking,@slows new units too).@- Slow: {_m2_slow}% | Duration: {_spm2_s:.1f}s'
             ),
             Attacks(
                 skill_rect=self.special_skill_3_rect, skill_img=special_skill_3_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[2], cooldown=self.atk3_cooldown,
-                damage=[20, 0],
+                damage=[cfg["atk3_tooltip_dmg"], 0],
                 skill_name='Plague of Silence',
                 skill_stats={'Lv': [2, 'magenta'], 'Damage': [0, 'red'], 'Duration': ['5.0s', 'white']},
-                skill_desc='Shrouds self in silence fog that emits@20 denser toxic clouds at a faster rate,@damaging and silencing nearby enemies.@- Cloud count: 20'
+                skill_desc=f'Shrouds self in silence fog that emits@{cfg["sp_atk3_cloud_count"]} denser toxic clouds at a faster rate,@damaging and silencing nearby enemies.@- Cloud count: {cfg["sp_atk3_cloud_count"]}'
             ),
             Attacks(
                 skill_rect=self.special_skill_4_rect, skill_img=special_skill_4_icon, mana=self.mana,
                 mana_cost=self.mana_cost_list[3], cooldown=self.sp_cooldown,
-                damage=[66, 0],
+                damage=[_sps4_tot, 0],
                 skill_name='Eldritch Cataclysm',
                 skill_stats={'Lv': [2, 'magenta'], 'Invulnerability': ['True', 'green'], 'Damage': [0, 'red']},
-                skill_desc='Pays 15 HP (scales with Spell Power) with brief@windup I-frames (30% slow), erupting into an@amplified 3-stage blast (45% slow for 3.0s).'
+                skill_desc=f'Pays {cfg["sp_ult_self_hp_cost"]:g} HP (scales with Spell Power) with brief@windup I-frames ({_w_slow}% slow), erupting into an@amplified 3-stage blast ({_b_slow}% slow for 3.0s).'
             ),
             Attacks(
                 mana_cost=0, cooldown=self.basic_attack_cooldown, mana=self.mana,
@@ -346,12 +426,7 @@ class Chthulu(Player):
             ),
         ]
 
-        self.skill_iframes_config = {
-            'attacking1': False,
-            'attacking2': False,
-            'attacking3': False,
-            'sp_attacking': False,
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
     def run_animation(self, animation_speed=0):
         if not self.flying:
@@ -401,7 +476,7 @@ class Chthulu(Player):
 
     def take_damage(self, damage, add_mana_to_self=False, enemy=None, add_mana_to_enemy=False, mana_multiplier=1, is_basic_attack=False, damage_source='other'):
         if damage_source == 'self_cost':
-            if self.is_dead() or damage is None or damage <= 0:
+            if self.is_dead() or self.is_hard_invulnerable() or damage is None or damage <= 0:
                 return 0.0
             actual_cost = min(max(0.0, self.health - 1.0), float(damage))
             if actual_cost > 0:
@@ -419,7 +494,7 @@ class Chthulu(Player):
         )
 
     def player_movement(self, right_hotkey, left_hotkey, jump_hotkey, current_time, jump_force, speed_modifier=0, special_active_speed=0.1, jump_force_modifier=0):
-        flying_speed_bonus = 1.0
+        flying_speed_bonus = self.HERO_CONFIG["flight_speed_bonus"]
         if self.is_not_attacking():
             if self.special_active:
                 effective_speed = special_active_speed
@@ -467,7 +542,7 @@ class Chthulu(Player):
             self.player_movement(
                 right_hotkey, left_hotkey, jump_hotkey, current_time,
                 speed_modifier=0,
-                special_active_speed=0.1,
+                special_active_speed=self.HERO_CONFIG["special_speed_bonus"],
                 jump_force=self.jump_force,
                 jump_force_modifier=-0.05
             )
@@ -482,6 +557,7 @@ class Chthulu(Player):
                 return
 
         if self.is_pressing(hotkey1) and not self.is_busy_attacking():
+            cfg = self.HERO_CONFIG
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 0):
                     now_adj = pygame.time.get_ticks() - getattr(global_vars, 'PAUSED_TOTAL_DURATION', 0)
@@ -489,9 +565,9 @@ class Chthulu(Player):
                     self.consume_mana(self.attacks, 0)
                     self.reset_skill_cooldown(self.attacks, 0, current_time)
                     self.flying = True
-                    self.flying_duration = now_adj + 8000
+                    self.flying_duration = now_adj + cfg["flight_duration_ms"]
                     self._flying_is_special = False
-                    self._flying_max_s = 8.0
+                    self._flying_max_s = cfg["flight_duration_ms"] / 1000.0
 
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 0):
@@ -500,11 +576,12 @@ class Chthulu(Player):
                     self.consume_mana(self.attacks_special, 0)
                     self.reset_skill_cooldown(self.attacks_special, 0, current_time)
                     self.flying = True
-                    self.flying_duration = now_adj + 11000
+                    self.flying_duration = now_adj + cfg["sp_flight_duration_ms"]
                     self._flying_is_special = True
-                    self._flying_max_s = 11.0
+                    self._flying_max_s = cfg["sp_flight_duration_ms"] / 1000.0
 
         elif self.is_pressing(hotkey2) and not self.is_busy_attacking():
+            cfg = self.HERO_CONFIG
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 1):
                     target, target_detected = self.target_enemy(200)
@@ -512,14 +589,14 @@ class Chthulu(Player):
                         x=self.target.x_pos if target_detected else target,
                         y=self.attack_position(self.rect, 'y', 15, False),
                         frames=self.atk2,
-                        frame_duration=72.72,
+                        frame_duration=cfg["atk2_duration_ms"] / max(1, len(self.atk2)),
                         repeat_animation=1,
                         dmg=self.atk2_damage[0],
                         final_dmg=self.atk2_damage[1],
                         who_attacks=self,
                         who_attacked=self.enemy,
                         sound=(True, self.atk3_sound, None, None),
-                        stop_movement=(True, 3, 2, 0.3),
+                        stop_movement=(True, 3, 2, cfg["atk2_slow_speed_mult"]),
                         follow=(False, target_detected),
                         follow_offset=(0, 15),
                     ))
@@ -548,14 +625,16 @@ class Chthulu(Player):
                     in_area.sort(key=lambda pair: pair[0])
                     area_enemies = [e for _, e in in_area]
 
+                    max_pools = int(cfg["sp_atk2_max_pools"])
+                    single_pools = int(cfg["sp_atk2_single_target_pools"])
                     pool_positions = []
                     if not area_enemies:
                         base_y = self.attack_position(self.rect, 'y', 15, False)
                         for off in (120, 240, 360, 480):
                             px = max(left_b, min(right_b, self.attack_position(self.rect, 'x', off, True)))
                             pool_positions.append((px, base_y))
-                    elif len(area_enemies) >= 10:
-                        for e in area_enemies[:10]:
+                    elif len(area_enemies) >= max_pools:
+                        for e in area_enemies[:max_pools]:
                             px = max(left_b, min(right_b, e.rect.centerx))
                             py = max(180, min(self.y_pos + 15, e.rect.centery + 15))
                             pool_positions.append((px, py))
@@ -564,7 +643,7 @@ class Chthulu(Player):
                             px = max(left_b, min(right_b, e.rect.centerx))
                             py = max(180, min(self.y_pos + 15, e.rect.centery + 15))
                             pool_positions.append((px, py))
-                        target_count = 7 if len(area_enemies) == 1 else 10
+                        target_count = single_pools if len(area_enemies) == 1 else max_pools
                         idx = 0
                         while len(pool_positions) < target_count:
                             anchor = area_enemies[idx % len(area_enemies)]
@@ -579,14 +658,14 @@ class Chthulu(Player):
                             x=px,
                             y=py,
                             frames=self.atk2,
-                            frame_duration=100,  # 55 frames * 100ms = 5.5s
+                            frame_duration=cfg["sp_atk2_duration_ms"] / max(1, len(self.atk2)),
                             repeat_animation=1,
                             dmg=self.sp_atk2_damage[0],
                             final_dmg=self.sp_atk2_damage[1],
                             who_attacks=self,
                             who_attacked=self.enemy,
                             sound=(p_i == 0, self.atk3_sound, None, None),
-                            stop_movement=(True, 3, 2, 0.3),
+                            stop_movement=(True, 3, 2, cfg["atk2_slow_speed_mult"]),
                             damage_group_id=sp_s2_dmg_grp,
                             damage_group_mode='first_sprite',
                             slow_group_id=sp_s2_slow_grp,
@@ -597,6 +676,7 @@ class Chthulu(Player):
                     self.modify_current_state(running=False, animation="attacking2", ani_index="player_atk2", ani_index_flipped="player_atk2")
 
         elif self.is_pressing(hotkey3) and not self.is_busy_attacking():
+            cfg = self.HERO_CONFIG
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 2):
                     attack_display.add(Attack_Display(
@@ -630,7 +710,7 @@ class Chthulu(Player):
                                 'stop_movement': (True, 4, 1),
                             },
                             'interval': 500,
-                            'repeat_count': 10,
+                            'repeat_count': int(cfg["atk3_cloud_count"]),
                             'use_attack_pos': True,
                         },
                     ))
@@ -670,7 +750,7 @@ class Chthulu(Player):
                                 'stop_movement': (True, 4, 1),
                             },
                             'interval': 300,
-                            'repeat_count': 20,
+                            'repeat_count': int(cfg["sp_atk3_cloud_count"]),
                             'use_attack_pos': True,
                         },
                     ))
@@ -678,16 +758,19 @@ class Chthulu(Player):
                     self.reset_skill_cooldown(self.attacks_special, 2, current_time)
 
         elif self.is_pressing(hotkey4) and not self.is_busy_attacking():
+            cfg = self.HERO_CONFIG
+            _w_mult = cfg["atk4_windup_slow_mult"]
+            _b_mult = cfg["atk4_blast_slow_mult"]
             if self.is_in_basic_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks, 3):
                     ult_slow_grp = f"ch_s4_slow_{id(self)}_{current_time}"
-                    self_cost = 10.0 * (1.0 + getattr(self, 'spell_power', 0.0))
+                    self_cost = cfg["sp_self_hp_cost"] * (1.0 + getattr(self, 'spell_power', 0.0))
                     self.take_damage(self_cost, damage_source='self_cost')
                     for frames, dur, pos, delay, hb_scale, is_moving, dmg_tuple, slow_cfg in [
-                        (self.sp, 30, (0, 10), (False, 0), (0.55, 0.5), False, self.sp_damage, (True, 3, 1, 0.70)),
+                        (self.sp, 30, (0, 10), (False, 0), (0.55, 0.5), False, self.sp_damage, (True, 3, 1, _w_mult)),
                         (self.sp3, 120, (0, 10), (True, 700), (0.4, 0.4), False, self.sp_atk1_damage, (False, 1, 2)),
-                        (self.sp1, 50, (0, 10), (True, 780), (0.4, 0.5), True, self.sp_damage_2nd, (True, 3, 2, 0.55)),
-                        (self.sp2, 120, (0, -80), (True, 980), (0.4, 0.6), False, self.sp_damage_3rd, (True, 3, 2, 0.55)),
+                        (self.sp1, 50, (0, 10), (True, 780), (0.4, 0.5), True, self.sp_damage_2nd, (True, 3, 2, _b_mult)),
+                        (self.sp2, 120, (0, -80), (True, 980), (0.4, 0.6), False, self.sp_damage_3rd, (True, 3, 2, _b_mult)),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', pos[0], True),
@@ -717,13 +800,13 @@ class Chthulu(Player):
             elif self.is_in_special_mode() and not self.is_jumping():
                 if self.is_skill_ready(self.attacks_special, 3):
                     ult_slow_grp = f"ch_sp_s4_slow_{id(self)}_{current_time}"
-                    self_cost = 15.0 * (1.0 + getattr(self, 'spell_power', 0.0))
+                    self_cost = cfg["sp_ult_self_hp_cost"] * (1.0 + getattr(self, 'spell_power', 0.0))
                     self.take_damage(self_cost, damage_source='self_cost')
                     for frames, dur, pos, delay, hb_scale, is_moving, dmg_tuple, slow_cfg in [
-                        (self.sp, 30, (0, 10), (False, 0), (0.55, 0.5), False, self.sp_damage, (True, 3, 1, 0.70)),
+                        (self.sp, 30, (0, 10), (False, 0), (0.55, 0.5), False, self.sp_damage, (True, 3, 1, _w_mult)),
                         (self.sp3, 120, (0, 10), (True, 700), (0.4, 0.4), False, self.sp_atk4_damage, (False, 1, 2)),
-                        (self.sp1, 50, (0, 10), (True, 780), (0.4, 0.5), True, self.sp_atk4_damage_2nd, (True, 3, 2, 0.55)),
-                        (self.sp2, 120, (0, -80), (True, 980), (0.4, 0.6), False, self.special_sp_damage1, (True, 3, 2, 0.55)),
+                        (self.sp1, 50, (0, 10), (True, 780), (0.4, 0.5), True, self.sp_atk4_damage_2nd, (True, 3, 2, _b_mult)),
+                        (self.sp2, 120, (0, -80), (True, 980), (0.4, 0.6), False, self.special_sp_damage1, (True, 3, 2, _b_mult)),
                     ]:
                         attack_display.add(Attack_Display(
                             x=self.attack_position(self.rect, 'x', pos[0], True),

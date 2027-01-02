@@ -18,22 +18,95 @@ from global_vars import (
 
 
 class Forest_Ranger(Player):
-    # Class-level attribute for hero display data (used by player_selector hover tooltip)
-    HERO_DISPLAY_DATA = {
+    # =========================================================================
+    #  HERO CONFIG — Edit ANY stat, trait, cost, cooldown, damage, Haste, or
+    #  CC setting here! Gameplay, Hero Select, and tooltips auto-sync.
+    # =========================================================================
+    HERO_CONFIG = {
+        # --- Base Attributes & Chassis ---
         "str": 34,
         "int": 52,
         "agi": 30,
+        "base_hp_regen": 0.0,
+        "base_mana_regen": 5.2,
         "base_atk": 0.5,
-        "atk_time": 1700,
-        "atk_spd_mod": 1.1,
-        "atk_spd": 120,
-        "hp_regen": 0.0,
-        "mana_regen": 5.2,
-        "move_speed": 2.53,
+        "base_atk_speed": 120,           # Trait: +20% base AS (120 vs 100)
+        "base_atk_time_ms": 1700,
+        "base_anim_speed": 100,
+        "min_anim_speed": 10,
+        "atk_speed_mod": 1.1,
+        "move_speed_mult": 1.15,         # multiplied by RUNNING_SPEED (2.2 -> 2.53)
+        "special_speed_bonus": 0.15,     # +15% move speed while Special mode is active
+        # --- Trait: Lifesteal & Mana as Damage ---
+        "lifesteal_trait": 0.10,         # 10% Lifesteal
+        "mana_refund_mult": 2,           # 200% Mana gained from skill damage vs heroes
+        "basic_atk_mana_refund_ratio": 0.5,  # 50% reduction on basic attacks (100% mana as dmg)
+        "non_hero_mana_refund_scale": 0.25,  # 25% effectiveness vs non-hero units
+        # --- Mana Costs (Basic / Special) ---
+        "atk1_mana_cost": 125,
+        "atk2_mana_cost": 100,
+        "atk3_mana_cost": 170,
+        "sp_mana_cost": 220,
+        "sp_atk3_mana_cost": 200,
+        "sp_atk4_mana_cost": 250,
+        # --- Cooldowns (ms, Basic / Special) ---
+        "atk1_cooldown": 22000,
+        "atk2_cooldown": 7500,
+        "atk3_cooldown": 13000,
+        "sp_cooldown": 34000,
+        "sp_atk3_cooldown": 20000,
+        "sp_atk4_cooldown": 52000,
+        # --- Skill Damages ---
+        "atk2_dmg": 10,                  # + atk2_final_dmg (2) = 12.0 Magic Arrow
+        "atk2_final_dmg": 2,
+        "atk3_dmg": 15,                  # + atk3_final_dmg (5) = 20.0 Arrow Volley
+        "atk3_final_dmg": 5,
+        "atk4_dmg": 36,                  # Powershot (+ 36/5 final = 43.2 total)
+        "sp_atk2_dmg": 10,               # Special S2 arrow damage (+ 5 poison = 15.0)
+        "sp_atk2_poison_dmg": 5,
+        "sp_atk3_dmg": 25,               # Special S3 Raining Arrow
+        "sp_atk4_dmg": 70,               # Special S4 Death Beam
+        # --- Haste, Arrows & CC Durations ---
+        "arrow_stuck_duration_ms": 5000,
+        "haste_duration_ms": 8000,
+        "haste_attack_speed": 150,       # Basic S1 Haste AS bonus
+        "sp_haste_attack_speed": 180,    # Special S1 Haste AS bonus
+        "haste_move_speed_mult": 1.4,    # Basic S1 Haste MS multiplier (+40%)
+        "sp_haste_move_speed_mult": 1.5, # Special S1 Haste MS multiplier (+50%)
+        "arrow_volley_offsets": [100, 250, 400],
+        "root_duration_atk2_ms": 1500,
+        "root_duration_atk3_ms": 2000,
+        "root_duration_sp_atk3_ms": 2000,
+        "poison_duration_1_ms": 1000,
+        "poison_duration_2_ms": 2000,
+        "poison_slow_1": 0.2,            # 0.2 = 20% speed remaining (80% slow)
+        "poison_slow_2": 0.5,            # 0.5 = 50% speed remaining (50% slow)
+        # --- Skill I-Frames ---
+        "iframes": {
+            "attacking1": True,
+            "attacking2": False,
+            "attacking3": False,
+            "sp_attacking": True,
+        },
+    }
+
+    # Auto-synced for Hero Select hover tooltip (edit HERO_CONFIG above!)
+    HERO_DISPLAY_DATA = {
+        "str": HERO_CONFIG["str"],
+        "int": HERO_CONFIG["int"],
+        "agi": HERO_CONFIG["agi"],
+        "base_atk": HERO_CONFIG["base_atk"],
+        "atk_time": HERO_CONFIG["base_atk_time_ms"],
+        "atk_spd_mod": HERO_CONFIG["atk_speed_mod"],
+        "atk_spd": HERO_CONFIG["base_atk_speed"],
+        "hp_regen": HERO_CONFIG["base_hp_regen"],
+        "mana_regen": HERO_CONFIG["base_mana_regen"],
+        "move_speed": round(RUNNING_SPEED * HERO_CONFIG["move_speed_mult"], 2),
     }
 
     def __init__(self, player_type, enemy):
         super().__init__(player_type, enemy)
+        cfg = self.HERO_CONFIG
         # ----- Core -----
         self.player_type = player_type
         self.name = "Forest Ranger"
@@ -44,42 +117,41 @@ class Forest_Ranger(Player):
         self.height = 20
         self.char_size = DEFAULT_CHAR_SIZE_2
 
-        # ----- Hero Specifications -----
-        # Stats
-        self.strength = 34
-        self.intelligence = 52
-        self.agility = 30
+        # ----- Hero Specifications (populated from HERO_CONFIG) -----
+        self.strength = cfg["str"]
+        self.intelligence = cfg["int"]
+        self.agility = cfg["agi"]
 
-        self.base_health_regen = 0.0
-        self.base_mana_regen = 5.2
-        self.base_attack_damage = 0.5
+        self.base_health_regen = cfg["base_hp_regen"]
+        self.base_mana_regen = cfg["base_mana_regen"]
+        self.base_attack_damage = cfg["base_atk"]
 
-        self.base_attack_speed = 120
-        self.base_attack_time = 1700
+        self.base_attack_speed = cfg["base_atk_speed"]
+        self.base_attack_time = cfg["base_atk_time_ms"]
 
-        self.base_animation_speed = 100
-        self.min_animation_speed = 10
-        self.attack_speed_modifier = 1.1
+        self.base_animation_speed = cfg["base_anim_speed"]
+        self.min_animation_speed = cfg["min_anim_speed"]
+        self.attack_speed_modifier = cfg["atk_speed_mod"]
 
         # Costs & Cooldowns
-        self.atk1_mana_cost = 125
-        self.atk2_mana_cost = 100
-        self.atk3_mana_cost = 170
-        self.sp_mana_cost = 220
-        self.atk3_mana_cost_for_special = 200
-        self.sp_mana_cost_for_special = 250
+        self.atk1_mana_cost = cfg["atk1_mana_cost"]
+        self.atk2_mana_cost = cfg["atk2_mana_cost"]
+        self.atk3_mana_cost = cfg["atk3_mana_cost"]
+        self.sp_mana_cost = cfg["sp_mana_cost"]
+        self.atk3_mana_cost_for_special = cfg["sp_atk3_mana_cost"]
+        self.sp_mana_cost_for_special = cfg["sp_atk4_mana_cost"]
 
         self.sp_atk1_mana_cost = self.atk1_mana_cost
         self.sp_atk2_mana_cost = self.atk2_mana_cost
         self.sp_atk3_mana_cost = self.atk3_mana_cost_for_special
         self.sp_atk4_mana_cost = self.sp_mana_cost_for_special
 
-        self.atk1_cooldown = 22000
-        self.atk2_cooldown = 7500
-        self.atk3_cooldown = 13000
-        self.sp_cooldown = 34000
-        self.sp_cooldown_for_special = 52000
-        self.atk3_cooldown_for_special = 20000
+        self.atk1_cooldown = cfg["atk1_cooldown"]
+        self.atk2_cooldown = cfg["atk2_cooldown"]
+        self.atk3_cooldown = cfg["atk3_cooldown"]
+        self.sp_cooldown = cfg["sp_cooldown"]
+        self.sp_cooldown_for_special = cfg["sp_atk4_cooldown"]
+        self.atk3_cooldown_for_special = cfg["sp_atk3_cooldown"]
 
         self.special_atk1_cooldown = self.atk1_cooldown
         self.special_atk2_cooldown = self.atk2_cooldown
@@ -87,33 +159,33 @@ class Forest_Ranger(Player):
         self.special_atk4_cooldown = self.sp_cooldown_for_special
 
         # Projectile & Skill Settings
-        self.arrow_stuck_duration = 5000
+        self.arrow_stuck_duration = cfg["arrow_stuck_duration_ms"]
 
-        self.haste_duration = 8000
-        self.haste_attack_speed = 150
-        self.special_haste_attack_speed = 180
+        self.haste_duration = cfg["haste_duration_ms"]
+        self.haste_attack_speed = cfg["haste_attack_speed"]
+        self.special_haste_attack_speed = cfg["sp_haste_attack_speed"]
         self.frame_duration_divider = 2
-        self.haste_move_speed = 1.4
-        self.special_haste_move_speed = 1.5
+        self.haste_move_speed = cfg["haste_move_speed_mult"]
+        self.special_haste_move_speed = cfg["sp_haste_move_speed_mult"]
 
-        self.arrow_volley_offset = [100, 250, 400]
-        self.root_duration_atk2 = 1500
-        self.root_duration_atk3 = 2000
-        self.poison_duration_1 = 1000
-        self.poison_duration_2 = 2000
-        self.poison_slow_1 = 0.2
-        self.poison_slow_2 = 0.5
-        self.root_duration_sp_atk3 = 2000
+        self.arrow_volley_offset = list(cfg["arrow_volley_offsets"])
+        self.root_duration_atk2 = cfg["root_duration_atk2_ms"]
+        self.root_duration_atk3 = cfg["root_duration_atk3_ms"]
+        self.poison_duration_1 = cfg["poison_duration_1_ms"]
+        self.poison_duration_2 = cfg["poison_duration_2_ms"]
+        self.poison_slow_1 = cfg["poison_slow_1"]
+        self.poison_slow_2 = cfg["poison_slow_2"]
+        self.root_duration_sp_atk3 = cfg["root_duration_sp_atk3_ms"]
 
-        self.mana_refund_multiplier = 2
-        self.attack_mana_refund_reduction = 0.5
-        self.non_hero_mana_refund_scale = 0.25  # 25% effectiveness vs non-hero units (50% skills / 25% basic)
+        self.mana_refund_multiplier = cfg["mana_refund_mult"]
+        self.attack_mana_refund_reduction = cfg["basic_atk_mana_refund_ratio"]
+        self.non_hero_mana_refund_scale = cfg["non_hero_mana_refund_scale"]
 
         # Damage Setup
         self.raw_atk1_dmg = 0
-        self.raw_atk2_dmg = 10
-        self.raw_atk3_dmg = 15
-        self.raw_atk4_dmg = 36
+        self.raw_atk2_dmg = cfg["atk2_dmg"]
+        self.raw_atk3_dmg = cfg["atk3_dmg"]
+        self.raw_atk4_dmg = cfg["atk4_dmg"]
 
         self.atk1_ani_count = 45
         self.atk2_ani_count = 8
@@ -121,10 +193,10 @@ class Forest_Ranger(Player):
         self.atk4_ani_count = 5
 
         self.raw_sp_atk1_dmg = 0
-        self.raw_sp_atk2_dmg = 10
-        self.raw_sp_atk2_dmg_2nd = 5
-        self.raw_sp_atk3_dmg = 25
-        self.raw_sp_atk4_dmg = 70
+        self.raw_sp_atk2_dmg = cfg["sp_atk2_dmg"]
+        self.raw_sp_atk2_dmg_2nd = cfg["sp_atk2_poison_dmg"]
+        self.raw_sp_atk3_dmg = cfg["sp_atk3_dmg"]
+        self.raw_sp_atk4_dmg = cfg["sp_atk4_dmg"]
 
         self.sp_atk1_ani_count = 45
         self.sp_atk2_ani_count = 8
@@ -133,8 +205,8 @@ class Forest_Ranger(Player):
         self.sp_atk4_ani_count = 30
 
         self.atk1_damage = (self.raw_atk1_dmg, 0)
-        self.atk2_damage = (self.raw_atk2_dmg / self.atk2_ani_count, 2)
-        self.atk3_damage = (self.raw_atk3_dmg / self.atk3_ani_count, 5)
+        self.atk2_damage = (self.raw_atk2_dmg / self.atk2_ani_count, cfg["atk2_final_dmg"])
+        self.atk3_damage = (self.raw_atk3_dmg / self.atk3_ani_count, cfg["atk3_final_dmg"])
         self.sp_damage = (self.raw_atk4_dmg / self.atk4_ani_count, self.raw_atk4_dmg / self.atk4_ani_count)
 
         self.sp_atk2_damage_2nd = (self.raw_sp_atk2_dmg_2nd / self.sp_atk2_ani_count, 0)
@@ -298,10 +370,10 @@ class Forest_Ranger(Player):
         self.basic_attack_cooldown = self.calculate_basic_attack_interval()
         self.basic_attack_animation_speed = self.calculate_attack_animation_speed()
 
-        # Trait: +20% base attack speed (base_attack_speed=120), +10% lifesteal
-        self.lifesteal = 0.10
+        # Trait: +20% base attack speed, +10% lifesteal
+        self.lifesteal = cfg["lifesteal_trait"]
 
-        self.speed = RUNNING_SPEED * 1.15  # speed_modifier: 0.15
+        self.speed = RUNNING_SPEED * cfg["move_speed_mult"]
         self.default_speed = self.speed
 
         self.hp_regen_rate = DEFAULT_HEALTH_REGENERATION
@@ -491,12 +563,7 @@ class Forest_Ranger(Player):
             ),
         ]
 
-        self.skill_iframes_config = {
-            'attacking1': True,
-            'attacking2': False,
-            'attacking3': False,
-            'sp_attacking': True,
-        }
+        self.skill_iframes_config = dict(cfg["iframes"])
 
     def atk2_animation(self, animation_speed=0):
         if self.facing_right:
@@ -585,7 +652,7 @@ class Forest_Ranger(Player):
             self.player_movement(
                 right_hotkey, left_hotkey, jump_hotkey, current_time,
                 speed_modifier=0,
-                special_active_speed=0.15,
+                special_active_speed=self.HERO_CONFIG["special_speed_bonus"],
                 jump_force=self.jump_force,
                 jump_force_modifier=0.05,
             )

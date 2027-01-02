@@ -82,14 +82,16 @@ def load_player_profile(
     return None, 0
 
 
-def _ema_profile_entry(entry: Optional[Dict], new_vec9: np.ndarray, alpha: float = 0.25) -> Dict:
+def _ema_profile_entry(entry: Optional[Dict], new_vec9: np.ndarray, alpha: Optional[float] = None) -> Dict:
     matches = int(entry.get("matches", 0) or 0) if isinstance(entry, dict) else 0
     old_raw = entry.get("vec") if isinstance(entry, dict) else None
     if matches <= 0 or not isinstance(old_raw, list) or len(old_raw) != 9:
         blended = new_vec9.copy()
     else:
+        # Adapt quickly on the first 3 matches, then smooth steadily as history grows
+        use_alpha = float(alpha) if alpha is not None else (0.40 if matches < 3 else 0.28)
         old_vec = np.clip(np.array(old_raw, dtype=np.float32), 0.0, 1.0)
-        blended = np.clip((1.0 - alpha) * old_vec + alpha * new_vec9, 0.0, 1.0)
+        blended = np.clip((1.0 - use_alpha) * old_vec + use_alpha * new_vec9, 0.0, 1.0)
     return {"vec": [round(float(x), 5) for x in blended], "matches": matches + 1}
 
 
@@ -101,7 +103,7 @@ def update_player_profile(
     profile_path: Optional[str] = None,
 ) -> Optional[Dict]:
     """
-    Update persistent player habit profile with EMA (alpha=0.25) when enough samples exist.
+    Update persistent player habit profile with adaptive EMA when enough samples exist.
     Writes atomically via a temp file replace when `save=True`.
     """
     if int(samples) < 12 or habit_vec is None or len(habit_vec) < 9:
@@ -111,10 +113,10 @@ def update_player_profile(
     data = _read_profile_file(path)
     vec9 = np.clip(np.asarray(habit_vec[:9], dtype=np.float32), 0.0, 1.0)
 
-    data["global"] = _ema_profile_entry(data.get("global"), vec9, alpha=0.25)
+    data["global"] = _ema_profile_entry(data.get("global"), vec9)
     per_hero = data.setdefault("per_hero", {})
     if player_hero:
-        per_hero[player_hero] = _ema_profile_entry(per_hero.get(player_hero), vec9, alpha=0.25)
+        per_hero[player_hero] = _ema_profile_entry(per_hero.get(player_hero), vec9)
 
     if save:
         parent = os.path.dirname(path)
@@ -157,8 +159,13 @@ class OpponentBehaviorTracker:
         if use_saved_profile:
             saved, matches = load_player_profile(player_hero=player_hero, profile_path=self.profile_path)
             if saved is not None:
-                self.vec[:9] = np.clip(0.50 * saved[:9] + 0.50 * self.vec[:9], 0.0, 1.0).astype(np.float32)
-                self._prior_conf = float(min(0.35, 0.12 * max(0, int(matches))))
+                m_cnt = max(1, int(matches))
+                # Ramp trust in saved profile from 55% (1 match) up to 85% (4+ matches)
+                saved_weight = float(min(0.85, 0.45 + 0.10 * m_cnt))
+                self.vec[:9] = np.clip(
+                    saved_weight * saved[:9] + (1.0 - saved_weight) * self.vec[:9], 0.0, 1.0
+                ).astype(np.float32)
+                self._prior_conf = float(min(0.75, 0.20 * m_cnt))
                 self.vec[9] = self._prior_conf
 
     def observe(self, bot, target, arena_w: float = 1280.0) -> np.ndarray:

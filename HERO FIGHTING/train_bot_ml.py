@@ -558,6 +558,9 @@ def _resolve_workers(requested: int, default_multi: bool) -> int:
 def main():
     parser = argparse.ArgumentParser(description="Train and evaluate HERO FIGHTING ML Bot AI & Counter-Itemizer.")
     parser.add_argument("--hero", type=str, default=None, help="Train a specific hero (e.g. Fire_Wizard).")
+    parser.add_argument("--shadow-spar", type=str, default=None, help="Spar a bot hero locally against your cloned human hero policy (e.g. --shadow-spar Chthulu).")
+    parser.add_argument("--vs-human-hero", type=str, default="Wind_Hashashin", help="Human hero clone to spar against when using --shadow-spar.")
+    parser.add_argument("--spar-matches", type=int, default=24, help="Simulated matches for --shadow-spar.")
     parser.add_argument("--all", action="store_true", help="Train all 9 heroes and the ML Counter-Itemizer.")
     parser.add_argument("--train-items", action="store_true", help="Train the ML Counter-Itemizer on real matches.")
     parser.add_argument("--eval", action="store_true", help="Evaluate all 9 trained hero bots vs legacy bots.")
@@ -604,6 +607,20 @@ def main():
             f"itemizer_net={summary['itemizer_net_updated']}, "
             f"itemizer_stat_keys={summary['itemizer_stats_keys_updated']} "
             f"(backup: {summary['backup_dir']})"
+        )
+
+    if args.shadow_spar:
+        did_any = True
+        from bot_ml.shadow_sparring import run_shadow_sparring
+        print(f"=== Shadow Sparring {args.shadow_spar} vs Cloned Human {args.vs_human_hero} ===")
+        run_shadow_sparring(
+            bot_hero=args.shadow_spar,
+            human_hero=args.vs_human_hero,
+            matches=args.spar_matches,
+            batch_matches=args.batch_matches,
+            max_frames=args.max_frames,
+            seed=args.seed,
+            save_local=True,
         )
 
     if args.hero:

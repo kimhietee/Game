@@ -336,6 +336,11 @@ def run_simulated_match(
     seed: Optional[int] = None,
     p1_teacher_style: str = "balanced",
     p2_teacher_style: str = "balanced",
+    p1_seed_profile_hero: Optional[str] = None,
+    p2_seed_profile_hero: Optional[str] = None,
+    profile_path: Optional[str] = None,
+    p1_use_habit_bias: bool = False,
+    p2_use_habit_bias: bool = False,
 ) -> Dict:
     """
     Run one complete headless match in the exact HERO FIGHTING combat engine.
@@ -407,6 +412,9 @@ def run_simulated_match(
                 rng=np_rng1,
                 teacher_style=p1_teacher_style,
                 is_simulated=True,
+                profile_path=profile_path,
+                use_habit_bias=p1_use_habit_bias,
+                seed_profile_hero=p1_seed_profile_hero,
             )
             h1.ml_controller = c1
             h1._force_ml_ai = True
@@ -428,6 +436,9 @@ def run_simulated_match(
                 rng=np_rng2,
                 teacher_style=p2_teacher_style,
                 is_simulated=True,
+                profile_path=profile_path,
+                use_habit_bias=p2_use_habit_bias,
+                seed_profile_hero=p2_seed_profile_hero,
             )
             h2.ml_controller = c2
             h2._force_ml_ai = True

@@ -35,6 +35,8 @@ from bot_ml.hero_profiles import get_hero_name, get_hero_skill_meta, item_names_
 from bot_ml.itemizer import get_itemizer
 from bot_ml.nn import ActorCriticNet, PPOTrainer, compute_gae
 from bot_ml.player_profiler import HumanGameplayRecorder, OpponentBehaviorTracker, update_player_profile
+from bot_ml.replay_buffer import HumanBCReplayBuffer, OnlineReplayBuffer
+from bot_ml.tactical_reflex import compute_habit_counter_bias, maybe_trigger_utility_reflexes
 from bot_ml.tactical_teacher import choose_tactical_action
 
 ACTION_REPEAT = 4  # 60 FPS / 4 = 15 decisions per second (human-like reaction & crisp combos)
@@ -196,7 +198,7 @@ class MLBotController:
         bot,
         net: Optional[ActorCriticNet] = None,
         deterministic: bool = False,
-        temperature: float = 0.40,
+        temperature: float = 0.18,
         record_trajectory: bool = True,
         action_repeat: int = ACTION_REPEAT,
         policy_mode: str = "ml",
@@ -204,6 +206,9 @@ class MLBotController:
         teacher_style: str = "balanced",
         is_simulated: bool = False,
         profile_path: Optional[str] = None,
+        replay_dir: Optional[str] = None,
+        use_habit_bias: Optional[bool] = None,
+        seed_profile_hero: Optional[str] = None,
     ):
         self.bot = bot
         self.hero_name = get_hero_name(bot)
@@ -222,10 +227,19 @@ class MLBotController:
         self.teacher_style = str(teacher_style)
         self.is_simulated = bool(is_simulated)
         self._profile_path = profile_path
+        self._replay_dir = replay_dir
+        # Live Single Player bots exploit habit-counter logit bias by default;
+        # offline simulated training keeps pure network logits unless explicitly enabled.
+        self.use_habit_bias = (not self.is_simulated) if use_habit_bias is None else bool(use_habit_bias)
+        self._seed_profile_hero = get_hero_name(seed_profile_hero) if seed_profile_hero else None
 
-        self.habit_tracker = OpponentBehaviorTracker(use_saved_profile=False, profile_path=profile_path)
+        self.habit_tracker = OpponentBehaviorTracker(
+            use_saved_profile=bool(self._seed_profile_hero),
+            player_hero=self._seed_profile_hero,
+            profile_path=profile_path,
+        )
         self.human_recorder = HumanGameplayRecorder()
-        self._profile_seeded_for: Optional[str] = None
+        self._profile_seeded_for: Optional[str] = self._seed_profile_hero
 
         self._last_frame_id = -1
         self._hold_counter = 0
@@ -252,8 +266,11 @@ class MLBotController:
         self._prev_snap = None
         self._dev_tainted = False
         self._match_learned = False
-        self._profile_seeded_for = None
-        self.habit_tracker.reset(use_saved_profile=False)
+        self._profile_seeded_for = self._seed_profile_hero
+        self.habit_tracker.reset(
+            use_saved_profile=bool(self._seed_profile_hero),
+            player_hero=self._seed_profile_hero,
+        )
         self.human_recorder.reset()
         self.traj_obs.clear()
         self.traj_actions.clear()
@@ -350,6 +367,15 @@ class MLBotController:
             else:
                 self.traj_rewards[-1] += step_r
 
+        # Trigger optional Universal Dash / Active Item reflexes when enabled in game settings
+        maybe_trigger_utility_reflexes(
+            self.bot,
+            target,
+            aux,
+            habit_vec=self.habit_tracker.get_vector(),
+            hero_name=self.hero_name,
+        )
+
         # Forced-no-choice frames (stunned/frozen/mid-animation busy where only IDLE is legal):
         # execute IDLE cleanly WITHOUT diluting the BC/PPO dataset with trivial IDLE transitions.
         if float(np.sum(mask > 0.5)) <= 1.0:
@@ -368,12 +394,25 @@ class MLBotController:
             log_prob = 0.0
             value = 0.0
         elif self.model_trained or int(self.net.metadata.get("bc_updates", 0)) > 0 or int(self.net.metadata.get("ppo_updates", 0)) > 0:
+            habit_bias = (
+                compute_habit_counter_bias(
+                    self.bot,
+                    target,
+                    mask,
+                    aux,
+                    habit_vec=self.habit_tracker.get_vector(),
+                    hero_name=self.hero_name,
+                )
+                if self.use_habit_bias
+                else None
+            )
             action, log_prob, value, _probs = self.net.act(
                 obs,
                 mask=mask,
                 deterministic=self.deterministic,
                 temperature=self.temperature,
                 rng=self.rng,
+                logit_bias=habit_bias,
             )
         else:
             # Untrained cold fallback: use tactical teacher while still recording obs/log_prob so it learns!
@@ -453,19 +492,34 @@ class MLBotController:
         metrics: Dict[str, float] = {}
 
         if rollout and len(rollout["actions"]) >= 12:
-            trainer = get_combat_trainer(self.hero_name, lr=1.2e-4)
-            # Conservative online update (2 epochs, low LR) prevents overfitting to one match
+            trainer = get_combat_trainer(self.hero_name, lr=2.2e-4)
+            # Combine the latest match with recent human matches from the rolling replay buffer
+            # (only load/save disk replay when `save=True` or an explicit `replay_dir` was given)
+            use_disk_replay = bool(save or self._replay_dir is not None)
+            if use_disk_replay:
+                replay_buf = OnlineReplayBuffer(self.hero_name, replay_dir=self._replay_dir).load()
+                replay_buf.add_episode(rollout)
+                if save:
+                    try:
+                        replay_buf.save()
+                    except Exception as exc:
+                        print(f"[MLBot] Warning: failed to save PPO replay for {self.hero_name}: {exc}")
+                train_batch = replay_buf.build_training_batch(net=self.net, recency_decay=0.85)
+            else:
+                train_batch = dict(rollout)
+                train_batch["num_episodes"] = 1
+
             ppo_stats = trainer.ppo_update(
-                obs=rollout["obs"],
-                actions=rollout["actions"],
-                old_log_probs=rollout["log_probs"],
-                returns=rollout["returns"],
-                advantages=rollout["advantages"],
-                masks=rollout["masks"],
-                epochs=2,
+                obs=train_batch["obs"],
+                actions=train_batch["actions"],
+                old_log_probs=train_batch["log_probs"],
+                returns=train_batch["returns"],
+                advantages=train_batch["advantages"],
+                masks=train_batch["masks"],
+                epochs=4,
                 batch_size=64,
-                lr=1.0e-4,
-                target_kl=0.02,
+                lr=2.2e-4,
+                target_kl=0.035,
                 rng=self.rng,
             )
             self.net.metadata["online_matches"] = int(self.net.metadata.get("online_matches", 0)) + 1
@@ -474,6 +528,8 @@ class MLBotController:
                 self.net.metadata["online_wins"] = int(self.net.metadata.get("online_wins", 0)) + 1
             self.model_trained = True
             metrics.update(ppo_stats)
+            metrics["replay_episodes"] = float(train_batch.get("num_episodes", 1))
+            metrics["replay_steps"] = float(len(train_batch["actions"]))
 
             if save:
                 try:
@@ -521,16 +577,30 @@ class MLBotController:
             if human_ds is not None and human_played_well:
                 try:
                     opp_net, _ = get_combat_model(opp_hero_name)
-                    opp_trainer = get_combat_trainer(opp_hero_name, lr=6e-5)
-                    imitation_epochs = 2 if (not bot_won) else 1
+                    opp_trainer = get_combat_trainer(opp_hero_name, lr=1.5e-4)
+                    use_disk_replay = bool(save or self._replay_dir is not None)
+                    if use_disk_replay:
+                        bc_buf = HumanBCReplayBuffer(opp_hero_name, replay_dir=self._replay_dir).load()
+                        bc_buf.add_episode(human_ds)
+                        if save:
+                            try:
+                                bc_buf.save()
+                            except Exception as exc:
+                                print(f"[MLBot] Warning: failed to save Human BC replay for {opp_hero_name}: {exc}")
+                        bc_ds = bc_buf.build_dataset() or human_ds
+                    else:
+                        bc_ds = human_ds
+
+                    imitation_epochs = 3 if (not bot_won) else 2
                     bc_stats = opp_trainer.bc_update(
-                        obs=human_ds["obs"],
-                        actions=human_ds["actions"],
-                        masks=human_ds["masks"],
+                        obs=bc_ds["obs"],
+                        actions=bc_ds["actions"],
+                        masks=bc_ds["masks"],
                         epochs=imitation_epochs,
                         batch_size=64,
-                        lr=6e-5,
-                        label_smoothing=0.08,
+                        lr=1.5e-4,
+                        label_smoothing=0.06,
+                        class_balance=True,
                         rng=self.rng,
                     )
                     opp_net.metadata["human_imitation_matches"] = int(opp_net.metadata.get("human_imitation_matches", 0)) + 1
@@ -538,7 +608,7 @@ class MLBotController:
                     if save:
                         opp_net.save(combat_model_path(opp_hero_name, local=True))
                     metrics["human_bc_loss"] = float(bc_stats["bc_loss"])
-                    metrics["human_bc_steps"] = float(len(human_ds["actions"]))
+                    metrics["human_bc_steps"] = float(len(bc_ds["actions"]))
                 except Exception as exc:
                     print(f"[MLBot] Warning: human imitation update failed for {opp_hero_name}: {exc}")
 

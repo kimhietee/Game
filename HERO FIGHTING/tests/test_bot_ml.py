@@ -675,6 +675,222 @@ class MLBotTests(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_09_replay_buffer_habit_counter_reflexes_and_shadow_spar(self):
+        from bot_ml.features import (
+            ACTION_ADVANCE,
+            ACTION_BASIC_ATTACK,
+            ACTION_IDLE,
+            ACTION_JUMP_UP,
+            ACTION_RETREAT,
+            ACTION_SKILL1,
+            ACTION_SKILL2,
+            ACTION_SKILL4,
+        )
+        from bot_ml.player_profiler import OpponentBehaviorTracker, update_player_profile
+        from bot_ml.replay_buffer import HumanBCReplayBuffer, OnlineReplayBuffer
+        from bot_ml.shadow_sparring import run_shadow_sparring
+        from bot_ml.tactical_reflex import compute_habit_counter_bias, maybe_trigger_utility_reflexes
+
+        rng = np.random.default_rng(2026)
+
+        # 1. OnlineReplayBuffer & HumanBCReplayBuffer persistence + log-prob refresh
+        with tempfile.TemporaryDirectory() as tmpdir:
+            net = ActorCriticNet(OBS_DIM, ACTION_DIM, hidden1=64, hidden2=64, seed=19)
+            buf = OnlineReplayBuffer("Chthulu", max_episodes=3, max_steps=500, replay_dir=tmpdir)
+            for ep_i in range(4):
+                n = 24
+                obs = rng.standard_normal((n, OBS_DIM)).astype(np.float32)
+                masks = np.ones((n, ACTION_DIM), dtype=np.float32)
+                acts = rng.integers(0, ACTION_DIM, size=n, dtype=np.int64)
+                lps = net.action_log_probs(obs, acts, masks)
+                buf.add_episode(
+                    {
+                        "obs": obs,
+                        "actions": acts,
+                        "log_probs": lps,
+                        "returns": np.ones((n,), dtype=np.float32),
+                        "advantages": np.full((n,), 1.0, dtype=np.float32),
+                        "masks": masks,
+                    }
+                )
+            buf.save()
+            buf2 = OnlineReplayBuffer("Chthulu", max_episodes=3, max_steps=500, replay_dir=tmpdir).load()
+            self.assertEqual(len(buf2.episodes), 3)  # Capped at max_episodes=3
+            batch = buf2.build_training_batch(net=net, recency_decay=0.85)
+            self.assertEqual(batch["num_episodes"], 3)
+            self.assertEqual(len(batch["actions"]), 72)
+            # Oldest episode advantage decayed by 0.85^2, newest stays 1.0
+            self.assertAlmostEqual(float(batch["advantages"][0]), 0.85 ** 2, places=4)
+            self.assertAlmostEqual(float(batch["advantages"][-1]), 1.0, places=4)
+
+            bc_buf = HumanBCReplayBuffer("Wind_Hashashin", max_episodes=2, replay_dir=tmpdir)
+            for _ in range(3):
+                n = 20
+                bc_buf.add_episode(
+                    {
+                        "obs": rng.standard_normal((n, OBS_DIM)).astype(np.float32),
+                        "actions": rng.integers(0, ACTION_DIM, size=n, dtype=np.int64),
+                        "masks": np.ones((n, ACTION_DIM), dtype=np.float32),
+                    }
+                )
+            bc_buf.save()
+            bc_loaded = HumanBCReplayBuffer("Wind_Hashashin", max_episodes=2, replay_dir=tmpdir).load()
+            ds = bc_loaded.build_dataset()
+            self.assertIsNotNone(ds)
+            self.assertEqual(ds["num_episodes"], 2)
+            self.assertEqual(len(ds["actions"]), 40)
+
+            # 2. Ramped saved-profile trust & confidence in OpponentBehaviorTracker
+            ppath = os.path.join(tmpdir, "prof.json")
+            rush_vec = np.array([0.85, 0.05, 0.10, 0.70, 0.40, 0.12, 0.80, 0.85, 0.10, 1.0], dtype=np.float32)
+            for _ in range(4):
+                update_player_profile("Wind_Hashashin", rush_vec, samples=30, save=True, profile_path=ppath)
+            tracker = OpponentBehaviorTracker(
+                use_saved_profile=True, player_hero="Wind_Hashashin", profile_path=ppath
+            )
+            self.assertGreaterEqual(float(tracker.vec[9]), 0.70)  # High prior confidence after 4 matches
+            self.assertGreater(float(tracker.vec[0]), 0.72)  # Strong blend toward saved approach_rate
+
+            # 3. Habit-counter logit bias adapts cleanly to immune / rush / kiter / threat
+            bcls = bot_ai.create_bot(heroes.Fire_Knight, 2, [])
+            bot = bcls(2, [])
+            opp = heroes.Wind_Hashashin(1, [bot])
+            bot.enemy = [opp]
+            bot.target = opp
+            bot.x_pos = 700.0
+            opp.x_pos = 580.0
+            full_mask = np.ones((ACTION_DIM,), dtype=np.float32)
+
+            # Immune target penalizes offensive skill dump
+            b_imm = compute_habit_counter_bias(
+                bot, opp, full_mask, {"abs_dx": 120.0, "hp_pct": 0.9, "opp_hp_pct": 0.5, "opp_immune": True},
+                habit_vec=rush_vec, hero_name="Fire_Knight",
+            )
+            self.assertLess(float(b_imm[ACTION_SKILL4]), -0.5)
+            self.assertLess(float(b_imm[ACTION_BASIC_ATTACK]), -0.3)
+
+            # High close-aggro rusher boosts CC skill (Fire_Knight S2 = stun) and penalizes IDLE
+            b_rush = compute_habit_counter_bias(
+                bot, opp, full_mask, {"abs_dx": 140.0, "hp_pct": 0.8, "opp_hp_pct": 0.8, "opp_immune": False},
+                habit_vec=rush_vec, hero_name="Fire_Knight",
+            )
+            self.assertGreater(float(b_rush[ACTION_SKILL2]), 0.3)
+            self.assertLess(float(b_rush[ACTION_IDLE]), 0.0)
+
+            # High retreat kiter boosts advance & penalizes retreat
+            kite_vec = np.array([0.05, 0.80, 0.10, 0.30, 0.30, 0.65, 0.20, 0.10, 0.10, 0.90], dtype=np.float32)
+            b_kite = compute_habit_counter_bias(
+                bot, opp, full_mask, {"abs_dx": 320.0, "hp_pct": 0.8, "opp_hp_pct": 0.8, "opp_immune": False},
+                habit_vec=kite_vec, hero_name="Fire_Knight",
+            )
+            self.assertGreater(float(b_kite[ACTION_ADVANCE]), 0.2)
+            self.assertLess(float(b_kite[ACTION_RETREAT]), -0.2)
+
+            # Imminent threat boosts jump dodge; illegal masked actions always stay 0.0
+            part_mask = full_mask.copy()
+            part_mask[ACTION_SKILL1] = 0.0
+            b_thr = compute_habit_counter_bias(
+                bot, opp, part_mask,
+                {"abs_dx": 220.0, "hp_pct": 0.7, "opp_hp_pct": 0.8, "threat": {"imminent": 0.85, "is_zone": 0.0}},
+                habit_vec=rush_vec, hero_name="Fire_Knight",
+            )
+            self.assertGreater(float(b_thr[ACTION_JUMP_UP]), 0.4)
+            self.assertEqual(float(b_thr[ACTION_SKILL1]), 0.0)
+            self.assertTrue(np.all(np.abs(b_thr) <= 1.35 + 1e-5))
+
+            # 4. Universal Dash & Active Item reflexes respect global feature flags
+            prev_dash = getattr(global_vars, "ENABLE_UNIVERSAL_DASH", False)
+            prev_act = getattr(global_vars, "ENABLE_ACTIVE_ITEMS", False)
+            try:
+                class _DummyActiveItem:
+                    category = "active"
+                    name = "Test Shield"
+                    bonus_type = ("temp_hp_increase",)
+                    cooldown = 10.0
+                    last_used = -100.0
+                    def __init__(self):
+                        self.used = 0
+                    def activate(self, hero):
+                        self.used += 1
+                        return True
+
+                dummy_item = _DummyActiveItem()
+                bot.items = [dummy_item]
+                bot.last_universal_dash_time = -999999
+
+                # Disabled -> neither triggers
+                global_vars.ENABLE_UNIVERSAL_DASH = False
+                global_vars.ENABLE_ACTIVE_ITEMS = False
+                trig_off = maybe_trigger_utility_reflexes(
+                    bot, opp, {"abs_dx": 200.0, "hp_pct": 0.35, "opp_hp_pct": 0.8, "threat": {"imminent": 0.90, "is_zone": 0.0}},
+                    habit_vec=rush_vec, hero_name="Fire_Knight",
+                )
+                self.assertFalse(trig_off["dash"])
+                self.assertFalse(trig_off["active_0"])
+                self.assertEqual(dummy_item.used, 0)
+
+                # Enabled -> both dash (dodge imminent threat) and defensive active item (low HP) trigger
+                global_vars.ENABLE_UNIVERSAL_DASH = True
+                global_vars.ENABLE_ACTIVE_ITEMS = True
+                x_before = float(bot.x_pos)
+                trig_on = maybe_trigger_utility_reflexes(
+                    bot, opp, {"abs_dx": 200.0, "hp_pct": 0.35, "opp_hp_pct": 0.8, "threat": {"imminent": 0.90, "is_zone": 0.0}},
+                    habit_vec=rush_vec, hero_name="Fire_Knight",
+                )
+                self.assertTrue(trig_on["dash"])
+                self.assertNotEqual(float(bot.x_pos), x_before)
+                self.assertTrue(trig_on["active_0"])
+                self.assertEqual(dummy_item.used, 1)
+            finally:
+                global_vars.ENABLE_UNIVERSAL_DASH = prev_dash
+                global_vars.ENABLE_ACTIVE_ITEMS = prev_act
+
+            # 5. Controller multi-match replay buffer integration in isolated temp replay_dir
+            ctrl = MLBotController(
+                bot,
+                net=net,
+                is_simulated=False,
+                profile_path=ppath,
+                replay_dir=tmpdir,
+            )
+            self.assertAlmostEqual(ctrl.temperature, 0.18, places=4)
+            self.assertTrue(ctrl.use_habit_bias)
+            for match_idx in range(2):
+                ctrl.reset_episode()
+                for f in range(match_idx * 100 + 1, match_idx * 100 + 80):
+                    global_vars.FRAME_COUNTER = f
+                    ctrl.step()
+                # Explicitly exercise replay accumulation without saving over real ai_models/
+                roll = ctrl.finalize_trajectory(5.0 if match_idx == 1 else -5.0)
+                self.assertGreaterEqual(len(roll["actions"]), 12)
+                rb = OnlineReplayBuffer(ctrl.hero_name, replay_dir=tmpdir).load()
+                rb.add_episode(roll)
+                rb.save()
+            rb_check = OnlineReplayBuffer(ctrl.hero_name, replay_dir=tmpdir).load()
+            self.assertEqual(len(rb_check.episodes), 2)
+
+            # 6. Shadow sparring dry-run executes cleanly without touching disk checkpoints
+            sp_bot = ActorCriticNet(OBS_DIM, ACTION_DIM, hidden1=64, hidden2=64, seed=5)
+            sp_hum = ActorCriticNet(OBS_DIM, ACTION_DIM, hidden1=64, hidden2=64, seed=6)
+            w_sp_before = sp_bot.params["W_pi"].copy()
+            sp_res = run_shadow_sparring(
+                bot_hero="Chthulu",
+                human_hero="Wind_Hashashin",
+                matches=1,
+                batch_matches=1,
+                max_frames=180,
+                seed=77,
+                save_local=False,
+                bot_net=sp_bot,
+                human_net=sp_hum,
+                profile_path=ppath,
+                verbose=False,
+            )
+            self.assertEqual(sp_res["bot_hero"], "Chthulu")
+            self.assertEqual(sp_res["human_hero"], "Wind_Hashashin")
+            self.assertEqual(sp_res["matches"], 1.0)
+            self.assertFalse(np.allclose(w_sp_before, sp_bot.params["W_pi"]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

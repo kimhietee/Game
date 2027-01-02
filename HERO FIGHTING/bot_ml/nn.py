@@ -232,11 +232,15 @@ class ActorCriticNet:
         deterministic: bool = False,
         temperature: float = 1.0,
         rng: Optional[np.random.Generator] = None,
+        logit_bias: Optional[np.ndarray] = None,
     ) -> Tuple[int, float, float, np.ndarray]:
         """Select action given observation and legality mask. Returns (action, log_prob, value, probs)."""
         logits, value, _ = self.forward(obs)
-        scaled_logits = logits / max(1e-3, float(temperature))
-        probs, log_probs = masked_log_softmax(scaled_logits, mask)
+        effective_logits = logits
+        if logit_bias is not None:
+            effective_logits = logits + np.asarray(logit_bias, dtype=np.float32)
+        scaled_logits = effective_logits / max(1e-3, float(temperature))
+        probs, _ = masked_log_softmax(scaled_logits, mask)
 
         if deterministic:
             action = int(np.argmax(probs))
@@ -252,10 +256,22 @@ class ActorCriticNet:
                 else:
                     action = int(np.random.choice(self.action_dim, p=p64))
 
-        # Store un-temperatured log_prob for exact PPO ratio math
+        # Store un-temperatured base network log_prob for exact PPO ratio math
         _, raw_log_probs = masked_log_softmax(logits, mask)
         log_prob = float(raw_log_probs[action])
         return action, log_prob, float(value), probs
+
+    def action_log_probs(
+        self,
+        obs: np.ndarray,
+        actions: np.ndarray,
+        masks: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
+        """Compute current policy log-probabilities for a batch of (obs, actions, masks)."""
+        logits, _, _ = self.forward(obs)
+        _, log_probs = masked_log_softmax(logits, masks)
+        idx = np.arange(len(actions))
+        return log_probs[idx, actions].astype(np.float32)
 
     def backward_from_heads(
         self,
